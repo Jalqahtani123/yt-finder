@@ -1,0 +1,54 @@
+{
+  "id": "youtube-scout",
+  "name": "YouTube Scout",
+  "version": "1.0.0",
+  "author": "ScoutOS contributors",
+  "license": "MIT",
+  "description": "Finds channels, listens to what they say and scores them with the full creator committee.",
+  "category": "source",
+  "permissions": [
+    "network"
+  ],
+  "network_hosts": [
+    "www.googleapis.com",
+    "www.youtube.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string",
+        "title": "Search for",
+        "maxLength": 200,
+        "examples": [
+          "cozy farming game review"
+        ]
+      },
+      "region": {
+        "type": "string",
+        "title": "Country code",
+        "description": "Two letters, such as US. Optional.",
+        "pattern": "^[A-Za-z]{2}$"
+      },
+      "language": {
+        "type": "string",
+        "title": "Language code",
+        "description": "Two letters, such as en. Optional.",
+        "pattern": "^[A-Za-z]{2}$"
+      }
+    }
+  },
+  "entity_schema": {
+    "entity_type": "creator"
+  },
+  "guide": [
+    "This is the scouting that runs from Command center. Turning it off pauses that too.",
+    "It uses your YouTube Data API connection and its daily quota. One search here uses 1 of the day's searches."
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": "web-domain-scout",
+  "name": "Web Domain Scout",
+  "version": "1.0.0",
+  "author": "ScoutOS contributors",
+  "license": "MIT",
+  "description": "Reads websites you list, or sites linked from a directory page, and pulls out who they are and how to reach them.",
+  "category": "source",
+  "permissions": [
+    "network",
+    "browser",
+    "secrets"
+  ],
+  "network_hosts": [
+    "*"
+  ],
+  "capabilities": [
+    "search",
+    "enrich",
+    "stream_browser"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "domains": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "title": "Websites",
+        "description": "One per line, such as example.com.",
+        "maxItems": 200
+      },
+      "directory_url": {
+        "type": "string",
+        "format": "uri",
+        "title": "Or a page that links to them",
+        "description": "Every site this page links to is read."
+      },
+      "query": {
+        "type": "string",
+        "title": "Or a web search",
+        "description": "Needs a Brave Search key in the settings.",
+        "maxLength": 200
+      },
+      "limit": {
+        "type": "integer",
+        "title": "Most sites",
+        "minimum": 1,
+        "maximum": 200,
+        "default": 30
+      }
+    }
+  },
+  "config_schema": {
+    "type": "object",
+    "properties": {
+      "brave_api_key": {
+        "type": "string",
+        "secret": true,
+        "title": "Brave Search API key",
+        "description": "Optional. Only for web searches."
+      },
+      "use_browser": {
+        "type": "boolean",
+        "title": "Open sites without contacts in the live browser",
+        "description": "Slower. Helps with sites that need JavaScript.",
+        "default": false
+      }
+    }
+  },
+  "entity_schema": {
+    "entity_type": "domain",
+    "fields": [
+      {
+        "key": "description",
+        "label": "Description",
+        "type": "text"
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "type": "text",
+        "badge": true,
+        "filter": true
+      },
+      {
+        "key": "organisation",
+        "label": "Organisation",
+        "type": "text"
+      },
+      {
+        "key": "kind",
+        "label": "Kind",
+        "type": "text",
+        "badge": true,
+        "filter": true
+      },
+      {
+        "key": "contact_page",
+        "label": "Contact page",
+        "type": "url"
+      },
+      {
+        "key": "pages_read",
+        "label": "Pages read",
+        "type": "number"
+      }
+    ]
+  },
+  "guide": [
+    "Paste a list of sites, or the address of a page that links to many.",
+    "It reads the home page and up to three contact pages, and skips pages a site's robots.txt closes to crawlers."
+  ],
+  "timeout_seconds": 900
+}

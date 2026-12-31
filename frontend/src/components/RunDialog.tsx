@@ -1,0 +1,104 @@
+import { CircleAlert, CircleCheck, CircleSlash, ExternalLink, Info, LoaderCircle, Play } from "lucide-react";
+import { Link } from "react-router";
+import { api } from "../lib/api";
+import { ago } from "../lib/format";
+import { t } from "../lib/i18n";
+import { isActive, useStartRun } from "../lib/plugins";
+import { useCan } from "../lib/session";
+import { toastError } from "../lib/toast";
+import type { PluginItem, PluginRun } from "../lib/types";
+import { SchemaForm } from "./SchemaForm";
+import { Button, Modal } from "./ui";
+
+/** Terms of a service the plugin uses. Shown wherever it can be started. */
+export function ServiceNotice({ plugin }: { plugin: PluginItem }) {
+  if (!plugin.notice) return null;
+  return (
+    <div className="flex gap-2.5 rounded-md bg-warn-soft px-3 py-2.5 text-[13px]">
+      <Info className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+      <p>
+        {plugin.notice}{" "}
+        {plugin.notice_url && (
+          <a href={plugin.notice_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+            {t("plugins.readTerms")} <ExternalLink className="size-3" aria-hidden />
+          </a>
+        )}
+      </p>
+    </div>
+  );
+}
+
+export function RunDialog({ plugin, onClose, onStarted }: { plugin: PluginItem; onClose: () => void; onStarted?: (id: number) => void }) {
+  const start = useStartRun((id) => {
+    onStarted?.(id);
+    onClose();
+  });
+  const schema = plugin.input_schema ?? { properties: {} };
+  // The map fills these in. Here a place name is easier.
+  const hidden = "location" in schema.properties ? ["lat", "lng"] : [];
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("plugins.runTitle", { name: plugin.name })}
+      footer={
+        <>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button type="submit" form="plugin-run" variant="primary" icon={<Play className="size-4" />} busy={start.isPending}>
+            {t("plugins.run")}
+          </Button>
+        </>
+      }
+    >
+      <SchemaForm id="plugin-run" schema={schema} hidden={hidden} onSubmit={(values) => start.mutate({ id: plugin.id, values })}>
+        {!Object.keys(schema.properties).length && <p className="text-muted">{t("plugins.noInput")}</p>}
+        <ServiceNotice plugin={plugin} />
+      </SchemaForm>
+    </Modal>
+  );
+}
+
+const ICON = {
+  queued: <LoaderCircle className="size-4 text-faint" />,
+  running: <LoaderCircle className="size-4 animate-spin text-accent" />,
+  done: <CircleCheck className="size-4 text-good" />,
+  failed: <CircleAlert className="size-4 text-bad" />,
+  stopped: <CircleSlash className="size-4 text-faint" />,
+};
+
+export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem }) {
+  const allowed = useCan("REVIEWER");
+  const type = plugin?.entity_schema?.entity_type ?? "custom";
+  const reviewed = (run.approved ?? 0) + (run.rejected ?? 0);
+  return (
+    <li className="flex items-start gap-2.5 border-t border-line px-4 py-2.5 text-[13px]">
+      <span className="mt-0.5 shrink-0" title={t(`plugins.runStatus.${run.status}`)}>
+        {ICON[run.status]}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate">
+          <span className="font-medium">{plugin?.name ?? run.plugin_id}</span>
+          {run.goal && <span className="text-muted"> · {run.goal.replace(/_/g, " ")}</span>}
+        </p>
+        <p className="break-words text-muted" aria-live="polite">
+          {run.message || t(`plugins.runStatus.${run.status}`)}
+          {reviewed > 0 && ` · ${t("plugins.winRate", { percent: Math.round((100 * (run.approved ?? 0)) / reviewed), count: reviewed })}`}
+        </p>
+      </div>
+      {isActive(run) && allowed ? (
+        <Button size="sm" variant="ghost" onClick={() => void api.post(`/plugins/runs/${run.id}/cancel`).catch(toastError)}>
+          {t("plugins.stop")}
+        </Button>
+      ) : (
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="text-faint">{ago(run.created_at)}</span>
+          {run.queued > 0 && (
+            <Link to={type === "creator" ? "/queue" : `/queue?type=${type}`} className="text-accent hover:underline">
+              {t("plugins.review")}
+            </Link>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}

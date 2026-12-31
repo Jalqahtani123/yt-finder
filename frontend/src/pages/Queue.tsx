@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { CreatorCard } from "../components/CreatorCard";
 import { Rail, RejectModal, Swipe } from "../components/review";
+import { PluginActions } from "../components/PluginActions";
 import { PageHeader } from "../components/Shell";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Avatar, Button, Empty, Input, LoadError, PageSkeleton, Select, Tabs } from "../components/ui";
@@ -12,6 +13,7 @@ import { api } from "../lib/api";
 import { useEntityType } from "../lib/entities";
 import { compact, languageName } from "../lib/format";
 import { t, type MessageKey } from "../lib/i18n";
+import { useSetCurrent } from "../lib/current";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import type { Creator } from "../lib/types";
@@ -91,6 +93,8 @@ function CreatorQueue() {
     onSettled: refresh,
   });
 
+  useSetCurrent(current && `creator:${current.id}`, current?.title, "creator");
+
   const act = useCallback(
     (action: Decision["action"]) => {
       if (!current || !canReview || decide.isPending) return;
@@ -146,7 +150,8 @@ function CreatorQueue() {
           {t("queue.undo")}
         </Button>
       )}
-      <span className="ml-auto flex gap-1">
+      <span className="ml-auto flex flex-wrap gap-1">
+        <PluginActions subject={`creator:${current.id}`} type="creator" />
         {canReview && (
           <Button variant="ghost" icon={<AppWindow className="size-4" />} aria-label={t("queue.check")} title={t("queue.check")} onClick={() => void navigate(`/browser?creator=${current.id}`)}>
             <span className="max-xl:hidden">{t("queue.check")}</span>

@@ -53,3 +53,6 @@ extend-exclude = ["scoutos/db/migrations/versions"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RET", "PTH"]
 ignore = ["E501", "B008", "SIM108", "RET505"]
+
+[tool.ruff.lint.per-file-ignores]
+"scoutos/plugins/runtime/*" = ["PTH"]  # loaded before every plugin, so it stays small and fast

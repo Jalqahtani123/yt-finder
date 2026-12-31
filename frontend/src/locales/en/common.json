@@ -41,6 +41,7 @@
     "browser": "Live browser",
     "outreach": "Outreach",
     "learning": "Learning Lab",
+    "plugins": "Plugins",
     "integrations": "Integrations",
     "settings": "Settings"
   },
@@ -50,7 +51,10 @@
     "empty": "Nothing matches “{query}”.",
     "go": "Go to",
     "actions": "Actions",
-    "found": "Found so far"
+    "found": "Found so far",
+    "tools": "Plugins",
+    "runPlugin": "Run {name}",
+    "forCurrent": "{action}: {title}"
   },
   "notFound": "There is no page here",
   "notFoundHelp": "The address may be mistyped, or the page was removed.",

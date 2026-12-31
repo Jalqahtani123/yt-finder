@@ -26,6 +26,7 @@ from .youtube.quota import QuotaTracker
 if TYPE_CHECKING:
     from .discovery.engine import ScoutEngine
     from .discovery.source import DiscoverySource
+    from .plugins.broker import Web
 
 
 @dataclass
@@ -43,6 +44,7 @@ class AppContext:
     # Tests replace these to run the whole app without a network.
     source_factory: Callable[[AppContext, Workspace], DiscoverySource | None] | None = None
     llm_factory: Callable[[AppContext, Workspace], LLMProvider | None] | None = None
+    plugin_web: Web | None = None
     transcript_factory: Callable[[AppContext, Workspace], TranscriptFetcher] | None = None
     _captions: YouTubeTranscripts = field(default_factory=YouTubeTranscripts)
 

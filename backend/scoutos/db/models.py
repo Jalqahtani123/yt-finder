@@ -566,6 +566,93 @@ class EntityFeedback(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class InstalledPlugin(Base):
+    """A plugin added by an admin. Built-in ones are found on disk and have no row here."""
+
+    __tablename__ = "plugins"
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    version: Mapped[str] = mapped_column(String(40))
+    source: Mapped[str] = mapped_column(String(400), default="")
+    checksum: Mapped[str] = mapped_column(String(64), default="")
+    permissions: Mapped[list[str]] = mapped_column(default=list)  # what the admin agreed to
+    installed_by: Mapped[int | None]
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class PluginSetting(Base):
+    """One workspace's switch and settings for one plugin."""
+
+    __tablename__ = "plugin_settings"
+    __table_args__ = (UniqueConstraint("workspace_id", "plugin_id", name="uq_plugin_settings_plugin"),)
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = _ws()
+    plugin_id: Mapped[str] = mapped_column(String(60))
+    enabled: Mapped[bool] = mapped_column(default=True)
+    config: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    secrets_enc: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="untested")
+    status_message: Mapped[str] = mapped_column(Text, default="")
+    latency_ms: Mapped[int | None]
+    last_checked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class PluginRun(Base):
+    __tablename__ = "plugin_runs"
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = _ws()
+    plugin_id: Mapped[str] = mapped_column(String(60), index=True)
+    trigger: Mapped[str] = mapped_column(String(20), default="manual")  # manual, map, agent or mcp
+    input: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    goal: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    message: Mapped[str] = mapped_column(Text, default="")
+    found: Mapped[int] = mapped_column(default=0)
+    queued: Mapped[int] = mapped_column(default=0)
+    filtered: Mapped[int] = mapped_column(default=0)
+    duplicates: Mapped[int] = mapped_column(default=0)
+    user_id: Mapped[int | None]
+    created_at: Mapped[datetime] = _created()
+    ended_at: Mapped[datetime | None]
+
+
+class MCPServer(Base):
+    """An external MCP server whose tools ScoutOS may call."""
+
+    __tablename__ = "mcp_servers"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_mcp_servers_name"),)
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = _ws()
+    name: Mapped[str] = mapped_column(String(60))
+    url: Mapped[str] = mapped_column(String(400))
+    secrets_enc: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    tools: Mapped[list[Any]] = mapped_column(default=list)  # as listed at the last test
+    allowed_tools: Mapped[list[str]] = mapped_column(default=list)
+    status: Mapped[str] = mapped_column(String(20), default="untested")
+    status_message: Mapped[str] = mapped_column(Text, default="")
+    latency_ms: Mapped[int | None]
+    last_checked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class MCPToken(Base):
+    """Lets an outside AI agent use this workspace's finders. Only a hash is kept."""
+
+    __tablename__ = "mcp_tokens"
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = _ws()
+    name: Mapped[str] = mapped_column(String(60))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    hint: Mapped[str] = mapped_column(String(8), default="")
+    can_run: Mapped[bool] = mapped_column(default=True)
+    can_act: Mapped[bool] = mapped_column(default=False)
+    created_by: Mapped[int | None]
+    last_used_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
 class SystemState(Base):
     """Small key/value store for scheduler timestamps and engine state."""
 

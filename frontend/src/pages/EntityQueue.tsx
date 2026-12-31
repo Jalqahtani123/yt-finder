@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { EntityCard, KindTile, placeLine } from "../components/EntityCard";
 import { Rail, RejectModal, Swipe, type Rejection } from "../components/review";
+import { PluginActions } from "../components/PluginActions";
 import { PageHeader } from "../components/Shell";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Button, Empty, Input, LoadError, PageSkeleton, Select, Tabs } from "../components/ui";
@@ -12,6 +13,7 @@ import { api } from "../lib/api";
 import { ENTITY_REASONS, humanize, useFields } from "../lib/entities";
 import { region } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
+import { useSetCurrent } from "../lib/current";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import type { Entity, EntityKind } from "../lib/types";
@@ -121,6 +123,8 @@ export function EntityQueue({ type }: { type: EntityKind }) {
     client.setQueryData<Listing>(key, (old) => old && { ...old, items: old.items.filter((item) => item.id !== entity.id) });
     window.scrollTo({ top: 0 });
   });
+  useSetCurrent(current?.ref, current?.title, current?.entity_type);
+
   const act = useCallback(
     (action: Action) => {
       if (!current || !canReview || decide.isPending) return;
@@ -181,8 +185,10 @@ export function EntityQueue({ type }: { type: EntityKind }) {
           {t("queue.undo")}
         </Button>
       )}
-      {current.url && (
-        <span className="ml-auto flex gap-1">
+      <span className="ml-auto flex flex-wrap gap-1">
+        <PluginActions subject={current.ref} type={current.entity_type} />
+        {current.url && (
+          <>
           {canReview && (
             <Button variant="ghost" icon={<AppWindow className="size-4" />} aria-label={t("queue.check")} title={t("queue.check")} onClick={() => void navigate(`/browser?entity=${current.id}`)}>
               <span className="max-xl:hidden">{t("queue.check")}</span>
@@ -191,8 +197,9 @@ export function EntityQueue({ type }: { type: EntityKind }) {
           <Button variant="ghost" icon={<ExternalLink className="size-4" />} aria-label={t("entities.open")} title={t("entities.open")} onClick={() => window.open(current.url, "_blank", "noopener")}>
             <span className="max-xl:hidden">{t("entities.open")}</span>
           </Button>
-        </span>
-      )}
+          </>
+        )}
+      </span>
     </footer>
   );
 

@@ -1,0 +1,15 @@
+{
+  "name": "Example registry",
+  "plugins": [
+    {
+      "id": "repo-finder",
+      "name": "Repo Finder",
+      "version": "1.0.0",
+      "author": "Your name",
+      "category": "source",
+      "description": "Finds open-source projects on GitHub.",
+      "git": "https://github.com/<owner>/repo-finder.git",
+      "ref": "v1.0.0"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ const Integrations = lazy(() => import("../pages/Integrations"));
 const Learning = lazy(() => import("../pages/Learning"));
 const Outreach = lazy(() => import("../pages/Outreach"));
 const PublicBrief = lazy(() => import("../pages/PublicBrief"));
+const Plugins = lazy(() => import("../pages/Plugins"));
 const Queue = lazy(() => import("../pages/Queue"));
 const Settings = lazy(() => import("../pages/Settings"));
 const Onboarding = lazy(() => import("../pages/Onboarding"));
@@ -50,6 +51,7 @@ function Pages() {
           <Route path="/browser" element={<Browser />} />
           <Route path="/outreach" element={<Outreach />} />
           <Route path="/learning" element={<Learning />} />
+          <Route path="/plugins" element={<Plugins />} />
           <Route path="/integrations" element={<Integrations />} />
           <Route path="/settings/:section?" element={<Settings />} />
           <Route path="/login" element={<Navigate to="/" replace />} />

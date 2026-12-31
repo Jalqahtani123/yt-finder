@@ -1,0 +1,29 @@
+{
+  "id": "tiktok-scout",
+  "name": "TikTok Scout",
+  "version": "1.0.0",
+  "author": "ScoutOS contributors",
+  "license": "MIT",
+  "description": "Finds TikTok creators by hashtag. TikTok must approve your access.",
+  "category": "source",
+  "permissions": [
+    "network"
+  ],
+  "network_hosts": [
+    "open.tiktokapis.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {}
+  },
+  "entity_schema": {
+    "entity_type": "creator"
+  },
+  "guide": [
+    "While this is on, TikTok is also checked every six hours during scouting.",
+    "It searches for today's few keywords from your workspace, a different set each day."
+  ]
+}

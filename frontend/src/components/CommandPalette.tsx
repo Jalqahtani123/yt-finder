@@ -1,15 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CornerDownLeft, Moon, Pause, Play, RotateCw, Search } from "lucide-react";
+import { CornerDownLeft, Moon, Pause, Play, Puzzle, RotateCw, Search, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { NAV } from "../app/nav";
 import { api } from "../lib/api";
+import { useCurrent } from "../lib/current";
 import { t } from "../lib/i18n";
+import { actionName, canRun, usePluginAction, usePlugins } from "../lib/plugins";
 import { useCan } from "../lib/session";
 import { toggleTheme } from "../lib/theme";
 import { toastError } from "../lib/toast";
 import type { Found } from "../lib/types";
 import { KindTile } from "./EntityCard";
+import { actionsFor } from "./PluginActions";
 import { Avatar } from "./ui";
 
 interface Command {
@@ -28,6 +31,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const canReview = useCan("REVIEWER");
+  const plugins = usePlugins().data;
+  const current = useCurrent();
+  const { mutate: runAction } = usePluginAction();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -52,6 +58,11 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     }));
     const group = t("common.palette.actions");
     if (canReview) {
+      // Plugin actions that need a confirmation are left to the queue, where it is asked.
+      for (const action of current ? actionsFor(plugins?.actions ?? [], current.type) : [])
+        if (!action.confirm)
+          list.push({ id: `do-${action.plugin_id}-${action.id}`, group: t("common.palette.tools"), label: t("common.palette.forCurrent", { action: actionName(action), title: current!.title }), icon: <Sparkles className="size-4" />, run: () => runAction({ action, ref: current!.ref }) });
+      for (const plugin of plugins?.items.filter(canRun) ?? []) list.push({ id: `run-${plugin.id}`, group: t("common.palette.tools"), label: t("common.palette.runPlugin", { name: plugin.name }), icon: <Puzzle className="size-4" />, run: () => void navigate(`/plugins?run=${plugin.id}`) });
       list.push(
         { id: "once", group, label: t("dashboard.engine.once"), icon: <RotateCw className="size-4" />, run: engine("run-once") },
         { id: "start", group, label: `${t("dashboard.engine.start")}: ${t("dashboard.engine.running")}`, icon: <Play className="size-4" />, run: engine("start") },
@@ -60,7 +71,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     }
     list.push({ id: "theme", group, label: t("common.theme"), icon: <Moon className="size-4" />, run: toggleTheme });
     return list;
-  }, [navigate, client, canReview]);
+  }, [navigate, client, canReview, plugins, current, runAction]);
 
   const needle = query.trim().toLowerCase();
   const { data: found = [] } = useQuery({

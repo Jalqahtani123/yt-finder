@@ -102,7 +102,16 @@ class ScoutEngine:
             self._requested.append(workspace.id)
         self._notify(workspace.id)
 
+    def _switched_off(self, workspace: Workspace) -> bool:
+        plugins = self.ctx.services.get("plugins")
+        if not plugins:
+            return False
+        with self.ctx.db.session() as s:
+            return not plugins.is_enabled(s, workspace, "youtube-scout")
+
     def check_ready(self, workspace: Workspace) -> None:
+        if self._switched_off(workspace):
+            raise EngineError("YouTube Scout is off. Turn it on in Plugins first")
         if self.ctx.source(workspace) is None:
             raise EngineError("Connect a YouTube API key in Integrations first")
         with self.ctx.db.session() as s:
@@ -227,6 +236,9 @@ class ScoutEngine:
                 workspace = s.get_one(Workspace, workspace_id)
                 query = pick_query(s, workspace_id)
             source = self.ctx.source(workspace)
+            if self._switched_off(workspace):
+                self._fail(workspace_id, "YouTube Scout is off, so scouting is paused", pause=True)
+                return
             if source is None:
                 self._fail(workspace_id, "No YouTube API key is connected, so scouting is paused", pause=True)
                 return

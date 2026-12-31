@@ -1,0 +1,84 @@
+{
+  "id": "csv-import-enricher",
+  "name": "CSV Import",
+  "version": "1.0.0",
+  "author": "ScoutOS contributors",
+  "license": "MIT",
+  "description": "Brings in a spreadsheet of leads, places or websites, fills in missing contacts, and scores every row.",
+  "category": "enricher",
+  "permissions": [
+    "network"
+  ],
+  "network_hosts": [
+    "*"
+  ],
+  "capabilities": [
+    "search",
+    "enrich",
+    "export"
+  ],
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "csv"
+    ],
+    "properties": {
+      "csv": {
+        "type": "string",
+        "format": "file",
+        "contentMediaType": "text/csv",
+        "title": "CSV file",
+        "description": "The first row names the columns: name, website, email, phone, address, city, country, lat, lng. Others are kept as details.",
+        "maxLength": 3000000
+      },
+      "entity_type": {
+        "type": "string",
+        "title": "Each row is a",
+        "enum": [
+          "business",
+          "place",
+          "domain",
+          "product",
+          "person",
+          "job",
+          "event",
+          "custom"
+        ],
+        "default": "business"
+      },
+      "goal": {
+        "type": "string",
+        "title": "What you are looking for",
+        "description": "Optional. Used for scoring.",
+        "maxLength": 300
+      },
+      "fetch_contacts": {
+        "type": "boolean",
+        "title": "Read each website for missing contacts",
+        "default": true
+      }
+    }
+  },
+  "entity_schema": {
+    "entity_type": "business",
+    "fields": [
+      {
+        "key": "category",
+        "label": "Category",
+        "type": "text",
+        "badge": true,
+        "filter": true
+      },
+      {
+        "key": "address",
+        "label": "Address",
+        "type": "text"
+      }
+    ]
+  },
+  "guide": [
+    "Export a sheet as CSV and choose the file. Commas, semicolons and tabs all work.",
+    "Up to 1,000 rows at a time. Websites are read one page each, a second apart per site."
+  ],
+  "timeout_seconds": 900
+}

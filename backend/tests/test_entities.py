@@ -210,7 +210,7 @@ def found(admin: TestClient):
 
 def test_lists_facets_pins_and_search(found):
     types = {t["type"]: t for t in found.get("/api/entities/types").json()}
-    assert list(types) == ["creator", "place"]
+    assert [k for k, t in types.items() if t["counts"]] == ["creator", "place"]
     assert types["creator"]["counts"] == {"pending": 1} and types["place"]["counts"] == {"pending": 3}
     data = found.get("/api/entities?type=place&attribute=category&value=bar").json()
     assert [i["title"] for i in data["items"]] == ["Fern Cafe 3"] and data["counts"] == {"pending": 3}

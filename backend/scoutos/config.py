@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     browser_extra_domains: str = ""
     browser_cache_days: int = 30
 
+    # Plugins and the map
+    web_contact: str = Field("", max_length=120, pattern=r"^[\w@.:/+-]*$")
+    map_tile_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    map_attribution: str = ""
+
     # Operations
     alert_score_threshold: int = 85
     backup_retention_days: int = 14

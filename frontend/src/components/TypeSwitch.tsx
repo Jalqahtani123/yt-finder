@@ -7,7 +7,8 @@ import type { EntityKind } from "../lib/types";
 export function TypeSwitch({ counts = "pending" }: { counts?: "pending" | "none" }) {
   const [type, setType] = useEntityType();
   const { data = [] } = useEntityTypes();
-  const shown = data.some((item) => item.type === type) ? data : [...data, { type, label: null, counts: {}, fields: [] }];
+  const known = data.filter((item) => item.type === "creator" || item.type === type || Object.keys(item.counts).length > 0);
+  const shown = known.some((item) => item.type === type) ? known : [...known, { type, label: null, counts: {}, fields: [] }];
   if (shown.length < 2) return null;
   return (
     <div role="radiogroup" aria-label={t("entities.switch")} className="scroll-slim -mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 sm:mx-0 sm:px-0">

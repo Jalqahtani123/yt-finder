@@ -1,0 +1,30 @@
+{
+  "id": "twitch-scout",
+  "name": "Twitch Scout",
+  "version": "1.0.0",
+  "author": "ScoutOS contributors",
+  "license": "MIT",
+  "description": "Finds Twitch streamers in your niche.",
+  "category": "source",
+  "permissions": [
+    "network"
+  ],
+  "network_hosts": [
+    "api.twitch.tv",
+    "id.twitch.tv"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {}
+  },
+  "entity_schema": {
+    "entity_type": "creator"
+  },
+  "guide": [
+    "While this is on, Twitch is also checked every six hours during scouting.",
+    "It searches for today's few keywords from your workspace, a different set each day."
+  ]
+}

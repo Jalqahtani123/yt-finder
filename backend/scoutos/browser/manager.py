@@ -105,9 +105,17 @@ class BrowserManager:
         )
 
     async def start(
-        self, workspace: Workspace, creator: Creator | None, url: str = "", entity: Entity | None = None
+        self,
+        workspace: Workspace,
+        creator: Creator | None,
+        url: str = "",
+        entity: Entity | None = None,
+        site: str = "",
     ) -> int:
-        """Open a creator's page, an entity's own website, or an address on the allowlist."""
+        """Open a creator's page, an entity's own website, or an address on the allowlist.
+
+        `site` is one more host to allow, for a plugin that has the browser permission.
+        """
         if not self.ctx.settings.browser_enabled:
             raise BrowserError("The browser is turned off on this server (BROWSER_ENABLED)")
         serve = self.serve
@@ -127,7 +135,8 @@ class BrowserManager:
 
                 serve = DemoBusiness(entity).page
         # A person asked to open this entity's site, so that one site joins the allowlist for this session.
-        policy = self.policy(workspace, host_of(url) if entity else "")
+        site = host_of(url) if entity else site
+        policy = self.policy(workspace, site)
         if not policy.allows(url):
             raise BrowserError("That address is not on the browser allowlist")
         async with self._lock:
@@ -141,7 +150,7 @@ class BrowserManager:
                 self.ctx.settings.browser_dir / str(session_id),
                 self._save,
                 llm=await asyncio.to_thread(self.ctx.llm, workspace),
-                own_site=host_of(url) if entity else "",
+                own_site=site,
                 serve=serve,
                 launch_args=self.launch_args,
             )

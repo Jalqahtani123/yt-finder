@@ -25,6 +25,7 @@ from .api import (
     oauth,
     onboarding,
     outreach,
+    plugins,
     promos,
     scouting,
     system,
@@ -43,6 +44,7 @@ from .integrations.notify import Notifier
 from .logging_setup import configure_logging
 from .ops.scheduler import Scheduler
 from .outreach import sender
+from .plugins.service import PluginService
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
@@ -59,6 +61,7 @@ ROUTERS = [
         integrations,
         oauth,
         outreach,
+        plugins,
         promos,
         scouting,
         settings_api,
@@ -88,6 +91,8 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         browsers = context.services["browser"] = BrowserManager(context)
         browsers.recover()
         fraud.listen(context)
+        plugin_service = context.services["plugins"] = PluginService(context, context.plugin_web)
+        plugin_service.recover()
         dispatcher = context.services["dispatcher"] = Dispatcher()
         notifier = context.services["notifier"] = Notifier(context, dispatcher)
         if settings.discord_bot_enabled and settings.dry_run:
@@ -105,6 +110,7 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         try:
             yield
         finally:
+            await asyncio.to_thread(plugin_service.shutdown)
             await browsers.shutdown()
             if scheduler:
                 await asyncio.to_thread(scheduler.stop)
@@ -117,7 +123,7 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
     app = FastAPI(
         title="ScoutOS",
         version=__version__,
-        description="Self-hosted AI creator discovery, verification, live browsing and outreach.",
+        description="Self-hosted discovery of creators, places, businesses and more, with review and outreach.",
         lifespan=lifespan,
     )
 

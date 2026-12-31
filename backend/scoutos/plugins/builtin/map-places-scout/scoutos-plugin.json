@@ -1,0 +1,214 @@
+{
+  "id": "map-places-scout",
+  "name": "Map Places Scout",
+  "version": "1.0.0",
+  "author": "ScoutOS contributors",
+  "license": "MIT",
+  "description": "Finds shops, cafes, venues, offices and landmarks anywhere in the world, from OpenStreetMap. No API key.",
+  "homepage": "https://www.openstreetmap.org",
+  "category": "map_layer",
+  "permissions": [
+    "network"
+  ],
+  "network_hosts": [
+    "nominatim.openstreetmap.org",
+    "overpass.private.coffee",
+    "ovp.dresel.systems"
+  ],
+  "capabilities": [
+    "search",
+    "geo_plot"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "category": {
+        "type": "string",
+        "title": "Kind of place",
+        "enum": [
+          "cafe",
+          "restaurant",
+          "bar",
+          "pub",
+          "fast_food",
+          "ice_cream",
+          "bakery",
+          "supermarket",
+          "convenience",
+          "books",
+          "comic",
+          "games",
+          "toys",
+          "video_games",
+          "clothes",
+          "shoes",
+          "jewelry",
+          "beauty",
+          "hairdresser",
+          "furniture",
+          "electronics",
+          "computer",
+          "mobile_phone",
+          "bicycle",
+          "car",
+          "car_repair",
+          "florist",
+          "pet",
+          "gift",
+          "art_gallery",
+          "museum",
+          "attraction",
+          "viewpoint",
+          "theatre",
+          "cinema",
+          "nightclub",
+          "arts_centre",
+          "community_centre",
+          "events_venue",
+          "conference_centre",
+          "coworking_space",
+          "library",
+          "university",
+          "school",
+          "hotel",
+          "hostel",
+          "guest_house",
+          "gym",
+          "sports_centre",
+          "park",
+          "dentist",
+          "doctors",
+          "pharmacy",
+          "veterinary",
+          "bank",
+          "estate_agent",
+          "lawyer",
+          "accountant",
+          "it",
+          "marketing",
+          "any_shop",
+          "any_office"
+        ],
+        "default": "cafe"
+      },
+      "name": {
+        "type": "string",
+        "title": "Name contains",
+        "description": "Optional.",
+        "maxLength": 80
+      },
+      "location": {
+        "type": "string",
+        "title": "Where",
+        "description": "A city, area or address. Not needed when you pick a point on the map.",
+        "maxLength": 200,
+        "examples": [
+          "Alfama, Lisbon"
+        ]
+      },
+      "lat": {
+        "type": "number",
+        "title": "Latitude",
+        "minimum": -90,
+        "maximum": 90
+      },
+      "lng": {
+        "type": "number",
+        "title": "Longitude",
+        "minimum": -180,
+        "maximum": 180
+      },
+      "radius_m": {
+        "type": "integer",
+        "title": "Radius in metres",
+        "minimum": 50,
+        "maximum": 25000,
+        "default": 1500
+      },
+      "limit": {
+        "type": "integer",
+        "title": "Most results",
+        "minimum": 1,
+        "maximum": 300,
+        "default": 100
+      }
+    }
+  },
+  "config_schema": {
+    "type": "object",
+    "properties": {
+      "overpass_url": {
+        "type": "string",
+        "format": "uri",
+        "title": "Overpass address",
+        "description": "Finds the places. Use your own server for heavy use.",
+        "default": "https://overpass.private.coffee/api/interpreter"
+      },
+      "overpass_backup_url": {
+        "type": "string",
+        "format": "uri",
+        "title": "Second Overpass address",
+        "description": "Tried when the first one is busy.",
+        "default": "https://ovp.dresel.systems/api/interpreter"
+      },
+      "nominatim_url": {
+        "type": "string",
+        "format": "uri",
+        "title": "Nominatim address",
+        "description": "Turns a place name into a position.",
+        "default": "https://nominatim.openstreetmap.org"
+      }
+    }
+  },
+  "entity_schema": {
+    "entity_type": "place",
+    "fields": [
+      {
+        "key": "category",
+        "label": "Category",
+        "type": "text",
+        "badge": true,
+        "filter": true
+      },
+      {
+        "key": "address",
+        "label": "Address",
+        "type": "text"
+      },
+      {
+        "key": "opening_hours",
+        "label": "Opening hours",
+        "type": "text"
+      },
+      {
+        "key": "brand",
+        "label": "Chain or brand",
+        "type": "text",
+        "filter": true
+      },
+      {
+        "key": "cuisine",
+        "label": "Cuisine",
+        "type": "tags"
+      },
+      {
+        "key": "wheelchair",
+        "label": "Wheelchair access",
+        "type": "text"
+      },
+      {
+        "key": "osm_url",
+        "label": "On OpenStreetMap",
+        "type": "url"
+      }
+    ]
+  },
+  "guide": [
+    "No key is needed. Pick a kind of place and a town, or draw a circle on the map.",
+    "Requests are at least a second apart, and place names are remembered so they are looked up once.",
+    "For more than occasional searches, run your own Overpass and Nominatim servers and enter their addresses here."
+  ],
+  "notice": "This uses volunteer-run map services with limited capacity. By running it you agree to the Nominatim usage policy: searches a person starts, at most one request a second, no bulk or scheduled lookups, no address autocomplete and no reselling. For heavier or commercial use, run your own servers and enter their addresses in the settings. Data © OpenStreetMap contributors, ODbL.",
+  "timeout_seconds": 180,
+  "notice_url": "https://operations.osmfoundation.org/policies/nominatim/"
+}

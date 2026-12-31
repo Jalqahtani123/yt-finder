@@ -617,3 +617,102 @@ export interface AuditEntry {
   ip: string;
   created_at: string;
 }
+
+export interface FormField {
+  type: "string" | "number" | "integer" | "boolean" | "array";
+  title?: string;
+  description?: string;
+  default?: unknown;
+  enum?: string[];
+  examples?: unknown[];
+  format?: string;
+  secret?: boolean;
+  contentMediaType?: string;
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+}
+
+/** The part of JSON Schema that plugins use to describe a form. */
+export interface FormSchema {
+  properties: Record<string, FormField>;
+  required?: string[];
+}
+
+export interface PluginItem {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  license?: string;
+  description: string;
+  homepage?: string;
+  category: "source" | "enricher" | "scorer" | "action" | "map_layer" | "exporter";
+  permissions: ("network" | "browser" | "secrets" | "filesystem_readonly")[];
+  network_hosts?: string[];
+  capabilities: string[];
+  config_schema?: FormSchema;
+  input_schema?: FormSchema;
+  entity_schema?: { entity_type: EntityKind; fields: EntityField[] } | null;
+  guide?: string[];
+  notice?: string;
+  notice_url?: string;
+  builtin: boolean;
+  connection?: string | null;
+  enabled: boolean;
+  health: "ready" | "needs_setup" | "error" | "broken" | "off";
+  message: string;
+  tested?: boolean;
+  latency_ms?: number | null;
+  last_checked_at?: string | null;
+  values?: Record<string, unknown>;
+  source: string;
+  checksum?: string;
+  installed_at?: string | null;
+}
+
+export interface PluginAction {
+  plugin_id: string;
+  plugin: string;
+  id: string;
+  label: string;
+  confirm: string;
+  entity_type: string;
+}
+
+export interface PluginList {
+  items: PluginItem[];
+  actions: PluginAction[];
+  isolated: boolean;
+  dry_run: boolean;
+  map: { tile_url: string; attribution: string };
+}
+
+export interface PluginRun {
+  id: number;
+  plugin_id: string;
+  trigger: string;
+  input: Record<string, unknown>;
+  goal: string;
+  status: "queued" | "running" | "done" | "failed" | "stopped";
+  message: string;
+  found: number;
+  queued: number;
+  filtered: number;
+  duplicates: number;
+  approved?: number;
+  rejected?: number;
+  area: { lat: number; lng: number; radius_m: number } | null;
+  created_at: string;
+  ended_at: string | null;
+}
+
+export interface PluginPreview {
+  token: string;
+  manifest: PluginItem;
+  checksum: string;
+  files: number;
+  source: string;
+  replaces: string | null;
+  new_permissions: string[];
+}
