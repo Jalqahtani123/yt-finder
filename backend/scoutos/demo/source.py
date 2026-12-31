@@ -259,6 +259,8 @@ class DemoSource:
             channel = self.channel(video_id.rsplit("-v", 1)[0])
             for video in self.videos(channel):
                 if video.video_id == video_id:
+                    code = channel.handle.strip("@")[:10].upper()  # the code the demo promos use
+                    video.description += f"\nUse code {code}"
                     found[video_id] = video
         return found
 

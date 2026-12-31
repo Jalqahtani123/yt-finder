@@ -1,0 +1,9 @@
+# For users of https://pre-commit.com. `make hooks` installs the secret check without it.
+repos:
+  - repo: local
+    hooks:
+      - id: check-secrets
+        name: No secrets or private databases
+        entry: python3 scripts/check_secrets.py --staged
+        language: system
+        pass_filenames: false

@@ -1,7 +1,7 @@
 const compactFormat = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 const wholeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
-export const compact = (value: number) => compactFormat.format(value);
+export const compact = (value: number) => compactFormat.format(value < 1000 ? Math.round(value) : value);
 export const whole = (value: number) => wholeFormat.format(value);
 export const percent = (ratio: number, digits = 0) => `${(ratio * 100).toFixed(digits)}%`;
 

@@ -7,6 +7,7 @@ import { PageHeader } from "../components/Shell";
 import { Badge, Button, Input, LoadError, Modal, PageSkeleton, Switch } from "../components/ui";
 import { api } from "../lib/api";
 import { ago } from "../lib/format";
+import { copyText } from "../lib/copy";
 import { t } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toast } from "../lib/toast";
@@ -61,7 +62,7 @@ function Setup({ item, onClose }: { item: IntegrationItem; onClose: () => void }
               <span className="text-[13px] font-medium">{t("integrations.redirect")}</span>
               <div className="flex gap-2">
                 <Input readOnly value={item.redirect_url} aria-label={t("integrations.redirect")} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
-                <Button icon={<Copy className="size-4" />} onClick={() => void navigator.clipboard.writeText(item.redirect_url).then(() => toast(t("common.copied")))}>
+                <Button icon={<Copy className="size-4" />} onClick={() => void copyText(item.redirect_url)}>
                   {t("common.copy")}
                 </Button>
               </div>

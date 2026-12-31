@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim-bookworm
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/app \
+    PATH=/venv/bin:$PATH \
+    UV_PROJECT_ENVIRONMENT=/venv \
+    PLAYWRIGHT_BROWSERS_PATH=/browsers \
+    HOME=/tmp \
+    DATA_DIR=/data
+WORKDIR /app
+COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project --no-cache
+# DejaVu is for PDF briefs, libatomic for Playwright, Chromium for the live browser.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-dejavu-core libatomic1 \
+ && playwright install --with-deps --only-shell chromium \
+ && rm -rf /var/lib/apt/lists/*
+COPY backend/scoutos ./scoutos
+COPY --from=web /src/backend/scoutos/static ./scoutos/static
+COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
+VOLUME /data
+EXPOSE 8088
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD ["python", "-c", "import os,urllib.request as r; r.urlopen(f\"http://127.0.0.1:{os.environ.get('PORT','8088')}/api/health\", timeout=4)"]
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["python", "-m", "scoutos.cli", "serve"]

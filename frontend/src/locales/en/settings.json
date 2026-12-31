@@ -3,7 +3,8 @@
   "groups": { "scouting": "Scouting", "promotion": "Promotion", "system": "System" },
   "sections": {
     "workspace": "Workspace", "campaigns": "Campaigns", "competitors": "Competitors", "network": "Creator network",
-    "blacklist": "Fraud shield", "features": "Features", "alerts": "Alerts"
+    "blacklist": "Fraud shield", "budget": "Budget", "tracking": "Tracking", "dnc": "Do not contact",
+    "features": "Features", "alerts": "Alerts", "team": "People", "backups": "Backups", "health": "Health", "audit": "Audit log"
   },
   "profile": {
     "offer": "What you promote", "offerHint": "Used in every pitch and brief.",
@@ -13,6 +14,55 @@
     "codes": "Two-letter codes. Leave empty for any.", "min_subscribers": "Fewest subscribers", "max_subscribers": "Most subscribers",
     "min_avg_views": "Fewest average views", "currency": "Currency code", "exclude_keywords": "Phrases that rule a channel out", "kpi_label": "Goal"
   },
+  "budget": {
+    "title": "Plan a budget", "hint": "Picks approved creators who give the most expected views for their fair price.",
+    "total": "Budget", "plan": "Plan", "suggested": "Use suggested split", "mustAdd": "The shares add up to {total}%. They need to make 100%.",
+    "tiers": { "anchor": "Anchor", "mid": "Mid-tier", "micro": "Micro and Shorts" },
+    "sizes": { "anchor": "100K+", "mid": "20K to 100K", "micro": "Under 20K or Shorts" },
+    "summary": "{planned} of {budget} planned, for about {views} views.", "cpm": "That is {cpm} per 1,000.",
+    "learned": "The split leans towards sizes that retained people for less.", "default": "Default split until there are enough results.",
+    "none": "No approved creators this size", "tooSmall": "This share is too small for anyone here",
+    "pacing": "Campaign pacing", "pacingHint": "Booked prices against an even spend over each campaign's dates.",
+    "states": { "over_budget": "Over budget", "ahead": "Spending fast", "behind": "Spending slowly", "on_pace": "On pace", "no_dates": "No dates set" },
+    "expected": "An even pace would be {amount} by today (the marker).", "daysLeft": "{count} days left",
+    "noCampaigns": "No campaign has a budget", "noCampaignsHelp": "Set one under Campaigns to track its pace."
+  },
+  "tracking": {
+    "title": "Tracking webhook", "address": "Address", "key": "Key", "show": "Show key", "hide": "Hide key",
+    "rotate": "Replace key", "confirm": "The old key stops working right away.", "example": "Report an event",
+    "events": {
+      "signup": "Counts each user_id once per code.", "retained_d1": "Send when the same person is active a day after signing up.",
+      "retained_d7": "Send when they are active a week after. This sets the cost per retained.", "revenue": "Needs event_id, value and currency."
+    },
+    "privacy": "User IDs are stored as keyed hashes. A subdomain such as creator.play.example.com works in place of a code."
+  },
+  "dnc": {
+    "title": "Do not contact", "hint": "Nothing is ever sent to these. Anyone who answers STOP is added for you.",
+    "value": "Email or domain", "placeholder": "name@example.com or @example.com", "empty": "Nobody is blocked", "emptyHelp": "People who opt out appear here."
+  },
+  "team": {
+    "title": "People", "hint": "Everyone here can sign in to this server.", "add": "Add person", "username": "Username", "password": "First password",
+    "passwordHelp": "At least 10 characters. They can change it after signing in.", "role": "Role", "you": "You", "blocked": "Blocked", "block": "Block", "unblock": "Unblock",
+    "lastLogin": "Signed in {when}", "never": "Never signed in",
+    "roles": { "ADMIN": "Admin", "REVIEWER": "Reviewer", "READ_ONLY": "Read only" },
+    "roleHelp": { "ADMIN": "Can change everything, including people, keys and backups.", "REVIEWER": "Can review creators, run outreach and manage promos.", "READ_ONLY": "Can look at everything except admin pages." },
+    "changePassword": "Your password", "changeHint": "Changing it signs you out on other devices.", "current": "Current password", "new": "New password", "changed": "Password changed."
+  },
+  "backups": {
+    "title": "Backups", "hint": "One a day, kept for {days} days.", "now": "Back up now", "download": "Download",
+    "key": "Keep a copy of your ENCRYPTION_KEY somewhere else. Without it, a backup restores everything except saved credentials.",
+    "empty": "No backups yet", "emptyHelp": "The first one is made within a minute of starting the server."
+  },
+  "health": {
+    "title": "System health", "hint": "Also at /api/health for uptime monitors.", "fine": "fine",
+    "statuses": { "ok": "All good", "degraded": "Needs attention", "down": "Down" },
+    "checks": { "database": "Database", "engine": "Scouting engine", "scheduler": "Background jobs", "disk": "Disk space" },
+    "version": "Version", "started": "Started", "database": "Database size", "disk": "Free disk space",
+    "jobs": "Last runs", "noJobs": "Nothing has run yet.",
+    "jobNames": { "send": "Sending emails", "inbox": "Checking for replies", "guard": "Checking sponsored videos", "traits": "Learning from promos", "digest": "Weekly digest", "backup": "Backup", "cleanup": "Clean-up" },
+    "switches": "Switches", "on": "On", "off": "Off"
+  },
+  "audit": { "title": "Audit log", "hint": "Who changed what, newest first.", "empty": "Nothing recorded yet", "more": "Show older" },
   "features": {
     "title": "Features",
     "vision": "Thumbnail scoring", "visionHelp": "Shows recent thumbnails to the Scout, which rates them from 1 to 10. Uses more AI tokens.",

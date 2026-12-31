@@ -227,7 +227,7 @@ export function Modal({
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  wide?: boolean;
+  wide?: boolean | "full";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -250,7 +250,7 @@ export function Modal({
       onMouseDown={(event) => event.target === ref.current && onClose()}
       className={clsx(
         "rise m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded-xl border border-line bg-raised p-0 shadow-pop max-sm:mb-4",
-        wide ? "max-w-3xl" : "max-w-lg",
+        wide === "full" ? "max-w-6xl" : wide ? "max-w-3xl" : "max-w-lg",
       )}
     >
       <div className="flex max-h-[calc(100dvh-2rem)] flex-col">

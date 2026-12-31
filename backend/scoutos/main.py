@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -22,6 +23,8 @@ from .api import (
     learning,
     oauth,
     onboarding,
+    outreach,
+    promos,
     scouting,
     system,
 )
@@ -37,6 +40,8 @@ from .integrations.discord_bot import DiscordBots
 from .integrations.dispatch import Dispatcher
 from .integrations.notify import Notifier
 from .logging_setup import configure_logging
+from .ops.scheduler import Scheduler
+from .outreach import sender
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
@@ -51,6 +56,8 @@ ROUTERS = [
         learning,
         integrations,
         oauth,
+        outreach,
+        promos,
         scouting,
         settings_api,
         system,
@@ -86,12 +93,19 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         elif settings.discord_bot_enabled:
             notifier.bot = DiscordBots(context)
             await notifier.bot.start()
+        sender.recover(context)
+        scheduler = None
+        if settings.scheduler_enabled:
+            scheduler = context.services["scheduler"] = Scheduler(context)
+            scheduler.start()
         context.engine.start_thread()
         log.info("ScoutOS %s ready (dry run %s)", __version__, "on" if settings.dry_run else "OFF")
         try:
             yield
         finally:
             await browsers.shutdown()
+            if scheduler:
+                await asyncio.to_thread(scheduler.stop)
             if notifier.bot:
                 await notifier.bot.stop()
             context.engine.shutdown()

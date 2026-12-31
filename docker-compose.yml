@@ -1,0 +1,49 @@
+# Works with Docker Compose, ZimaOS and CasaOS.
+# Published image: set SCOUTOS_IMAGE=ghcr.io/<owner>/scoutos:latest. Otherwise `make build` builds it here.
+name: scoutos
+services:
+  scoutos:
+    image: ${SCOUTOS_IMAGE:-scoutos:latest}
+    build: .
+    container_name: scoutos
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    ports:
+      - "${SCOUTOS_PORT:-8088}:8088"
+    volumes:
+      - ${SCOUTOS_DATA:-./data}:/data
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8088"
+      DATA_DIR: /data
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    extra_hosts:
+      - host.docker.internal:host-gateway # reach Ollama on the same machine
+    x-casaos:
+      ports:
+        - container: "8088"
+          description:
+            en_us: Web app
+      volumes:
+        - container: /data
+          description:
+            en_us: Database, backups and screenshots
+x-casaos:
+  architectures: [amd64, arm64]
+  main: scoutos
+  category: Utilities
+  port_map: "8088"
+  scheme: http
+  index: /
+  title:
+    en_us: ScoutOS
+  tagline:
+    en_us: Find, check and work with creators
+  description:
+    en_us: Self-hosted creator discovery, verification, live browsing and outreach.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -11,6 +12,7 @@ import httpx
 from . import __version__
 from .agents.transcripts import TranscriptFetcher, YouTubeTranscripts
 from .config import Settings
+from .core.clock import utcnow
 from .core.crypto import Crypto
 from .core.events import EventBus, attach_bus
 from .core.security import LoginThrottle
@@ -37,6 +39,7 @@ class AppContext:
     throttle: LoginThrottle = field(default_factory=LoginThrottle)
     engine: ScoutEngine | None = None
     services: dict[str, Any] = field(default_factory=dict)
+    started_at: datetime = field(default_factory=utcnow)
     # Tests replace these to run the whole app without a network.
     source_factory: Callable[[AppContext, Workspace], DiscoverySource | None] | None = None
     llm_factory: Callable[[AppContext, Workspace], LLMProvider | None] | None = None

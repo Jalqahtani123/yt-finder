@@ -2,9 +2,9 @@ import clsx from "clsx";
 import { AtSign, Copy, Film, Mail, MessageCircle, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import type { ReactNode } from "react";
 import { ago, compact, languageName, money, percent, region } from "../lib/format";
+import { copyText } from "../lib/copy";
 import { t, tCode } from "../lib/i18n";
 import { useWorkspace } from "../lib/session";
-import { toast } from "../lib/toast";
 import type { Creator } from "../lib/types";
 import { Avatar, Badge } from "./ui";
 
@@ -37,7 +37,7 @@ function Stat({ label, value, note }: { label: string; value: ReactNode; note?: 
 }
 
 function CopyLine({ icon, value }: { icon: ReactNode; value: string }) {
-  const copy = () => void navigator.clipboard.writeText(value).then(() => toast(t("common.copied")));
+  const copy = () => void copyText(value);
   return (
     <button type="button" onClick={copy} aria-label={`${t("common.copy")} ${value}`} className="group flex max-w-full items-center gap-2 rounded text-left text-[13px] hover:text-accent">
       <span className="shrink-0 text-faint">{icon}</span>

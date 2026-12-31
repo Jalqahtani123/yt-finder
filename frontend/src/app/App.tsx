@@ -12,6 +12,8 @@ const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Browser = lazy(() => import("../pages/Browser"));
 const Integrations = lazy(() => import("../pages/Integrations"));
 const Learning = lazy(() => import("../pages/Learning"));
+const Outreach = lazy(() => import("../pages/Outreach"));
+const PublicBrief = lazy(() => import("../pages/PublicBrief"));
 const Queue = lazy(() => import("../pages/Queue"));
 const Settings = lazy(() => import("../pages/Settings"));
 const Onboarding = lazy(() => import("../pages/Onboarding"));
@@ -44,6 +46,7 @@ function Pages() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/queue" element={<Queue />} />
           <Route path="/browser" element={<Browser />} />
+          <Route path="/outreach" element={<Outreach />} />
           <Route path="/learning" element={<Learning />} />
           <Route path="/integrations" element={<Integrations />} />
           <Route path="/settings/:section?" element={<Settings />} />
@@ -68,7 +71,10 @@ export function App() {
     <QueryClientProvider client={client}>
       <BrowserRouter>
         <Suspense fallback={null}>
-          <Pages />
+          <Routes>
+            <Route path="/b/:token" element={<PublicBrief />} />
+            <Route path="*" element={<Pages />} />
+          </Routes>
         </Suspense>
       </BrowserRouter>
       <Toaster />

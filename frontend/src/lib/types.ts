@@ -346,3 +346,222 @@ export interface CreatorNetwork {
   }[];
   edges: { source: number; target: number; kind: "featured" | "mention" | "same_person" }[];
 }
+
+export type Stage = "approved" | "drafted" | "contacted" | "replied" | "booked" | "declined";
+export type VideoFormat = "integration" | "dedicated" | "shorts";
+export type ReplyLabel = "INTERESTED" | "SENT_PRICE" | "NEEDS_INFO" | "DECLINED" | "AUTO_REPLY";
+
+export interface OutreachItem extends CreatorBrief {
+  stage: Stage;
+  reply: ReplyLabel | "";
+  quote: { price: number; currency: string } | null;
+  next_send_at: string | null;
+  last_contact_at: string | null;
+  problem: string;
+  price: number | null;
+}
+
+export interface OutreachBoard {
+  stages: Stage[];
+  items: OutreachItem[];
+  enabled: boolean;
+  simulated: boolean;
+  email_provider: string | null;
+}
+
+export interface Message {
+  id: number;
+  creator_id: number;
+  direction: "in" | "out";
+  step: number;
+  to_email: string;
+  from_email: string;
+  subject: string;
+  body: string;
+  status: "draft" | "queued" | "sending" | "sent" | "simulated" | "failed" | "cancelled" | "received";
+  classification: ReplyLabel | "";
+  quoted_price: number | null;
+  quoted_currency: string;
+  error: string;
+  scheduled_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface PriceEstimate {
+  cpm_low: number;
+  cpm_high: number;
+  price_low: number;
+  price_high: number;
+  midpoint: number;
+  expected_views: number;
+  format: VideoFormat;
+  factors: { label: string; value: string }[];
+}
+
+export interface Advice {
+  quote: number;
+  currency: string;
+  format: VideoFormat;
+  fair: PriceEstimate;
+  quote_cpm: number | null;
+  verdict: "good" | "fair" | "high" | "too_high" | "unknown";
+  reason: "" | "currency" | "no_views";
+  recommended: "accept" | "counter" | "hybrid" | null;
+  options: { id: "accept" | "counter" | "hybrid"; price: number; bonus?: number; cap?: number; message: string }[];
+}
+
+export type RateRow = Advice & { line: string; format_found: boolean };
+
+export interface Conversation {
+  creator: CreatorBrief & { stage: Stage; timezone: string };
+  messages: Message[];
+  opt_out: string;
+  follow_up_days: number[];
+  fair: Record<VideoFormat, PriceEstimate>;
+  advice: Advice | null;
+  blocked: boolean;
+  promo_id: number | null;
+}
+
+export interface PitchTemplate {
+  id: number;
+  name: string;
+  kind: "initial" | "followup_1" | "followup_2";
+  subject: string;
+  body: string;
+  active: boolean;
+  sends: number;
+  replies: number;
+  positives: number;
+  reply_rate: number | null;
+  positive_rate: number | null;
+  win_chance: number | null;
+}
+
+export interface Snapshot {
+  label: string;
+  status: "pending" | "ok" | "missing_link" | "gone" | "missed";
+  views: number | null;
+  detail: string;
+  due_at: string;
+  taken_at: string | null;
+}
+
+export interface Promo {
+  id: number;
+  creator_id: number;
+  title: string;
+  avatar_url: string;
+  campaign_id: number | null;
+  wave_id: number | null;
+  format: VideoFormat;
+  price: number;
+  currency: string;
+  tracking_code: string;
+  tracking_url: string;
+  video_url: string;
+  status: "booked" | "live" | "completed" | "cancelled";
+  guard_status: "waiting" | "ok" | "alert";
+  share_token: string;
+  timezone: string;
+  drop_at: string | null;
+  live_at: string | null;
+  notes: string;
+  snapshots: Snapshot[];
+}
+
+export interface PromoResult {
+  promo_id: number;
+  title: string;
+  price: number;
+  signups: number;
+  retained_d1: number;
+  retained_d7: number;
+  revenue: number;
+  cost_per_signup: number | null;
+  cost_per_retained: number | null;
+  return: number | null;
+}
+
+export interface Brief {
+  creator: string;
+  product: string;
+  pitch: string;
+  product_url: string;
+  format_label: string;
+  price: number;
+  currency: string;
+  tracking_code: string;
+  tracking_url: string;
+  description_snippet: string;
+  drop_at: string | null;
+  timezone: string;
+  hooks: string[];
+  notes: string;
+  disclosure: string;
+  sender: string;
+}
+
+export interface Wave {
+  id: number;
+  name: string;
+  drop_at: string;
+  stagger_minutes: number;
+  notes: string;
+  slots: { promo_id: number; creator_id: number; title: string; drop_at: string | null; timezone: string; status: string; views: number }[];
+  connected: { id: number; title: string; status: string; stage: string }[];
+}
+
+export type BudgetTier = "anchor" | "mid" | "micro";
+
+export interface BudgetPlan {
+  budget: number;
+  planned: number;
+  left: number;
+  views: number;
+  cpm: number | null;
+  tiers: {
+    tier: BudgetTier;
+    share: number;
+    budget: number;
+    planned: number;
+    views: number;
+    available: number;
+    creators: { creator_id: number; title: string; format: VideoFormat; cost: number; views: number; score: number }[];
+  }[];
+  suggested_split: Record<BudgetTier, number>;
+  learned: boolean;
+}
+
+export interface Pacing {
+  campaign_id: number;
+  name: string;
+  budget: number;
+  spent: number;
+  expected: number | null;
+  state: "over_budget" | "ahead" | "behind" | "on_pace" | "no_dates";
+  days_left: number | null;
+}
+
+export interface Diagnostics {
+  status: "ok" | "degraded" | "down";
+  version: string;
+  started_at: string;
+  checks: Record<string, string>;
+  database_bytes: number;
+  disk_free_bytes: number;
+  jobs: Record<string, string>;
+  switches: Record<string, boolean>;
+}
+
+export interface AuditEntry {
+  id: number;
+  actor: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  detail: Record<string, unknown>;
+  ip: string;
+  created_at: string;
+}

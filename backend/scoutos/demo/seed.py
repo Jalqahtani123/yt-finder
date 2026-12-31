@@ -90,6 +90,8 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
         keywords=workspace.keywords[:3],
         languages=["en"],
         regions=["US", "GB"],
+        starts_on=(now - timedelta(days=20)).date(),
+        ends_on=(now + timedelta(days=69)).date(),
     )
     competitor = Competitor(
         workspace_id=workspace.id,
@@ -424,7 +426,7 @@ def _pipeline(s, workspace, creators, booked, templates, campaign, rng) -> None:
     )
     s.add(wave)
     s.flush()
-    for index, creator in enumerate(booked[:6]):
+    for index, creator in enumerate(booked):
         code = f"{creator.handle.strip('@')[:10].upper()}"
         live = index < 4
         live_at = now - timedelta(days=9 + index * 3) if live else None
@@ -450,11 +452,11 @@ def _pipeline(s, workspace, creators, booked, templates, campaign, rng) -> None:
         s.flush()
         if not live:
             continue
-        for label, delta in (
-            ("T+1h", timedelta(hours=1)),
-            ("T+24h", timedelta(days=1)),
-            ("T+7d", timedelta(days=7)),
-            ("T+30d", timedelta(days=30)),
+        for label, delta, growth in (
+            ("T+1h", timedelta(hours=1), 0.08),
+            ("T+24h", timedelta(days=1), 0.41),
+            ("T+7d", timedelta(days=7), 0.93),
+            ("T+30d", timedelta(days=30), 1.12),
         ):
             due = live_at + delta
             missing = index == 2 and label == "T+7d"
@@ -467,7 +469,7 @@ def _pipeline(s, workspace, creators, booked, templates, campaign, rng) -> None:
                     taken_at=due if done else None,
                     status=("missing_link" if missing else "ok") if done else "pending",
                     link_present=(not missing) if done else None,
-                    views=int(creator.avg_views * rng.uniform(0.3, 1.1)) if done else 0,
+                    views=int(creator.avg_views * growth) if done else 0,
                     detail="The tracking link is no longer in the description" if missing else "",
                 )
             )

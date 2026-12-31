@@ -148,13 +148,13 @@ def test_duration(value, seconds):
 
 
 def test_contact_parsing_prefers_business_email():
-    text = """Fan mail: me@gmail.com
+    text = """Fan mail: me@fans.example
     Business inquiries: partners@studio.co  | joe [at] mgmt [dot] com
     Join https://discord.gg/AbC123 and https://twitter.com/intent/tweet?x=1 https://x.com/real_handle
     instagram.com/p/xyz https://instagram.com/my.gram  banner@2x.png noreply@site.com"""
     contacts = parse_contacts(text)
     assert contacts.email == "partners@studio.co"
-    assert set(contacts.emails) == {"partners@studio.co", "me@gmail.com", "joe@mgmt.com"}
+    assert set(contacts.emails) == {"partners@studio.co", "me@fans.example", "joe@mgmt.com"}
     assert contacts.discord == "discord.gg/AbC123"
     assert (contacts.twitter, contacts.instagram) == ("real_handle", "my.gram")
 

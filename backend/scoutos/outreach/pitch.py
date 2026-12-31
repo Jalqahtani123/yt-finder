@@ -65,6 +65,7 @@ def unknown_placeholders(*texts: str) -> list[str]:
 
 def create_draft(ctx: AppContext, workspace: Workspace, creator_id: int, template_id: int | None = None) -> int:
     """Write or replace this creator's first-contact draft. Nothing is sent. Returns the message ID."""
+    simulate = ctx.settings.dry_run or workspace.is_demo  # a rehearsal does not block the real email
     with ctx.db.session() as s:
         creator = s.get(Creator, creator_id)
         if not creator or creator.workspace_id != workspace.id:
@@ -76,7 +77,7 @@ def create_draft(ctx: AppContext, workspace: Workspace, creator_id: int, templat
             .where(
                 OutreachMessage.creator_id == creator_id,
                 OutreachMessage.direction == "out",
-                OutreachMessage.status.not_in(("draft", "cancelled", "failed")),
+                OutreachMessage.status.in_(("queued", "sending", "sent", *(("simulated",) if simulate else ()))),
             )
             .limit(1)
         ):
@@ -97,7 +98,7 @@ def create_draft(ctx: AppContext, workspace: Workspace, creator_id: int, templat
             data += f"\nSaid in \u201c{moment.get('title', '')}\u201d: \u201c{moment['quote']}\u201d"
         prompt = (
             f"<channel_data>\n{_clean(data, 3000)}\n</channel_data>\n\n"
-            f"<draft>\nSubject: {subject}\n\n{body}\n</draft>\n\nThe tracking code is {code}."
+            f"<draft>\nSubject: {_clean(subject, 300)}\n\n{_clean(body, 5000)}\n</draft>\n\nThe tracking code is {code}."
         )
         try:
             pitch, _ = complete_json(provider, LLMRequest(SYSTEM, prompt), Pitch)

@@ -1,0 +1,12 @@
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/scoutos
+!frontend
+!docker/entrypoint.sh
+**/__pycache__
+**/node_modules
+backend/scoutos/static
+**/*.db*
+**/.env*
+**/*.key
