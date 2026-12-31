@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from html import escape
 
-from ..db.models import Creator
+from ..db.models import Creator, Entity
 
 _STYLE = """
 *{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;color:#1c2430;background:#fff}
@@ -61,3 +61,27 @@ document.querySelector('.check').remove(); document.querySelector('#rest').hidde
 Demo check: tick to show you are a person</label></div><div id="rest" hidden>{links}</div>"""
         return f"""<!doctype html><title>{self.name}'s links</title><style>{_STYLE}</style>
 <div class="links"><div class="face" style="margin:0 auto 14px">{self.name[:1]}</div><h1>{self.name}</h1>{body}</div>"""
+
+
+class DemoBusiness:
+    """A small website for a demo place or company: a home page that links to a contact page."""
+
+    def __init__(self, entity: Entity) -> None:
+        self.name, self.about = escape(entity.title), escape(entity.subtitle or "Welcome")
+        self.city = escape(entity.city)
+        self.root = entity.url.rstrip("/")
+        host = self.root.split("//")[-1].removeprefix("www.")
+        self.email = (entity.contacts_json or {}).get("email") or f"hello@{host}"
+        self.slug = host.split(".")[0]
+
+    def page(self, url: str) -> str | None:
+        path = url.removeprefix(self.root).split("?")[0].rstrip("/")
+        if not url.startswith(self.root) or path not in ("", "/contact"):
+            return None
+        body = f"""<p>{self.about} in {self.city}.</p><p><a href="{self.root}/contact">Contact us</a></p>
+<div class="grid"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div>"""
+        if path:
+            body = f"""<h2>Contact</h2><p>Write to <a href="mailto:{self.email}">{self.email}</a></p>
+<p><a href="https://instagram.com/{self.slug}">Instagram</a></p>"""
+        return f"""<!doctype html><title>{self.name}</title><style>{_STYLE}</style><header></header><main>
+<h1>{self.name}</h1>{body}</main>"""

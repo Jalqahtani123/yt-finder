@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 
 from pydantic import BaseModel, Field
@@ -10,8 +11,9 @@ from sqlalchemy import delete, select
 from ..agents.prompts import UNTRUSTED, _clean
 from ..context import AppContext
 from ..core.activity import record
-from ..db.models import Creator, OutreachMessage, PitchTemplate, PromoCampaign, Workspace
+from ..db.models import CONTACT_PLATFORM, Creator, Entity, OutreachMessage, PitchTemplate, PromoCampaign, Workspace
 from ..llm.base import LLMError, LLMRequest, complete_json
+from ..presets.loader import GENERAL_TEMPLATE
 from . import ab
 from .stages import advance
 
@@ -25,6 +27,12 @@ SYSTEM = f"""You write short sponsorship emails to video creators.
 Rewrite the draft so it reads as if one person wrote it to this one creator. Keep the draft's offer, question, tracking
 code and sign-off. Keep it under 130 words, in plain language, in the language of the draft. Mention one real video or
 moment from the data. Do not flatter, exaggerate, invent numbers, promise a price, or mention AI.
+{UNTRUSTED}"""
+
+GENERAL_SYSTEM = f"""You write short first emails to businesses, venues and other organisations.
+Rewrite the draft so it reads as if one person wrote it to this one recipient. Keep the draft's offer, question and
+sign-off. Keep it under 110 words, in plain language, in the language of the draft. Mention one true, relevant fact from
+the data. Do not flatter, exaggerate, invent facts, promise a price, or mention AI, scores or how they were found.
 {UNTRUSTED}"""
 
 
@@ -82,7 +90,13 @@ def create_draft(ctx: AppContext, workspace: Workspace, creator_id: int, templat
             .limit(1)
         ):
             raise PitchError("This creator already has a pitch on its way")
-        template = s.get(PitchTemplate, template_id) if template_id else ab.choose(s, workspace.id)
+        is_creator = creator.platform != CONTACT_PLATFORM
+        kind = "initial" if is_creator else "general"
+        template = s.get(PitchTemplate, template_id) if template_id else ab.choose(s, workspace.id, kind)
+        if not template and not is_creator:  # workspaces made before this kind of template existed
+            template = PitchTemplate(workspace_id=workspace.id, **GENERAL_TEMPLATE)
+            s.add(template)
+            s.flush()
         if not template or template.workspace_id != workspace.id:
             raise PitchError("Add an active pitch template first")
         promo = s.scalar(select(PromoCampaign).filter_by(creator_id=creator_id).limit(1))
@@ -90,18 +104,23 @@ def create_draft(ctx: AppContext, workspace: Workspace, creator_id: int, templat
         subject, body = (render(t, creator, workspace, code) for t in (template.subject, template.body))
         titles = "; ".join(v.title for v in creator.videos[:6])
         moment = (creator.speech or {}).get("moment") or {}
+        entity = None if is_creator else s.scalar(select(Entity).filter_by(contact_id=creator_id).limit(1))
         chosen = template.id
     problem = ""
     if provider := ctx.llm(workspace):
         data = f"Name: {creator.title}\nRecent videos: {titles}"
         if moment.get("quote"):
             data += f"\nSaid in \u201c{moment.get('title', '')}\u201d: \u201c{moment['quote']}\u201d"
+        if entity:
+            where = ", ".join(filter(None, (entity.subtitle, entity.city, entity.country)))
+            data = f"Name: {entity.title}\n{where}\nWebsite: {entity.url}\nFacts: {json.dumps(entity.attributes_json)}"
+        closing = f"The tracking code is {code}." if is_creator else "There is no tracking code."
         prompt = (
             f"<channel_data>\n{_clean(data, 3000)}\n</channel_data>\n\n"
-            f"<draft>\nSubject: {_clean(subject, 300)}\n\n{_clean(body, 5000)}\n</draft>\n\nThe tracking code is {code}."
+            f"<draft>\nSubject: {_clean(subject, 300)}\n\n{_clean(body, 5000)}\n</draft>\n\n{closing}"
         )
         try:
-            pitch, _ = complete_json(provider, LLMRequest(SYSTEM, prompt), Pitch)
+            pitch, _ = complete_json(provider, LLMRequest(SYSTEM if is_creator else GENERAL_SYSTEM, prompt), Pitch)
             subject, body = pitch.subject.replace("\n", " ").strip(), pitch.body.strip()
         except LLMError as exc:
             problem = str(exc)

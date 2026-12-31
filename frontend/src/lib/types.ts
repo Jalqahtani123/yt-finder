@@ -97,6 +97,8 @@ export interface Dashboard {
   trends: Trend[];
   regions: CountRow[];
   languages: CountRow[];
+  cities: CountRow[];
+  sources: CountRow[];
   reasons: CountRow[];
   activity: Activity[];
   engine: EngineStatus;
@@ -196,8 +198,56 @@ export interface Creator extends CreatorBrief {
   videos: { video_id: string; title: string; views: number; is_short: boolean; duration_seconds: number; thumbnail_url: string }[];
 }
 
+export type EntityKind = "creator" | "business" | "place" | "domain" | "product" | "person" | "job" | "event" | "custom";
+
+export interface EntityField {
+  key: string;
+  label: string;
+  type: "text" | "number" | "url" | "rating" | "boolean" | "tags" | "date";
+  badge?: boolean;
+  filter?: boolean;
+}
+
+export interface EntityTypeInfo {
+  type: EntityKind;
+  label: { one: string; many: string } | null;
+  counts: Partial<Record<string, number>>;
+  fields: EntityField[];
+}
+
+export interface Entity {
+  id: number;
+  ref: string;
+  entity_type: EntityKind;
+  external_id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  lat: number | null;
+  lng: number | null;
+  city: string;
+  country: string;
+  contacts: { email?: string; phone?: string; discord?: string; socials?: Record<string, string> };
+  attributes: Record<string, unknown>;
+  ai_score: number;
+  ai_reason: string;
+  scored_by: string;
+  source_plugin: string;
+  status: "pending" | "approved" | "rejected" | "banned" | "skipped" | "filtered";
+  filtered_reason: string;
+  run_id: number | null;
+  contact_id: number | null;
+  discovered_at: string;
+  updated_at: string;
+  reviewed_at: string | null;
+}
+
+/** One row of the directory: a creator or any other entity. */
+export type Found = Pick<Entity, "id" | "ref" | "entity_type" | "title" | "subtitle" | "url" | "ai_score" | "status">;
+
 export interface Rule {
   id: number;
+  entity_type: EntityKind;
   kind: "penalty" | "filter" | "guidance" | "trait";
   field: string;
   operator: string;
@@ -225,7 +275,8 @@ export interface SearchQuery {
 }
 
 export interface Example {
-  creator_id: number;
+  creator_id: number | null;
+  ref?: string;
   title: string;
   line: string;
   reason: string;
@@ -259,6 +310,7 @@ export interface BrowserStep {
 export interface BrowserSummary {
   id: number;
   creator: { id: number; title: string; handle: string } | null;
+  entity: { id: number; title: string; entity_type: EntityKind } | null;
   status: BrowserStatus;
   start_url: string;
   current_url: string;
@@ -330,7 +382,7 @@ export interface Competitor {
 
 export interface FraudEntry {
   id: number;
-  kind: "handle" | "email" | "discord" | "domain" | "avatar";
+  kind: "handle" | "email" | "discord" | "domain" | "avatar" | "phone" | "fingerprint";
   value: string;
   reason: string;
   creator_id: number | null;
@@ -427,7 +479,7 @@ export interface Conversation {
 export interface PitchTemplate {
   id: number;
   name: string;
-  kind: "initial" | "followup_1" | "followup_2";
+  kind: "initial" | "followup_1" | "followup_2" | "general";
   subject: string;
   body: string;
   active: boolean;

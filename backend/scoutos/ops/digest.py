@@ -8,7 +8,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core.clock import utcnow
-from ..db.models import AIFeedbackRule, Creator, FeedbackEvent, OutreachMessage, PromoCampaign, Workspace
+from ..db.models import (
+    IS_CREATOR,
+    AIFeedbackRule,
+    Creator,
+    Entity,
+    EntityFeedback,
+    FeedbackEvent,
+    OutreachMessage,
+    PromoCampaign,
+    Workspace,
+)
 from ..learning.metrics import NEGATIVE, POSITIVE
 from ..outreach.negotiation import money
 from ..promo.attribution import results
@@ -23,6 +33,17 @@ PACE = {
 }
 
 
+def _others(count, since: datetime) -> list[str]:
+    """One line for places, businesses and the rest, if there were any."""
+    found = count(Entity, Entity.discovered_at >= since, Entity.status != "filtered")
+    if not found:
+        return []
+    window = (EntityFeedback.created_at >= since, EntityFeedback.undone.is_(False))
+    good, bad = (count(EntityFeedback, EntityFeedback.action.in_(a), *window) for a in (POSITIVE, NEGATIVE))
+    waiting = count(Entity, Entity.status == "pending")
+    return [f"- {found} places, businesses and other finds: {good} approved, {bad} rejected, {waiting} waiting"]
+
+
 def build(s: Session, workspace: Workspace, now: datetime | None = None) -> str:
     now = now or utcnow()
     since = now - timedelta(days=7)
@@ -33,9 +54,9 @@ def build(s: Session, workspace: Workspace, now: datetime | None = None) -> str:
     window = (FeedbackEvent.created_at >= since, FeedbackEvent.undone.is_(False))
     good = count(FeedbackEvent, FeedbackEvent.action.in_(POSITIVE), *window)
     bad = count(FeedbackEvent, FeedbackEvent.action.in_(NEGATIVE), *window)
-    found = count(Creator, Creator.found_at >= since, Creator.status != "filtered")
+    found = count(Creator, IS_CREATOR, Creator.found_at >= since, Creator.status != "filtered")
     avoided = count(Creator, Creator.found_at >= since, Creator.filtered_rule_id.is_not(None))
-    pending = count(Creator, Creator.status == "pending")
+    pending = count(Creator, IS_CREATOR, Creator.status == "pending")
     sent = count(
         OutreachMessage, OutreachMessage.sent_at >= since, OutreachMessage.direction == "out", OutreachMessage.step == 0
     )
@@ -54,13 +75,14 @@ def build(s: Session, workspace: Workspace, now: datetime | None = None) -> str:
         f"- {found} creators found, {avoided} skipped by filters",
         f"- {good} approved, {bad} rejected{precision}",
         f"- {pending} waiting for review",
+        *_others(count, since),
         "",
         "## Outreach",
         f"- {sent} first emails, {replies} replies, {booked} booked",
     ]
     top = s.scalars(
         select(Creator)
-        .where(Creator.workspace_id == workspace.id, Creator.status == "pending")
+        .where(Creator.workspace_id == workspace.id, IS_CREATOR, Creator.status == "pending")
         .order_by(Creator.ai_score.desc())
         .limit(3)
     ).all()

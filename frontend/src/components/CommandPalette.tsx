@@ -8,7 +8,8 @@ import { t } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toggleTheme } from "../lib/theme";
 import { toastError } from "../lib/toast";
-import type { CreatorBrief } from "../lib/types";
+import type { Found } from "../lib/types";
+import { KindTile } from "./EntityCard";
 import { Avatar } from "./ui";
 
 interface Command {
@@ -62,19 +63,19 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, [navigate, client, canReview]);
 
   const needle = query.trim().toLowerCase();
-  const { data: creators = [] } = useQuery({
-    queryKey: ["creators", "search", needle],
-    queryFn: () => api.get<CreatorBrief[]>(`/creators/search?q=${encodeURIComponent(needle)}`),
+  const { data: found = [] } = useQuery({
+    queryKey: ["entities", "search", needle],
+    queryFn: () => api.get<Found[]>(`/entities/search?q=${encodeURIComponent(needle)}`),
     enabled: needle.length > 1,
   });
   const matches: Command[] = [
     ...commands.filter((command) => command.label.toLowerCase().includes(needle)),
-    ...creators.map((creator) => ({
-      id: `creator-${creator.id}`,
-      group: t("common.palette.creators"),
-      label: `${creator.title} ${creator.handle}`,
-      icon: <Avatar name={creator.title} src={creator.avatar_url} size={20} />,
-      run: () => void navigate(`/queue?creator=${creator.id}`),
+    ...found.map((item) => ({
+      id: item.ref.replace(":", "-"),
+      group: t("common.palette.found"),
+      label: `${item.title} ${item.subtitle}`,
+      icon: item.entity_type === "creator" ? <Avatar name={item.title} size={20} /> : <KindTile type={item.entity_type} size={20} />,
+      run: () => void navigate(item.entity_type === "creator" ? `/queue?creator=${item.id}` : `/queue?type=${item.entity_type}&entity=${item.id}`),
     })),
   ];
   const active = Math.min(index, Math.max(0, matches.length - 1));

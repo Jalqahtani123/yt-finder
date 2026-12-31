@@ -17,13 +17,14 @@ from ..browser.session import VIEWPORT
 from ..core import deps
 from ..core.clock import iso
 from ..core.security import SESSION_COOKIE, Role
-from ..db.models import BrowserSession, Creator
+from ..db.models import BrowserSession, Creator, Entity
 
 router = APIRouter(prefix="/api/browser", tags=["live browser"])
 
 
 class StartIn(BaseModel):
     creator_id: int | None = None
+    entity_id: int | None = None
     url: str = Field("", max_length=600)
     force: bool = False
 
@@ -32,10 +33,13 @@ def manager(ctx) -> BrowserManager:
     return ctx.services["browser"]
 
 
-def session_out(row: BrowserSession, creator: Creator | None, full: bool = False) -> dict[str, Any]:
+def session_out(
+    row: BrowserSession, creator: Creator | None, entity: Entity | None = None, full: bool = False
+) -> dict[str, Any]:
     data = {
         "id": row.id,
         "creator": {"id": creator.id, "title": creator.title, "handle": creator.handle} if creator else None,
+        "entity": {"id": entity.id, "title": entity.title, "entity_type": entity.entity_type} if entity else None,
         "status": row.status,
         "start_url": row.start_url,
         "current_url": row.current_url or row.start_url,
@@ -51,8 +55,9 @@ def session_out(row: BrowserSession, creator: Creator | None, full: bool = False
 @router.get("/sessions")
 def list_sessions(c: deps.Viewer) -> dict[str, Any]:
     rows = c.db.execute(
-        select(BrowserSession, Creator)
+        select(BrowserSession, Creator, Entity)
         .outerjoin(Creator, Creator.id == BrowserSession.creator_id)
+        .outerjoin(Entity, Entity.id == BrowserSession.entity_id)
         .where(BrowserSession.workspace_id == c.ws)
         .order_by(BrowserSession.id.desc())
         .limit(40)
@@ -62,22 +67,27 @@ def list_sessions(c: deps.Viewer) -> dict[str, Any]:
         "enabled": c.ctx.settings.browser_enabled,
         "cache_days": c.ctx.settings.browser_cache_days,
         "allowlist": sorted(PLATFORMS) + sorted(LINK_IN_BIO) + sorted(extra),
-        "sessions": [session_out(row, creator) for row, creator in rows],
+        "sessions": [session_out(*row) for row in rows],
     }
 
 
 @router.post("/sessions", status_code=201)
 def start_session(body: StartIn, c: deps.Reviewer) -> dict[str, Any]:
     creator = c.get(Creator, body.creator_id) if body.creator_id else None
-    if not creator and not body.url:
-        raise HTTPException(422, "Choose a creator or enter an address")
+    entity = c.get(Entity, body.entity_id) if body.entity_id else None
+    if not creator and not entity and not body.url:
+        raise HTTPException(422, "Choose something to look up, or enter an address")
     service = manager(c.ctx)
     if creator and not body.force and (hit := service.cached(c.db, creator.id)):
         return {"id": hit.id, "cached": True}
-    c.audit("browser.start", "creator" if creator else "url", creator.id if creator else body.url)
+    if entity and not body.force and (hit := service.cached(c.db, entity_id=entity.id)):
+        return {"id": hit.id, "cached": True}
+    target = creator or entity
+    kind = "creator" if creator else entity.entity_type if entity else "url"
+    c.audit("browser.start", kind, target.id if target else body.url)
     c.db.commit()
     try:
-        return {"id": service.call(service.start(c.workspace, creator, body.url.strip())), "cached": False}
+        return {"id": service.call(service.start(c.workspace, creator, body.url.strip(), entity)), "cached": False}
     except BrowserError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -85,7 +95,8 @@ def start_session(body: StartIn, c: deps.Reviewer) -> dict[str, Any]:
 @router.get("/sessions/{session_id}")
 def get_session(session_id: int, c: deps.Viewer) -> dict[str, Any]:
     row = c.get(BrowserSession, session_id)
-    return session_out(row, c.db.get(Creator, row.creator_id) if row.creator_id else None, full=True)
+    creator = c.db.get(Creator, row.creator_id) if row.creator_id else None
+    return session_out(row, creator, c.db.get(Entity, row.entity_id) if row.entity_id else None, full=True)
 
 
 @router.post("/sessions/{session_id}/{action}")

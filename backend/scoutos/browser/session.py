@@ -39,6 +39,7 @@ _MORE = (
 _CONSENT = ("button[aria-label*='Reject' i]", "button:has-text('Reject all')", "button:has-text('Decline')")
 _EMAIL_REVEAL = ("button:has-text('View email address')", "#view-email-button-container button")
 
+_CONTACT_PAGE = re.compile(r"contact|about|impressum|imprint|team|support|kontakt|contacto|sobre", re.I)
 _CAPTCHA_JS = """() => {
   if (location.pathname.startsWith('/sorry/')) return {x: 0, y: 0, w: innerWidth, h: innerHeight};
   const frames = [...document.querySelectorAll('iframe')].filter(f =>
@@ -103,10 +104,11 @@ class BrowserAgent:
         serve: Callable[[str], str | None] | None = None,
         launch_args: list[str] | None = None,
         human_timeout: float = HUMAN_TIMEOUT,
+        own_site: str = "",
     ) -> None:
         self.id, self.start_url, self.policy, self.folder = session_id, start_url, policy, folder
         self._save, self._llm, self._serve = save, llm, serve
-        self._launch_args, self._human_timeout = launch_args or [], human_timeout
+        self._launch_args, self._human_timeout, self._own_site = launch_args or [], human_timeout, own_site
         self.status, self.error, self.url = "starting", "", start_url
         self.steps: list[dict[str, Any]] = []
         self.findings: dict[str, Any] = {"emails": [], "discord": "", "twitter": "", "instagram": "", "links": []}
@@ -406,16 +408,23 @@ class BrowserAgent:
             await self._click(reveal, "Asking to reveal the business email")
             links += await self._harvest()
         visited = {self.start_url}
+        if self._own_site:  # the pages of a business most likely to name a person to write to
+            links = [link for link in links if self._is_contact_page(link)] + links
         for link in links:
             if len(visited) > MAX_BIO_LINKS:
                 break
-            if link in visited or not self.policy.is_link_in_bio(link):
+            if link in visited or not (self.policy.is_link_in_bio(link) or self._is_contact_page(link)):
                 continue
             visited.add(link)
-            if await self._open(link, f"Following the link page {_host(link)}{_path(link)}"):
+            if await self._open(link, f"Following {_host(link)}{_path(link)}"):
                 await self._harvest()
         if not self.findings["emails"]:
             await self.think("look", "No public email so far. Discord or social messages may be the way in")
+
+    def _is_contact_page(self, link: str) -> bool:
+        host = _host(link).lower().split(":")[0]
+        same = self._own_site and (host == self._own_site or host.endswith(f".{self._own_site}"))
+        return bool(same and _CONTACT_PAGE.search(_path(link)))
 
     async def _harvest(self) -> list[str]:
         """Read the page, record contacts and point at where each was found."""

@@ -65,7 +65,7 @@
   "templates": {
     "hint": "Each new pitch picks a variant. Variants that earn interested replies are picked more often.",
     "new": "New template", "edit": "Edit template", "name": "Name", "kind": "Used for",
-    "kinds": { "initial": "First email", "followup_1": "First follow-up", "followup_2": "Second follow-up" },
+    "kinds": { "initial": "First email", "followup_1": "First follow-up", "followup_2": "Second follow-up", "general": "First email to places and businesses" },
     "active": "In use", "paused": "Paused", "sends": "Sent", "replyRate": "Replies", "positiveRate": "Interested", "win": "Chance it is the best",
     "tooEarly": "Too early to call. Differences mean little below about 20 sends each.",
     "leader": "{name} leads with a {chance} chance of being the best.",

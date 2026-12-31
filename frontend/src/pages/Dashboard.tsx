@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChartPanel, DailyBars, Meter, PercentLine, RankedBars } from "../components/charts";
 import { PageHeader } from "../components/Shell";
+import { TypeSwitch } from "../components/TypeSwitch";
 import { Button, Empty, LoadError, PageSkeleton, Panel } from "../components/ui";
 import { api } from "../lib/api";
+import { humanize, useEntityType } from "../lib/entities";
 import { ago, clock, languageName, region, shortDay, whole } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { useCan } from "../lib/session";
@@ -57,9 +59,9 @@ function EngineBar({ engine }: { engine: EngineStatus }) {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+function Stat({ label, value, note, className }: { label: string; value: ReactNode; note?: ReactNode; className?: string }) {
   return (
-    <div className="min-w-0 bg-surface px-4 py-3.5">
+    <div className={clsx("min-w-0 bg-surface px-4 py-3.5", className)}>
       <div className="text-[13px] text-muted">{label}</div>
       <div className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
       <div className="min-h-5 text-[13px] text-faint">{note}</div>
@@ -102,7 +104,9 @@ const nameOf = (key: string, format: (code: string) => string) =>
   key === "unknown" ? t("common.unknown") : key === "other" ? t("common.other") : format(key) || key;
 
 export default function Dashboard() {
-  const { data, error, refetch } = useQuery({ queryKey: ["dashboard"], queryFn: () => api.get<Data>("/dashboard"), refetchInterval: 60_000 });
+  const [type] = useEntityType();
+  const creators = type === "creator";
+  const { data, error, refetch } = useQuery({ queryKey: ["dashboard", type], queryFn: () => api.get<Data>(`/dashboard?entity_type=${type}`), refetchInterval: 60_000 });
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   const { kpis, quota, trends } = data;
@@ -114,29 +118,31 @@ export default function Dashboard() {
         title={t("dashboard.title")}
         actions={
           kpis.pending > 0 && (
-            <Link to="/queue" className="text-[13px] font-medium text-accent hover:underline">
+            <Link to={creators ? "/queue" : `/queue?type=${type}`} className="text-[13px] font-medium text-accent hover:underline">
               {t("dashboard.kpi.pending", { count: whole(kpis.pending) })}
             </Link>
           )
         }
       />
+      <TypeSwitch />
       <div className="grid gap-4">
         <section className="overflow-hidden rounded-lg border border-line bg-surface">
-          <EngineBar engine={data.engine} />
-          <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-3 xl:grid-cols-[repeat(5,1fr)_minmax(15rem,1.5fr)]">
+          {creators && <EngineBar engine={data.engine} />}
+          <div className={clsx("grid grid-cols-2 gap-px bg-line sm:grid-cols-3", creators ? "xl:grid-cols-[repeat(5,1fr)_minmax(15rem,1.5fr)]" : "xl:grid-cols-5")}>
             <Stat label={t("dashboard.kpi.total")} value={whole(kpis.total_found)} />
             <Stat label={t("dashboard.kpi.today")} value={whole(kpis.found_today)} />
             <Stat label={t("dashboard.kpi.approved")} value={whole(kpis.approved)} />
             <Stat label={t("dashboard.kpi.punished")} value={whole(kpis.punished)} note={t("dashboard.kpi.avoided", { count: whole(kpis.avoided) })} />
             <Stat
+              className={creators ? undefined : "max-xl:col-span-2"}
               label={t("dashboard.kpi.precision")}
               value={kpis.precision === null ? "–" : `${kpis.precision}%`}
               note={t("dashboard.kpi.ofReviewed", { count: whole(kpis.approved + kpis.punished) })}
             />
-            <div className="grid content-center gap-2 bg-surface px-4 py-3.5 max-xl:col-span-full max-sm:col-span-1 max-sm:col-start-2 sm:max-xl:col-span-1" title={t("dashboard.quota.resets", { when: ago(quota.resets_at) })}>
+            {creators && <div className="grid content-center gap-2 bg-surface px-4 py-3.5 max-xl:col-span-full max-sm:col-span-1 max-sm:col-start-2 sm:max-xl:col-span-1" title={t("dashboard.quota.resets", { when: ago(quota.resets_at) })}>
               <Meter label={t("dashboard.quota.search")} {...quota.search} alert={quota.search.exhausted} />
               <Meter label={t("dashboard.quota.general")} {...quota.general} alert={quota.general.exhausted} />
-            </div>
+            </div>}
           </div>
         </section>
         {data.ai.provider === "none" && !data.ai.demo && (
@@ -151,7 +157,7 @@ export default function Dashboard() {
           <div className="grid content-start gap-4">
             <ChartPanel
               title={t("dashboard.charts.precision")}
-              hint={t("dashboard.charts.precisionHint")}
+              hint={t(creators ? "dashboard.charts.precisionHint" : "dashboard.charts.precisionHintAny")}
               columns={[t("dashboard.charts.day"), t("dashboard.charts.precision")]}
               rows={trends.map((row) => [shortDay(row.day), row.precision === null ? "–" : `${row.precision}%`])}
               empty={hasPrecision ? undefined : t("dashboard.charts.noPrecision")}
@@ -159,10 +165,10 @@ export default function Dashboard() {
               <PercentLine data={trends.map((row) => ({ day: row.day, value: row.precision }))} series={t("dashboard.charts.precision")} />
             </ChartPanel>
             <ChartPanel
-              title={t("dashboard.charts.found")}
+              title={t(creators ? "dashboard.charts.found" : "dashboard.charts.foundAny")}
               columns={[t("dashboard.charts.day"), t("dashboard.charts.foundSeries")]}
               rows={trends.map((row) => [shortDay(row.day), row.found])}
-              empty={hasFound ? undefined : t("dashboard.charts.empty")}
+              empty={hasFound ? undefined : t(creators ? "dashboard.charts.empty" : "dashboard.charts.emptyAny")}
             >
               <DailyBars data={trends.map((row) => ({ day: row.day, value: row.found }))} series={t("dashboard.charts.foundSeries")} />
             </ChartPanel>
@@ -172,12 +178,18 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Panel title={t("dashboard.charts.reasons")} className="md:max-xl:col-span-2">
-            <RankedBars rows={data.reasons.map((row) => ({ label: tCode("queue.reasons", row.key), value: row.count }))} empty={t("dashboard.charts.noReasons")} />
+          <Panel title={t(creators ? "dashboard.charts.reasons" : "dashboard.charts.reasonsAny")} className="md:max-xl:col-span-2">
+            <RankedBars rows={data.reasons.map((row) => ({ label: tCode(creators ? "queue.reasons" : "entities.reasons", row.key), value: row.count }))} empty={t("dashboard.charts.noReasons")} />
           </Panel>
-          <Panel title={t("dashboard.charts.languages")}>
-            <RankedBars rows={data.languages.map((row) => ({ label: nameOf(row.key, languageName), value: row.count }))} empty={t("dashboard.charts.empty")} />
-          </Panel>
+          {creators ? (
+            <Panel title={t("dashboard.charts.languages")}>
+              <RankedBars rows={data.languages.map((row) => ({ label: nameOf(row.key, languageName), value: row.count }))} empty={t("dashboard.charts.empty")} />
+            </Panel>
+          ) : (
+            <Panel title={t(data.cities.some((row) => row.key !== "unknown") ? "dashboard.charts.cities" : "dashboard.charts.sources")}>
+              <RankedBars rows={(data.cities.some((row) => row.key !== "unknown") ? data.cities : data.sources).map((row) => ({ label: nameOf(row.key, (key) => (data.sources.includes(row) ? humanize(key) : key)), value: row.count }))} empty={t("dashboard.charts.emptyAny")} />
+            </Panel>
+          )}
           <Panel title={t("dashboard.charts.regions")}>
             <RankedBars rows={data.regions.map((row) => ({ label: nameOf(row.key, region), value: row.count }))} empty={t("dashboard.charts.empty")} />
           </Panel>

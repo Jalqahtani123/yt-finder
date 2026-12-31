@@ -6,12 +6,13 @@ import { Link, useSearchParams } from "react-router";
 import { PageHeader } from "../components/Shell";
 import { Badge, Button, Empty, IconButton, Input, LoadError, PageSkeleton, Panel, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
+import { typeName } from "../lib/entities";
 import { ago, clock } from "../lib/format";
 import { t } from "../lib/i18n";
 import { useLiveBrowser } from "../lib/liveBrowser";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
-import type { BrowserDetail, BrowserStatus, BrowserStep, BrowserSummary, Creator, CreatorBrief } from "../lib/types";
+import type { BrowserDetail, BrowserStatus, BrowserStep, BrowserSummary, Creator, Entity, Found } from "../lib/types";
 
 const FINISHED: BrowserStatus[] = ["done", "stopped", "failed"];
 const TONE = { starting: "neutral", running: "accent", paused: "warn", human: "accent", needs_human: "warn", done: "good", stopped: "neutral", failed: "bad" } as const;
@@ -128,7 +129,10 @@ function Findings({ findings }: { findings: BrowserSummary["findings"] }) {
   );
 }
 
-const Split = ({ main, side, creator }: { main: ReactNode; side: ReactNode; creator: BrowserSummary["creator"] }) => (
+const subjectOf = (session: Pick<BrowserSummary, "creator" | "entity">) =>
+  session.creator ? { title: session.creator.title, to: `/queue?creator=${session.creator.id}` } : session.entity ? { title: session.entity.title, to: `/queue?type=${session.entity.entity_type}&entity=${session.entity.id}` } : null;
+
+const Split = ({ main, side, subject }: { main: ReactNode; side: ReactNode; subject: ReturnType<typeof subjectOf> }) => (
   <div className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
     <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">{main}</div>
     <div className="relative">
@@ -136,9 +140,9 @@ const Split = ({ main, side, creator }: { main: ReactNode; side: ReactNode; crea
         flush
         title={t("browser.log")}
         actions={
-          creator && (
-            <Link to={`/queue?creator=${creator.id}`} className="max-w-36 truncate text-[13px] text-accent hover:underline">
-              {creator.title}
+          subject && (
+            <Link to={subject.to} className="max-w-36 truncate text-[13px] text-accent hover:underline">
+              {subject.title}
             </Link>
           )
         }
@@ -166,7 +170,7 @@ function Live({ session }: { session: BrowserSummary }) {
   );
   return (
     <Split
-      creator={session.creator}
+      subject={subjectOf(session)}
       main={
         <>
           <Frame url={state?.url ?? session.current_url} image={frame} box={steps.at(-1)?.box} status={<StatusBadge status={status} />} onAct={hands ? send : undefined}>
@@ -215,7 +219,13 @@ function Live({ session }: { session: BrowserSummary }) {
   );
 }
 
-function Replay({ id, onAgain }: { id: number; onAgain: (creatorId: number) => void }) {
+interface Target {
+  creator_id?: number;
+  entity_id?: number;
+  url?: string;
+}
+
+function Replay({ id, onAgain }: { id: number; onAgain: (target: Target) => void }) {
   const allowed = useCan("REVIEWER");
   const { data, error, refetch } = useQuery({ queryKey: ["browser", "session", id], queryFn: () => api.get<BrowserDetail>(`/browser/sessions/${id}`) });
   const [picked, setStep] = useState<number>();
@@ -238,7 +248,7 @@ function Replay({ id, onAgain }: { id: number; onAgain: (creatorId: number) => v
   };
   return (
     <Split
-      creator={data.creator}
+      subject={subjectOf(data)}
       main={
         <>
           <Frame url={current?.url ?? data.current_url} image={image} box={current?.box} status={<StatusBadge status={data.status} />}>
@@ -263,8 +273,8 @@ function Replay({ id, onAgain }: { id: number; onAgain: (creatorId: number) => v
               <ChevronRight className="size-4" />
             </IconButton>
             <span className="text-[13px] text-muted tabular-nums">{t("browser.step", { n: Math.min(step, total), total })}</span>
-            {allowed && data.creator && (
-              <Button size="sm" onClick={() => onAgain(data.creator!.id)}>
+            {allowed && (data.creator || data.entity) && (
+              <Button size="sm" onClick={() => onAgain(data.creator ? { creator_id: data.creator.id } : { entity_id: data.entity!.id })}>
                 {t("browser.again")}
               </Button>
             )}
@@ -283,19 +293,21 @@ function Replay({ id, onAgain }: { id: number; onAgain: (creatorId: number) => v
   );
 }
 
-function StartForm({ busy, onStart, initial }: { busy: boolean; onStart: (body: { creator_id?: number; url?: string }) => void; initial?: Creator }) {
+const targetOf = (item: Found): Target => (item.entity_type === "creator" ? { creator_id: item.id } : { entity_id: item.id });
+
+function StartForm({ busy, onStart, initial }: { busy: boolean; onStart: (body: Target) => void; initial?: Target & { title: string } }) {
   const [text, setText] = useState("");
   const isUrl = /^https?:\/\//i.test(text.trim());
   const search = useQuery({
-    queryKey: ["creators", "search", text.trim().toLowerCase()],
-    queryFn: () => api.get<CreatorBrief[]>(`/creators/search?q=${encodeURIComponent(text.trim())}`),
+    queryKey: ["entities", "search", text.trim().toLowerCase()],
+    queryFn: () => api.get<Found[]>(`/entities/search?q=${encodeURIComponent(text.trim())}`),
     enabled: text.trim().length > 1 && !isUrl,
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (isUrl) onStart({ url: text.trim() });
-    else if (search.data?.[0]) onStart({ creator_id: search.data[0].id });
-    else if (!text && initial) onStart({ creator_id: initial.id });
+    else if (search.data?.[0]) onStart(targetOf(search.data[0]));
+    else if (!text && initial) onStart({ creator_id: initial.creator_id, entity_id: initial.entity_id });
   };
   return (
     <form onSubmit={submit} className="relative mb-4 flex max-w-2xl gap-2">
@@ -303,18 +315,18 @@ function StartForm({ busy, onStart, initial }: { busy: boolean; onStart: (body: 
         <Input value={text} placeholder={initial ? initial.title : `${t("browser.pickPlaceholder")}, ${t("browser.orUrl")}`} aria-label={t("browser.pick")} onChange={(event) => setText(event.target.value)} />
         {!!search.data?.length && !isUrl && text.trim().length > 1 && (
           <ul className="rise absolute inset-x-0 top-10 z-10 rounded-lg border border-line bg-raised p-1 shadow-pop">
-            {search.data.map((creator) => (
-              <li key={creator.id}>
+            {search.data.map((item) => (
+              <li key={item.ref}>
                 <button
                   type="button"
                   className="flex w-full justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-sunken"
                   onClick={() => {
                     setText("");
-                    onStart({ creator_id: creator.id });
+                    onStart(targetOf(item));
                   }}
                 >
-                  <span className="truncate">{creator.title}</span>
-                  <span className="text-faint">{creator.handle}</span>
+                  <span className="truncate">{item.title}</span>
+                  <span className="truncate text-faint">{item.subtitle || typeName(item.entity_type, undefined, true)}</span>
                 </button>
               </li>
             ))}
@@ -333,13 +345,16 @@ export default function Browser() {
   const allowed = useCan("REVIEWER");
   const [params, setParams] = useSearchParams();
   const creatorId = params.get("creator");
+  const entityId = params.get("entity");
   const { data, error, refetch } = useQuery({
     queryKey: ["browser"],
     queryFn: () => api.get<{ enabled: boolean; cache_days: number; allowlist: string[]; sessions: BrowserSummary[] }>("/browser/sessions"),
   });
   const creator = useQuery({ queryKey: ["creators", "one", creatorId], queryFn: () => api.get<Creator>(`/creators/${creatorId}`), enabled: !!creatorId });
+  const entity = useQuery({ queryKey: ["entities", "one", entityId], queryFn: () => api.get<Entity>(`/entities/${entityId}`), enabled: !!entityId });
+  const initial = creator.data ? { creator_id: creator.data.id, title: creator.data.title } : entity.data ? { entity_id: entity.data.id, title: entity.data.title } : undefined;
   const start = useMutation({
-    mutationFn: (body: { creator_id?: number; url?: string; force?: boolean }) => api.post<{ id: number; cached: boolean }>("/browser/sessions", body),
+    mutationFn: (body: Target & { force?: boolean }) => api.post<{ id: number; cached: boolean }>("/browser/sessions", body),
     onSuccess: async ({ id, cached }) => {
       if (cached) toast(t("browser.cached", { days: data?.cache_days ?? 30 }), "info");
       await client.invalidateQueries({ queryKey: ["browser"] });
@@ -350,15 +365,15 @@ export default function Browser() {
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   const wanted = Number(params.get("session"));
-  const session = data.sessions.find((item) => item.id === wanted) ?? (creatorId ? data.sessions.find((item) => item.creator?.id === Number(creatorId)) : data.sessions[0]);
+  const session = data.sessions.find((item) => item.id === wanted) ?? (creatorId ? data.sessions.find((item) => item.creator?.id === Number(creatorId)) : entityId ? data.sessions.find((item) => item.entity?.id === Number(entityId)) : data.sessions[0]);
   return (
     <>
       <PageHeader title={t("browser.title")} lead={t("browser.lead")} />
       {!data.enabled && <p className="mb-4 rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">{t("browser.disabled")}</p>}
-      {allowed && data.enabled && <StartForm key={creatorId} initial={creator.data} busy={start.isPending} onStart={(body) => start.mutate(body)} />}
+      {allowed && data.enabled && <StartForm key={creatorId ?? entityId} initial={initial} busy={start.isPending} onStart={(body) => start.mutate(body)} />}
       {session ? (
         FINISHED.includes(session.status) ? (
-          <Replay key={session.id} id={session.id} onAgain={(id) => start.mutate({ creator_id: id, force: true })} />
+          <Replay key={session.id} id={session.id} onAgain={(target) => start.mutate({ ...target, force: true })} />
         ) : (
           <Live key={session.id} session={session} />
         )
@@ -384,7 +399,7 @@ export default function Browser() {
                     }}
                     className={clsx("flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-sunken", item.id === session?.id && "bg-sunken")}
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium">{item.creator?.title ?? item.start_url}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">{item.creator?.title ?? item.entity?.title ?? item.start_url}</span>
                     <span className="text-[13px] text-muted max-sm:hidden">{t("browser.steps", { count: item.step_count })}</span>
                     <StatusBadge status={item.status} />
                     <span className="w-20 text-right text-[13px] text-faint">{ago(item.started_at)}</span>

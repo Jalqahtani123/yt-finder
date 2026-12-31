@@ -3,24 +3,26 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from ..core.clock import day_start_utc, utcnow
-from ..db.models import Creator, FeedbackEvent
+from ..db.models import IS_CREATOR, Creator, FeedbackEvent
 
 POSITIVE = ("approve", "strong_approve")
 NEGATIVE = ("reject", "ban")
-VISIBLE = Creator.status != "filtered"
+VISIBLE = and_(Creator.status != "filtered", IS_CREATOR)
 
 
 def kpis(s: Session, workspace_id: int) -> dict[str, Any]:
     by_status = dict(
         s.execute(
-            select(Creator.status, func.count()).where(Creator.workspace_id == workspace_id).group_by(Creator.status)
+            select(Creator.status, func.count())
+            .where(Creator.workspace_id == workspace_id, IS_CREATOR)
+            .group_by(Creator.status)
         ).all()
     )
     found_today = s.scalar(
@@ -50,7 +52,7 @@ def trends(s: Session, workspace_id: int, days: int = 30) -> list[dict[str, Any]
     avoided: Counter = Counter()
     for found_at, status, rule_id in s.execute(
         select(Creator.found_at, Creator.status, Creator.filtered_rule_id).where(
-            Creator.workspace_id == workspace_id, Creator.found_at >= start
+            Creator.workspace_id == workspace_id, IS_CREATOR, Creator.found_at >= start
         )
     ):
         if status != "filtered":
@@ -70,6 +72,12 @@ def trends(s: Session, workspace_id: int, days: int = 30) -> list[dict[str, Any]
             good[created_at.date()] += 1
         elif action in NEGATIVE:
             bad[created_at.date()] += 1
+    return trend_rows(start, days, found, avoided, good, bad)
+
+
+def trend_rows(
+    start: datetime, days: int, found: Counter, avoided: Counter, good: Counter, bad: Counter
+) -> list[dict[str, Any]]:
     rows = []
     for offset in range(days):
         day = (start + timedelta(days=offset)).date()

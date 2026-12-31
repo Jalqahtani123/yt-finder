@@ -182,7 +182,13 @@ def matches(rule: AIFeedbackRule, facts: Facts) -> bool:
 
 
 def active_filters(s: Session, workspace_id: int) -> list[AIFeedbackRule]:
-    return list(s.scalars(select(AIFeedbackRule).filter_by(workspace_id=workspace_id, kind="filter", status="active")))
+    return list(
+        s.scalars(
+            select(AIFeedbackRule).filter_by(
+                workspace_id=workspace_id, entity_type="creator", kind="filter", status="active"
+            )
+        )
+    )
 
 
 def first_match(rules: list[AIFeedbackRule], facts: Facts) -> AIFeedbackRule | None:
@@ -196,6 +202,7 @@ def guidance(s: Session, workspace_id: int) -> list[str]:
             select(AIFeedbackRule.description)
             .where(
                 AIFeedbackRule.workspace_id == workspace_id,
+                AIFeedbackRule.entity_type == "creator",
                 AIFeedbackRule.kind.in_(("guidance", "trait")),
                 AIFeedbackRule.status == "active",
             )
@@ -268,7 +275,9 @@ def learn(s: Session, workspace: Workspace) -> list[AIFeedbackRule]:
             reasons.setdefault(signal, Counter())[event.reason_code] += 1
     known = {
         (r.field, r.operator, r.pattern): r
-        for r in s.scalars(select(AIFeedbackRule).filter_by(workspace_id=workspace.id, kind="filter"))
+        for r in s.scalars(
+            select(AIFeedbackRule).filter_by(workspace_id=workspace.id, kind="filter", entity_type="creator")
+        )
     }
     own_words = {w for k in workspace.keywords for w in re.findall(r"\w+", k.lower())}
     created: list[AIFeedbackRule] = []

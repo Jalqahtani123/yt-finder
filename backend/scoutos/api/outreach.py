@@ -109,7 +109,7 @@ def export(c: Viewer, format: Literal["csv", "json"] = "csv") -> Response:
 
 class TemplateIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    kind: Literal["initial", "followup_1", "followup_2"] = "initial"
+    kind: Literal["initial", "followup_1", "followup_2", "general"] = "initial"
     subject: str = Field(min_length=1, max_length=300)
     body: str = Field(min_length=10, max_length=5000)
     active: bool = True

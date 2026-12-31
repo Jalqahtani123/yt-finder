@@ -8,24 +8,46 @@ from sqlalchemy import select
 
 from ..core.activity import activity_out
 from ..core.deps import Reviewer, Viewer
-from ..db.models import ActivityLog, Creator
+from ..db.models import ActivityLog, Creator, Entity
 from ..discovery.engine import EngineError
+from ..entities import metrics as entity_metrics
+from ..entities.schemas import EntityType
 from ..learning import metrics
 
 router = APIRouter(prefix="/api", tags=["command center"])
 
 
+def _numbers(c: Viewer, entity_type: str) -> dict[str, Any]:
+    if entity_type == "creator":
+        return {
+            "kpis": metrics.kpis(c.db, c.ws),
+            "trends": metrics.trends(c.db, c.ws),
+            "regions": metrics.breakdown(c.db, c.ws, Creator.country),
+            "languages": metrics.breakdown(c.db, c.ws, Creator.spoken_language),
+            "reasons": metrics.rejection_reasons(c.db, c.ws),
+            "cities": [],
+            "sources": [],
+        }
+    args = (c.db, c.ws, entity_type)
+    return {
+        "kpis": entity_metrics.kpis(*args),
+        "trends": entity_metrics.trends(*args),
+        "regions": entity_metrics.breakdown(*args, Entity.country),
+        "languages": [],
+        "reasons": entity_metrics.reasons(*args),
+        "cities": entity_metrics.breakdown(*args, Entity.city),
+        "sources": entity_metrics.breakdown(*args, Entity.source_plugin),
+    }
+
+
 @router.get("/dashboard")
-def dashboard(c: Viewer) -> dict[str, Any]:
+def dashboard(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
     activity = c.db.scalars(
         select(ActivityLog).where(ActivityLog.workspace_id == c.ws).order_by(ActivityLog.id.desc()).limit(60)
     )
     result = {
-        "kpis": metrics.kpis(c.db, c.ws),
-        "trends": metrics.trends(c.db, c.ws),
-        "regions": metrics.breakdown(c.db, c.ws, Creator.country),
-        "languages": metrics.breakdown(c.db, c.ws, Creator.spoken_language),
-        "reasons": metrics.rejection_reasons(c.db, c.ws),
+        "entity_type": entity_type,
+        **_numbers(c, entity_type),
         "activity": [activity_out(a) for a in activity],
         "engine": c.ctx.engine.status(c.workspace),
         "ai": {"provider": c.ctx.store.active_ai(c.workspace), "demo": c.workspace.is_demo},

@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core.clock import utcnow
-from ..db.models import Campaign, Creator, PromoCampaign, Workspace
+from ..db.models import IS_CREATOR, Campaign, Creator, PromoCampaign, Workspace
 from ..outreach.negotiation import fair_price, nice
 from .attribution import results, tier
 
@@ -48,6 +48,7 @@ def plan(s: Session, workspace: Workspace, budget: float, split: dict[str, float
     for c in s.scalars(
         select(Creator).where(
             Creator.workspace_id == workspace.id,
+            IS_CREATOR,
             Creator.status == "approved",
             Creator.stage.not_in(("booked", "declined")),
         )

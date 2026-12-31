@@ -223,6 +223,12 @@ class Creator(Base):
     query: Mapped[Query | None] = relationship()
 
 
+# Outreach needs a creator row to write to. An approved place or business gets one with this platform,
+# which every creator list and statistic leaves out.
+CONTACT_PLATFORM = "entity"
+IS_CREATOR = Creator.platform != CONTACT_PLATFORM
+
+
 class CreatorVideo(Base):
     __tablename__ = "creator_videos"
     __table_args__ = (UniqueConstraint("creator_id", "video_id", name="uq_creator_videos_video"),)
@@ -264,6 +270,7 @@ class BrowserSession(Base):
     id: Mapped[int] = _pk()
     workspace_id: Mapped[int] = _ws()
     creator_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="CASCADE"), index=True)
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
     start_url: Mapped[str] = mapped_column(String(600))
     current_url: Mapped[str] = mapped_column(String(600), default="")
     status: Mapped[str] = mapped_column(String(20), default="starting")
@@ -310,6 +317,8 @@ class AIFeedbackRule(Base):
     creator_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="SET NULL"))
     feedback_id: Mapped[int | None] = mapped_column(ForeignKey("feedback_events.id", ondelete="CASCADE"))
     meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    entity_type: Mapped[str] = mapped_column(String(20), default="creator", server_default="creator")
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = _created()
 
 
@@ -496,6 +505,64 @@ class FraudEntry(Base):
     value: Mapped[str] = mapped_column(String(200))
     reason: Mapped[str] = mapped_column(String(300), default="")
     creator_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="SET NULL"))
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class Entity(Base):
+    """Anything a finder can discover, except creators, which keep their own richer table.
+
+    The read-only `directory` view (see `entities/directory.py`) lists both together.
+    """
+
+    __tablename__ = "entities"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "entity_type", "source_plugin", "external_id", name="uq_entities_source"),
+        Index("ix_entities_queue", "workspace_id", "entity_type", "status", "ai_score"),
+        Index("ix_entities_geo", "workspace_id", "lat", "lng"),
+        Index("ix_entities_fingerprint", "workspace_id", "entity_type", "fingerprint"),
+    )
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = _ws()
+    entity_type: Mapped[str] = mapped_column(String(20))
+    external_id: Mapped[str] = mapped_column(String(200))
+    title: Mapped[str] = mapped_column(String(300))
+    subtitle: Mapped[str] = mapped_column(String(300), default="")
+    url: Mapped[str] = mapped_column(String(600), default="")
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+    city: Mapped[str] = mapped_column(String(120), default="")
+    country: Mapped[str] = mapped_column(String(4), default="")
+    contacts_json: Mapped[dict[str, Any]] = mapped_column(default=dict)  # email, phone, discord, socials
+    attributes_json: Mapped[dict[str, Any]] = mapped_column(default=dict)  # whatever the plugin declares
+    ai_score: Mapped[int] = mapped_column(default=0)
+    ai_reason: Mapped[str] = mapped_column(Text, default="")
+    scored_by: Mapped[str] = mapped_column(String(80), default="rules")
+    source_plugin: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    filtered_reason: Mapped[str] = mapped_column(Text, default="")
+    filtered_rule_id: Mapped[int | None]
+    fingerprint: Mapped[str] = mapped_column(String(40), default="")
+    run_id: Mapped[int | None] = mapped_column(index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime | None]
+    reviewed_by: Mapped[int | None]
+    discovered_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class EntityFeedback(Base):
+    __tablename__ = "entity_feedback"
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = _ws()
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None]
+    action: Mapped[str] = mapped_column(String(20))
+    score: Mapped[int] = mapped_column(default=0)
+    reason_code: Mapped[str] = mapped_column(String(40), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    ai_score: Mapped[int] = mapped_column(default=0)
+    undone: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = _created()
 
 

@@ -37,6 +37,7 @@ from ..discovery.metrics import compute_metrics
 from ..outreach.pricing import estimate_price
 from ..presets.loader import create_workspace
 from ..youtube.contacts import parse_contacts
+from .places import seed_places
 from .source import DemoSource
 
 PRODUCTS = {
@@ -292,6 +293,7 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
             QuotaUsage(workspace_id=workspace.id, day=day, bucket="general", used=418),
         ]
     )
+    seed_places(s, workspace, now)
     lines = [
         ("engine", "info", "Demo workspace ready. Press Run one cycle to watch it work."),
         ("learning", "info", "Learned a new filter: skip channels where 90% of uploads are Shorts"),

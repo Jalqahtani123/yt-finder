@@ -13,6 +13,15 @@ from sqlalchemy.orm import Session
 
 from ..db.models import PitchTemplate, Query, Workspace
 
+# For places, businesses and anything else that is not a creator.
+GENERAL_TEMPLATE = {
+    "name": "Places and businesses",
+    "kind": "general",
+    "subject": "{{creator_name}} and {{product_name}}",
+    "body": "Hi,\n\nI'm {{sender_name}} from {{product_name}}. {{product_pitch}}\n\nI think {{creator_name}} could be a "
+    "good fit for working together. Who is the right person to talk to about it?\n\nThanks,\n{{sender_name}}\n"
+    "{{product_name}}\n{{product_url}}",
+}
 ORDER = ["gaming", "indie_games", "saas", "ecommerce", "custom"]
 
 
@@ -108,6 +117,7 @@ def create_workspace(
     s.flush()
     for seed in preset.templates:
         s.add(PitchTemplate(workspace_id=workspace.id, **seed.model_dump()))
+    s.add(PitchTemplate(workspace_id=workspace.id, **GENERAL_TEMPLATE))
     add_queries(s, workspace, keywords, "preset")
     s.flush()
     return workspace

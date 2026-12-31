@@ -9,7 +9,7 @@ import { useCan } from "../../lib/session";
 import type { PitchTemplate } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
 
-const KINDS = ["initial", "followup_1", "followup_2"] as const;
+const KINDS = ["initial", "followup_1", "followup_2", "general"] as const;
 interface Data {
   items: PitchTemplate[];
   placeholders: string[];

@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from ..core.deps import Reviewer, Viewer
-from ..db.models import Creator
+from ..db.models import IS_CREATOR, Creator
 from ..learning.feedback import Action, FeedbackError, Reason, grade, undo
 from .serializers import add_linked, creator_brief, creator_out
 
@@ -36,7 +36,7 @@ def list_creators(
     limit: int = Query(30, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
-    where = [Creator.workspace_id == c.ws, Creator.status == status]
+    where = [Creator.workspace_id == c.ws, IS_CREATOR, Creator.status == status]
     if search.strip():
         term = f"%{search.strip()}%"
         where.append(or_(Creator.title.ilike(term), Creator.handle.ilike(term), Creator.email.ilike(term)))
@@ -50,7 +50,9 @@ def list_creators(
     ).all()
     counts = dict(
         c.db.execute(
-            select(Creator.status, func.count()).where(Creator.workspace_id == c.ws).group_by(Creator.status)
+            select(Creator.status, func.count())
+            .where(Creator.workspace_id == c.ws, IS_CREATOR)
+            .group_by(Creator.status)
         ).all()
     )
     total = c.db.scalar(select(func.count(Creator.id)).where(*where))
@@ -64,6 +66,7 @@ def search_creators(c: Viewer, q: str = Query(min_length=2, max_length=100)) -> 
         select(Creator)
         .where(
             Creator.workspace_id == c.ws,
+            IS_CREATOR,
             Creator.status != "filtered",
             or_(Creator.title.ilike(term), Creator.handle.ilike(term)),
         )

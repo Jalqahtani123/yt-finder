@@ -24,9 +24,10 @@ RESOLVER_RULES = ",".join(
 
 
 class Policy:
-    def __init__(self, extra: str = "", demo: bool = False) -> None:
+    def __init__(self, extra: str = "", demo: bool = False, site: str = "") -> None:
         custom = {d.strip().lower().lstrip(".") for d in extra.replace(" ", ",").split(",") if d.strip()}
-        self.domains = PLATFORMS | LINK_IN_BIO | CONSENT | custom | (DEMO if demo else set())
+        self.site = {site} if site else set()
+        self.domains = PLATFORMS | LINK_IN_BIO | CONSENT | custom | self.site | (DEMO if demo else set())
         self._resolved: dict[str, bool] = {}
 
     def allows(self, url: str) -> bool:
@@ -38,7 +39,7 @@ class Policy:
 
     def is_link_in_bio(self, url: str) -> bool:
         host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
-        known = self.domains - PLATFORMS - CONSENT - {"creators.example"}
+        known = self.domains - PLATFORMS - CONSENT - self.site - {"creators.example"}
         return self.allows(url) and any(host == d or host.endswith(f".{d}") for d in known)
 
     async def is_private(self, url: str) -> bool:

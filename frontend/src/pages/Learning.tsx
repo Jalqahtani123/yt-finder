@@ -4,13 +4,15 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChartPanel, DailyBars, PercentLine } from "../components/charts";
 import { PageHeader } from "../components/Shell";
+import { TypeSwitch } from "../components/TypeSwitch";
 import { Badge, Button, Empty, Field, IconButton, Input, LoadError, Modal, PageSkeleton, Panel, Select, Switch, Tabs, Textarea } from "../components/ui";
 import { api } from "../lib/api";
+import { useEntityType, useFields } from "../lib/entities";
 import { ago, languageName, region, shortDay, whole } from "../lib/format";
-import { t, tCode } from "../lib/i18n";
+import { t, tCode, type MessageKey } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
-import type { Example, Learning as Data, Rule, SearchQuery } from "../lib/types";
+import type { EntityKind, Example, Learning as Data, Rule, SearchQuery } from "../lib/types";
 
 const CONDITIONS = {
   text: { field: "text", operator: "contains", help: "textHelp" },
@@ -69,6 +71,69 @@ function FilterForm({ onClose }: { onClose: () => void }) {
         <Field label={t("learning.form.value")} help={t(`learning.form.${help}`)}>
           {(id) => <Input id={id} autoFocus value={value} onChange={(event) => setValue(event.target.value)} />}
         </Field>
+      </form>
+    </Modal>
+  );
+}
+
+type Condition = { field: string; operator: string; label: string; help?: MessageKey };
+
+/** Filters for anything that is not a creator, built from the fields its finders declare. */
+function EntityFilterForm({ type, onClose }: { type: EntityKind; onClose: () => void }) {
+  const change = useChange();
+  const fields = useFields(type);
+  const name = (label: string, operator: string) => t(`learning.form.${operator as "contains"}`, { field: label });
+  const conditions: Condition[] = [
+    { field: "text", operator: "contains", label: t("learning.form.text"), help: "learning.form.textHelp" },
+    ...fields.flatMap<Condition>((field) => {
+      const id = `attr.${field.key}`;
+      if (field.type === "number" || field.type === "rating") return [{ field: id, operator: "lt", label: name(field.label, "lt") }, { field: id, operator: "gt", label: name(field.label, "gt") }];
+      return field.type === "url" || field.type === "date" ? [] : [{ field: id, operator: field.type === "tags" || field.filter ? "equals" : "contains", label: name(field.label, field.type === "tags" || field.filter ? "equals" : "contains") }];
+    }),
+    { field: "city", operator: "equals", label: name(t("learning.form.city"), "equals") },
+    { field: "country", operator: "equals", label: t("learning.form.country"), help: "learning.form.codeHelp" },
+    { field: "email", operator: "missing", label: t("learning.form.noEmail") },
+    { field: "phone", operator: "missing", label: t("learning.form.noPhone") },
+  ];
+  const [index, setIndex] = useState(0);
+  const [value, setValue] = useState("");
+  const chosen = conditions[index] ?? conditions[0];
+  const needsValue = chosen.operator !== "missing";
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("learning.form.title")}
+      footer={
+        <Button type="submit" form="entity-filter" variant="primary" busy={change.isPending} disabled={needsValue && !value.trim()}>
+          {t("common.add")}
+        </Button>
+      }
+    >
+      <form
+        id="entity-filter"
+        className="grid gap-4 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          change.mutate(() => api.post("/learning/rules", { entity_type: type, kind: "filter", field: chosen.field, operator: chosen.operator, pattern: needsValue ? value : "" }), { onSuccess: onClose });
+        }}
+      >
+        <Field label={t("learning.form.fieldAny")}>
+          {(id) => (
+            <Select id={id} value={index} onChange={(event) => setIndex(Number(event.target.value))}>
+              {conditions.map((item, i) => (
+                <option key={`${item.field}-${item.operator}`} value={i}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {needsValue && (
+          <Field label={t("learning.form.value")} help={chosen.help && t(chosen.help)}>
+            {(id) => <Input id={id} value={value} onChange={(event) => setValue(event.target.value)} />}
+          </Field>
+        )}
       </form>
     </Modal>
   );
@@ -146,7 +211,8 @@ function RuleRow({ rule, note, toggle, onEdit }: { rule: Rule; note?: ReactNode;
   );
 }
 
-function Rules({ data }: { data: Data }) {
+function Rules({ data, type }: { data: Data; type: EntityKind }) {
+  const creators = type === "creator";
   const change = useChange();
   const canEdit = useCan("REVIEWER");
   const [adding, setAdding] = useState(false);
@@ -163,7 +229,7 @@ function Rules({ data }: { data: Data }) {
       <Panel
         flush
         title={t("learning.filters.title")}
-        hint={t("learning.filters.hint")}
+        hint={t(creators ? "learning.filters.hint" : "learning.filters.hintAny")}
         actions={
           canEdit && (
             <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
@@ -208,17 +274,17 @@ function Rules({ data }: { data: Data }) {
             className="flex gap-2 border-t border-line p-4"
             onSubmit={(event) => {
               event.preventDefault();
-              change.mutate(() => api.post("/learning/rules", { kind: "guidance", description: text }), { onSuccess: () => setText("") });
+              change.mutate(() => api.post("/learning/rules", { entity_type: type, kind: "guidance", description: text }), { onSuccess: () => setText("") });
             }}
           >
-            <Input value={text} maxLength={500} aria-label={t("learning.guidance.title")} placeholder={t("learning.guidance.placeholder")} onChange={(event) => setText(event.target.value)} />
+            <Input value={text} maxLength={500} aria-label={t("learning.guidance.title")} placeholder={t(creators ? "learning.guidance.placeholder" : "learning.guidance.placeholderAny")} onChange={(event) => setText(event.target.value)} />
             <Button type="submit" disabled={!text.trim()} busy={change.isPending}>
               {t("common.add")}
             </Button>
           </form>
         )}
       </Panel>
-      {adding && <FilterForm onClose={() => setAdding(false)} />}
+      {adding && (creators ? <FilterForm onClose={() => setAdding(false)} /> : <EntityFilterForm type={type} onClose={() => setAdding(false)} />)}
       {editing && <EditForm rule={editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -322,14 +388,14 @@ function Searches({ queries }: { queries: SearchQuery[] }) {
   );
 }
 
-function Examples({ title, items, empty }: { title: string; items: Example[]; empty: string }) {
+function Examples({ title, items, empty, type }: { title: string; items: Example[]; empty: string; type: EntityKind }) {
   return (
     <Panel flush title={title}>
       {items.length ? (
         <ul>
           {items.map((item) => (
-            <li key={item.creator_id} className="border-t border-line px-4 py-3">
-              <Link to={`/queue?creator=${item.creator_id}`} className="font-medium hover:underline">
+            <li key={item.ref ?? item.creator_id} className="border-t border-line px-4 py-3">
+              <Link to={item.ref ? `/queue?type=${type}&entity=${item.ref.split(":")[1]}` : `/queue?creator=${item.creator_id}`} className="font-medium hover:underline">
                 {item.title}
               </Link>
               <p className="mt-0.5 text-[13px] text-muted">{item.line.slice(item.title.length + 2)}</p>
@@ -356,7 +422,7 @@ function Penalties({ items }: { items: Rule[] }) {
         {items.map((rule) => (
           <li key={rule.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-4 py-2.5">
             <span className="min-w-0 flex-1 basis-60 break-words">{rule.description}</span>
-            <Badge>{tCode("queue.reasons", rule.reason_code)}</Badge>
+            <Badge>{tCode(rule.entity_type === "creator" ? "queue.reasons" : "entities.reasons", rule.reason_code)}</Badge>
             <span className="w-24 text-right text-[13px] text-faint">{ago(rule.created_at)}</span>
           </li>
         ))}
@@ -366,8 +432,10 @@ function Penalties({ items }: { items: Rule[] }) {
 }
 
 export default function Learning() {
-  const { data, error, refetch } = useQuery({ queryKey: ["learning"], queryFn: () => api.get<Data>("/learning") });
-  const [tab, setTab] = useState<"rules" | "searches" | "examples" | "penalties">("rules");
+  const [type] = useEntityType();
+  const { data, error, refetch } = useQuery({ queryKey: ["learning", type], queryFn: () => api.get<Data>(`/learning?entity_type=${type}`) });
+  const [chosen, setTab] = useState<"rules" | "searches" | "examples" | "penalties">("rules");
+  const tab = chosen === "searches" && type !== "creator" ? "rules" : chosen;
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   const { summary, trends } = data;
@@ -375,6 +443,7 @@ export default function Learning() {
   return (
     <>
       <PageHeader title={t("learning.title")} lead={t("learning.lead")} />
+      <TypeSwitch counts="none" />
       <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">
         {[
           [t("learning.summary.precision"), summary.precision === null ? "–" : `${summary.precision}%`],
@@ -420,20 +489,20 @@ export default function Learning() {
           onChange={setTab}
           items={[
             { id: "rules", label: t("learning.tabs.rules"), count: data.filters.length + data.guidance.length },
-            { id: "searches", label: t("learning.tabs.searches"), count: data.queries.length },
+            ...(type === "creator" ? [{ id: "searches" as const, label: t("learning.tabs.searches"), count: data.queries.length }] : []),
             { id: "examples", label: t("learning.tabs.examples"), count: data.examples.approved.length + data.examples.rejected.length },
             { id: "penalties", label: t("learning.tabs.penalties"), count: summary.punishments },
           ]}
         />
       </div>
-      {tab === "rules" && <Rules data={data} />}
+      {tab === "rules" && <Rules key={type} data={data} type={type} />}
       {tab === "searches" && <Searches queries={data.queries} />}
       {tab === "examples" && (
         <>
-          <p className="mb-3 text-muted">{t("learning.examples.hint")}</p>
+          <p className="mb-3 text-muted">{t(type === "creator" ? "learning.examples.hint" : "learning.examples.hintAny")}</p>
           <div className="grid items-start gap-4 lg:grid-cols-2">
-            <Examples title={t("learning.examples.approved")} items={data.examples.approved} empty={t("learning.examples.emptyApproved")} />
-            <Examples title={t("learning.examples.rejected")} items={data.examples.rejected} empty={t("learning.examples.emptyRejected")} />
+            <Examples title={t("learning.examples.approved")} items={data.examples.approved} empty={t(type === "creator" ? "learning.examples.emptyApproved" : "learning.examples.emptyApprovedAny")} type={type} />
+            <Examples title={t("learning.examples.rejected")} items={data.examples.rejected} empty={t(type === "creator" ? "learning.examples.emptyRejected" : "learning.examples.emptyRejectedAny")} type={type} />
           </div>
         </>
       )}

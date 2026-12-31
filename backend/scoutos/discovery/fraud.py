@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..context import AppContext
 from ..core.events import Event
 from ..core.images import distance
-from ..db.models import Creator, FraudEntry
+from ..db.models import IS_CREATOR, Creator, FraudEntry
 from ..youtube.contacts import FREE_MAIL
 
 KINDS = ("handle", "email", "discord", "domain", "avatar")
@@ -82,10 +82,25 @@ def match(s: Session, workspace_id: int, prints: list[Fingerprint]) -> FraudEntr
     return None
 
 
-def add(s: Session, workspace_id: int, kind: str, value: str, reason: str, creator_id: int | None = None) -> None:
+def add(
+    s: Session,
+    workspace_id: int,
+    kind: str,
+    value: str,
+    reason: str,
+    creator_id: int | None = None,
+    entity_id: int | None = None,
+) -> None:
     s.execute(
         insert(FraudEntry)
-        .values(workspace_id=workspace_id, kind=kind, value=value[:200], reason=reason[:300], creator_id=creator_id)
+        .values(
+            workspace_id=workspace_id,
+            kind=kind,
+            value=value[:200],
+            reason=reason[:300],
+            creator_id=creator_id,
+            entity_id=entity_id,
+        )
         .on_conflict_do_nothing()
     )
 
@@ -130,7 +145,7 @@ def same_person(s: Session, workspace_id: int, c: Any, platform: str) -> Creator
         return None
     return s.scalar(
         select(Creator)
-        .where(Creator.workspace_id == workspace_id, Creator.platform != platform, or_(*tests))
+        .where(Creator.workspace_id == workspace_id, IS_CREATOR, Creator.platform != platform, or_(*tests))
         .order_by((Creator.status == "approved").desc(), Creator.id)
         .limit(1)
     )

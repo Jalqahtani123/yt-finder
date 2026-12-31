@@ -59,7 +59,8 @@ function Card({ item, currency, draggable, onOpen }: { item: OutreachItem; curre
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium">{item.title}</span>
           <span className="block truncate text-xs text-muted">
-            {t("outreach.views", { count: compact(item.avg_views) })} · {t("outreach.score", { score: item.ai_score })}
+            {item.platform !== "entity" && `${t("outreach.views", { count: compact(item.avg_views) })} · `}
+            {t("outreach.score", { score: item.ai_score })}
           </span>
         </span>
       </span>

@@ -18,7 +18,9 @@ from sqlalchemy.orm import Session
 from ..core.activity import record
 from ..core.clock import utcnow
 from ..core.events import emit
-from ..db.models import BrowserSession, Creator, Workspace
+from ..db.models import BrowserSession, Creator, Entity, Workspace
+from ..entities.ingest import fill_gaps
+from ..entities.schemas import EntityDraft, host_of
 from .policy import Policy, profile_url
 from .session import FINISHED, BrowserAgent
 
@@ -87,22 +89,25 @@ class BrowserManager:
             return configured
         return next(filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome"))), "")
 
-    def policy(self, workspace: Workspace) -> Policy:
-        return Policy(self.ctx.settings.browser_extra_domains, demo=workspace.is_demo)
+    def policy(self, workspace: Workspace, site: str = "") -> Policy:
+        return Policy(self.ctx.settings.browser_extra_domains, demo=workspace.is_demo, site=site)
 
-    def cached(self, s, creator_id: int) -> BrowserSession | None:
+    def cached(self, s, creator_id: int | None = None, entity_id: int | None = None) -> BrowserSession | None:
         since = utcnow() - timedelta(days=self.ctx.settings.browser_cache_days)
         return s.scalar(
             select(BrowserSession)
             .where(
-                BrowserSession.creator_id == creator_id,
+                BrowserSession.creator_id == creator_id if creator_id else BrowserSession.entity_id == entity_id,
                 BrowserSession.status == "done",
                 BrowserSession.started_at >= since,
             )
             .order_by(BrowserSession.id.desc())
         )
 
-    async def start(self, workspace: Workspace, creator: Creator | None, url: str = "") -> int:
+    async def start(
+        self, workspace: Workspace, creator: Creator | None, url: str = "", entity: Entity | None = None
+    ) -> int:
+        """Open a creator's page, an entity's own website, or an address on the allowlist."""
         if not self.ctx.settings.browser_enabled:
             raise BrowserError("The browser is turned off on this server (BROWSER_ENABLED)")
         serve = self.serve
@@ -113,13 +118,22 @@ class BrowserManager:
             url, serve = site.url, site.page
         elif creator:
             url = profile_url(creator.platform, creator.url)
-        policy = self.policy(workspace)
+        elif entity:
+            if not entity.url:
+                raise BrowserError("There is no website to open for this one")
+            url = entity.url
+            if workspace.is_demo and host_of(url).endswith(".example"):
+                from ..demo.pages import DemoBusiness
+
+                serve = DemoBusiness(entity).page
+        # A person asked to open this entity's site, so that one site joins the allowlist for this session.
+        policy = self.policy(workspace, host_of(url) if entity else "")
         if not policy.allows(url):
             raise BrowserError("That address is not on the browser allowlist")
         async with self._lock:
             if len(self.agents) >= MAX_ACTIVE:
                 raise BrowserError(f"{MAX_ACTIVE} sessions are already running. Stop one first.")
-            session_id = await asyncio.to_thread(self._create, workspace.id, creator, url)
+            session_id = await asyncio.to_thread(self._create, workspace.id, creator, url, entity)
             agent = BrowserAgent(
                 session_id,
                 url,
@@ -127,6 +141,7 @@ class BrowserManager:
                 self.ctx.settings.browser_dir / str(session_id),
                 self._save,
                 llm=await asyncio.to_thread(self.ctx.llm, workspace),
+                own_site=host_of(url) if entity else "",
                 serve=serve,
                 launch_args=self.launch_args,
             )
@@ -170,12 +185,17 @@ class BrowserManager:
 
     # Persistence -----------------------------------------------------------------------
 
-    def _create(self, workspace_id: int, creator: Creator | None, url: str) -> int:
+    def _create(self, workspace_id: int, creator: Creator | None, url: str, entity: Entity | None = None) -> int:
         with self.ctx.db.session() as s:
-            row = BrowserSession(workspace_id=workspace_id, creator_id=creator.id if creator else None, start_url=url)
+            row = BrowserSession(
+                workspace_id=workspace_id,
+                creator_id=creator.id if creator else None,
+                entity_id=entity.id if entity else None,
+                start_url=url,
+            )
             s.add(row)
             s.flush()
-            who = creator.title if creator else url
+            who = creator.title if creator else entity.title if entity else url
             record(s, workspace_id, "browser", f"Opened a browser session for {who}", session_id=row.id)
             emit(s, workspace_id, "browser", {"id": row.id})
             return row.id
@@ -195,6 +215,8 @@ class BrowserManager:
                 row.ended_at = utcnow()
             if changed and row.status == "done" and row.creator_id:
                 self._apply_findings(s, s.get_one(Creator, row.creator_id), agent.findings)
+            if changed and row.status == "done" and row.entity_id:
+                self._fill_entity(s, s.get_one(Entity, row.entity_id), agent.findings)
             if changed:
                 emit(s, row.workspace_id, "browser", {"id": row.id, "status": row.status})
                 if row.status == "needs_human":
@@ -216,6 +238,17 @@ class BrowserManager:
             message = f"Added {', '.join(new)} for {creator.title}"
             record(s, creator.workspace_id, "browser", message, "success", creator_id=creator.id)
             emit(s, creator.workspace_id, "creator.updated", {"creator_id": creator.id})
+
+    @staticmethod
+    def _fill_entity(s: Session, entity: Entity, found: dict[str, Any]) -> None:
+        """Fill gaps in an entity's contacts. Details already on file are never replaced."""
+        socials = {k: found[k] for k in ("twitter", "instagram") if found.get(k)}
+        contacts = {"email": next(iter(found["emails"]), ""), "discord": found["discord"], "socials": socials}
+        draft = EntityDraft(entity_type=entity.entity_type, title=entity.title, contacts=contacts)
+        if fill_gaps(entity, draft):
+            record(s, entity.workspace_id, "browser", f"Added contact details for {entity.title}", "success",
+                   entity_id=entity.id)  # fmt: skip
+            emit(s, entity.workspace_id, "entity.updated", {"ref": f"entity:{entity.id}"})
 
     def purge(self, days: int = 90) -> int:
         """Delete old replay images. Findings stay in the database."""

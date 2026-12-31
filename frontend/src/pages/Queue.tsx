@@ -1,17 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { AppWindow, ArrowLeft, Check, ExternalLink, SkipForward, Star, Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { CreatorCard, Score } from "../components/CreatorCard";
+import { CreatorCard } from "../components/CreatorCard";
+import { Rail, RejectModal, Swipe } from "../components/review";
 import { PageHeader } from "../components/Shell";
-import { Avatar, Button, Empty, Input, Kbd, LoadError, Modal, PageSkeleton, Select, Switch, Tabs, Textarea } from "../components/ui";
+import { TypeSwitch } from "../components/TypeSwitch";
+import { Avatar, Button, Empty, Input, LoadError, PageSkeleton, Select, Tabs } from "../components/ui";
 import { api } from "../lib/api";
+import { useEntityType } from "../lib/entities";
 import { compact, languageName } from "../lib/format";
 import { t, type MessageKey } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import type { Creator } from "../lib/types";
+import { EntityQueue } from "./EntityQueue";
 
 const STATUSES = ["pending", "approved", "rejected", "banned", "skipped", "filtered"] as const;
 type Status = (typeof STATUSES)[number];
@@ -38,147 +42,7 @@ const DONE: Record<Decision["action"], MessageKey> = {
   skip: "queue.skipped",
 };
 
-function RejectModal({ creator, onClose, onSubmit }: { creator: Creator; onClose: () => void; onSubmit: (d: Omit<Decision, "creator">) => void }) {
-  const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
-  const [ban, setBan] = useState(false);
-  const ready = reason && (reason !== "CUSTOM_NOTE" || note.trim());
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={t("queue.rejectModal.title", { name: creator.title })}
-      footer={
-        <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button type="submit" form="reject" variant="danger" disabled={!ready}>
-            {t(ban ? "queue.rejectModal.submitBan" : "queue.rejectModal.submit")}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id="reject"
-        className="grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (ready) onSubmit({ action: ban ? "ban" : "reject", reason, note });
-        }}
-        onKeyDown={(event) => {
-          const choice = REASONS[Number(event.key) - 1];
-          if (choice && !(event.target instanceof HTMLTextAreaElement)) setReason(choice);
-          if (event.key === "Enter" && !(event.target instanceof HTMLTextAreaElement)) {
-            event.preventDefault();
-            event.currentTarget.requestSubmit();
-          }
-        }}
-      >
-        <div role="radiogroup" aria-label={t("queue.rejectModal.title", { name: creator.title })} className="grid gap-1.5 sm:grid-cols-2">
-          {REASONS.map((code, index) => (
-            <button
-              key={code}
-              type="button"
-              role="radio"
-              autoFocus={index === 0}
-              aria-checked={reason === code}
-              onClick={() => setReason(code)}
-              className={clsx("flex h-10 items-center gap-2.5 rounded-md border px-3 text-left text-sm transition-colors", reason === code ? "border-ink bg-sunken font-medium" : "border-line hover:border-line-strong")}
-            >
-              <Kbd>{index + 1}</Kbd>
-              {t(`queue.reasons.${code}`)}
-            </button>
-          ))}
-        </div>
-        <label className="grid gap-1.5 text-[13px] font-medium">
-          <span>
-            {t("queue.rejectModal.note")} {reason !== "CUSTOM_NOTE" && <span className="font-normal text-faint">({t("common.optional")})</span>}
-          </span>
-          <Textarea rows={2} maxLength={500} value={note} placeholder={t("queue.rejectModal.notePlaceholder")} onChange={(event) => setNote(event.target.value)} className="font-normal" />
-        </label>
-        <div className="flex items-start gap-3">
-          <Switch checked={ban} onChange={setBan} label={t("queue.rejectModal.ban")} />
-          <div className="text-[13px]">
-            <div className="font-medium">{t("queue.rejectModal.ban")}</div>
-            <div className="text-muted">{t("queue.rejectModal.banHelp")}</div>
-          </div>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** Touch only: drag right to approve, left to reject. Vertical scrolling is left alone. */
-function Swipe({ enabled, onRight, onLeft, children }: { enabled: boolean; onRight: () => void; onLeft: () => void; children: ReactNode }) {
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const [dx, setDx] = useState(0);
-  const end = () => {
-    if (dx > 110) onRight();
-    else if (dx < -110) onLeft();
-    start.current = null;
-    setDx(0);
-  };
-  const move = (event: PointerEvent) => {
-    if (!start.current) return;
-    const x = event.clientX - start.current.x;
-    if (Math.abs(event.clientY - start.current.y) > Math.abs(x) && Math.abs(dx) < 12) return;
-    setDx(x);
-  };
-  return (
-    <div
-      className="relative"
-      style={{ touchAction: "pan-y" }}
-      onPointerDown={(event) => {
-        if (enabled && event.pointerType === "touch") start.current = { x: event.clientX, y: event.clientY };
-      }}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={() => {
-        start.current = null;
-        setDx(0);
-      }}
-    >
-      {Math.abs(dx) > 24 && (
-        <div className={clsx("absolute inset-x-0 top-16 z-10 flex px-6 text-lg font-semibold", dx > 0 ? "justify-start text-good" : "justify-end text-bad")} aria-hidden>
-          <span className={clsx("rounded-md border-2 border-current bg-raised px-3 py-1 transition-opacity", Math.abs(dx) < 110 && "opacity-50")}>{t(dx > 0 ? "queue.approve" : "queue.reject")}</span>
-        </div>
-      )}
-      <div style={dx ? { transform: `translateX(${dx}px) rotate(${dx / 60}deg)` } : { transition: "transform 0.2s" }}>{children}</div>
-    </div>
-  );
-}
-
-function Rail({ items, current, onPick }: { items: Creator[]; current?: number; onPick: (id: number) => void }) {
-  const active = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    void active.current?.scrollIntoView({ block: "nearest" });
-  }, [current]);
-  return (
-    <ul className="scroll-slim divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface lg:sticky lg:top-18 lg:max-h-[calc(100dvh-6rem)]">
-      {items.map((item) => (
-        <li key={item.id}>
-          <button
-            ref={item.id === current ? active : undefined}
-            type="button"
-            aria-current={item.id === current}
-            onClick={() => onPick(item.id)}
-            className={clsx("flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors", item.id === current ? "bg-sunken" : "hover:bg-sunken/60")}
-          >
-            <Avatar name={item.title} src={item.avatar_url} size={32} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{item.title}</span>
-              <span className="block truncate text-xs text-muted">
-                {compact(item.subscribers)}, {languageName(item.spoken_language) || t("common.unknown")}
-              </span>
-            </span>
-            <Score value={item.ai_score} />
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export default function Queue() {
+function CreatorQueue() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const canReview = useCan("REVIEWER");
@@ -317,7 +181,7 @@ export default function Queue() {
       <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <div className={clsx(status === "pending" ? "max-lg:hidden" : mobileOpen && "max-lg:hidden")}>
           <Rail
-            items={items}
+            items={items.map((item) => ({ id: item.id, title: item.title, score: item.ai_score, icon: <Avatar name={item.title} src={item.avatar_url} size={32} />, note: `${compact(item.subscribers)}, ${languageName(item.spoken_language) || t("common.unknown")}` }))}
             current={current?.id}
             onPick={(id) => {
               setSelected(id);
@@ -364,6 +228,7 @@ export default function Queue() {
           )
         }
       />
+      {!direct && <TypeSwitch />}
       {!direct && (
         <div className="mb-4">
           <Tabs
@@ -382,7 +247,8 @@ export default function Queue() {
       {status === "pending" && !direct && canReview && !!items.length && <p className="mt-3 text-center text-xs text-faint max-lg:hidden">{t("queue.shortcuts")}</p>}
       {rejecting && (
         <RejectModal
-          creator={rejecting}
+          name={rejecting.title}
+          reasons={REASONS.map((code) => ({ code, label: t(`queue.reasons.${code}`) }))}
           onClose={() => setRejecting(null)}
           onSubmit={(body) => {
             decide.mutate({ creator: rejecting, ...body });
@@ -392,4 +258,9 @@ export default function Queue() {
       )}
     </>
   );
+}
+
+export default function Queue() {
+  const [type] = useEntityType();
+  return type === "creator" ? <CreatorQueue /> : <EntityQueue key={type} type={type} />;
 }

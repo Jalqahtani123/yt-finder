@@ -8,10 +8,11 @@ import pytest
 from conftest import PASSWORD, make_settings
 from fastapi.testclient import TestClient
 from helpers import add_creator
+from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
 
 from scoutos.browser.policy import Policy, profile_url, unwrap
-from scoutos.db.models import Creator
+from scoutos.db.models import Creator, Entity
 from scoutos.main import create_app
 
 CHANNEL = """<title>Quiet Pixel</title><button aria-label="Description. tap for more."
@@ -173,3 +174,15 @@ def test_demo_session_stops_on_request(demo):
     assert wait_for(demo, session_id, "stopped", "done")["steps"]
     with demo.app.state.ctx.db.session() as s:
         assert s.get(Creator, creator_id)
+
+
+def test_entity_session_visits_its_contact_page_and_fills_gaps(demo):
+    ctx = demo.app.state.ctx
+    with ctx.db.session() as s:
+        entity = next(e for e in s.scalars(select(Entity)) if e.url and not e.contacts_json["email"])
+    session = demo.post("/api/browser/sessions", json={"entity_id": entity.id}).json()
+    detail = wait_for(demo, session["id"], "done")
+    assert detail["entity"]["title"] == entity.title and detail["creator"] is None
+    assert any(step["url"].endswith("/contact") for step in detail["steps"])
+    email = demo.get(f"/api/entities/{entity.id}").json()["contacts"]["email"]
+    assert email.endswith(".example") and email == detail["findings"]["emails"][0]

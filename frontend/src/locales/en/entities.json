@@ -1,0 +1,28 @@
+{
+  "switch": "What to show",
+  "many": { "creator": "Creators", "business": "Businesses", "place": "Places", "domain": "Websites", "product": "Products", "person": "People", "job": "Jobs", "event": "Events", "custom": "Other" },
+  "one": { "creator": "Creator", "business": "Business", "place": "Place", "domain": "Website", "product": "Product", "person": "Person", "job": "Job", "event": "Event", "custom": "Result" },
+  "why": "Why this score",
+  "origin": "Where it came from",
+  "foundBy": "{source}, {when}",
+  "noContact": "No contact details found yet.",
+  "yes": "Yes",
+  "no": "No",
+  "rating": "{value} out of 5",
+  "search": "Find by name, website or email",
+  "sort": { "score": "AI score", "newest": "Newest", "title": "Name" },
+  "filter": { "all": "Any {name}", "city": "city", "country": "country", "source": "finder" },
+  "empty": "Nothing to review",
+  "emptyHelp": "Run a finder from Plugins to bring in more.",
+  "noMatches": "Nothing matches",
+  "open": "Open website",
+  "outreach": "Draft outreach",
+  "openOutreach": "Open in Outreach",
+  "drafted": "Drafted a first email to {name}",
+  "shortcuts": "A approve · Shift A strong fit · R reject · S skip · Space open website · J and K move",
+  "reasons": {
+    "WRONG_CATEGORY": "Wrong kind", "WRONG_LOCATION": "Wrong location", "LOW_QUALITY": "Low quality",
+    "CLOSED_OR_DEAD": "Closed or gone", "TOO_BIG_OR_SMALL": "Too big or too small", "NO_CONTACT_INFO": "No contact info",
+    "DUPLICATE": "Duplicate", "CUSTOM_NOTE": "Something else"
+  }
+}

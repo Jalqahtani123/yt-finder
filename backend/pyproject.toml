@@ -21,6 +21,8 @@ dependencies = [
   "fpdf2>=2.8",
   "pillow>=11",
   "tzdata>=2024.2",
+  "mcp>=2.4",
+  "jsonschema>=4.23",
 ]
 
 [project.scripts]

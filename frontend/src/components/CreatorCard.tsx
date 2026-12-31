@@ -36,7 +36,7 @@ function Stat({ label, value, note }: { label: string; value: ReactNode; note?: 
   );
 }
 
-function CopyLine({ icon, value }: { icon: ReactNode; value: string }) {
+export function CopyLine({ icon, value }: { icon: ReactNode; value: string }) {
   const copy = () => void copyText(value);
   return (
     <button type="button" onClick={copy} aria-label={`${t("common.copy")} ${value}`} className="group flex max-w-full items-center gap-2 rounded text-left text-[13px] hover:text-accent">

@@ -50,7 +50,7 @@
     "empty": "Nothing matches “{query}”.",
     "go": "Go to",
     "actions": "Actions",
-    "creators": "Creators"
+    "found": "Found so far"
   },
   "notFound": "There is no page here",
   "notFoundHelp": "The address may be mistyped, or the page was removed.",

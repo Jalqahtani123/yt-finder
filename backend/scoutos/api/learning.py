@@ -10,7 +10,10 @@ from sqlalchemy.exc import IntegrityError
 from ..core.clock import iso
 from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
-from ..db.models import AIFeedbackRule, Query
+from ..db.models import AIFeedbackRule, Entity, EntityFeedback, Query
+from ..entities import metrics as entity_metrics
+from ..entities import rules as entity_rules
+from ..entities.schemas import EntityType
 from ..learning import fewshot, metrics, rules
 from ..learning.bandit import precision
 
@@ -18,6 +21,7 @@ router = APIRouter(prefix="/api/learning", tags=["learning lab"])
 
 
 class RuleIn(BaseModel):
+    entity_type: EntityType = "creator"
     kind: Literal["filter", "guidance"]
     description: str = Field("", max_length=500)
     field: str = "text"
@@ -47,7 +51,7 @@ class LearningSettings(BaseModel):
 
 def rule_out(r: AIFeedbackRule) -> dict[str, Any]:
     fields = ("id", "kind", "field", "operator", "pattern", "description", "reason_code", "status", "source",
-              "evidence_count", "hits", "meta")  # fmt: skip
+              "evidence_count", "hits", "meta", "entity_type")  # fmt: skip
     return {f: getattr(r, f) for f in fields} | {"created_at": iso(r.created_at)}
 
 
@@ -60,26 +64,68 @@ def query_out(q: Query) -> dict[str, Any]:
     }
 
 
+def _entity_examples(c: Viewer, entity_type: str) -> dict[str, list[dict[str, Any]]]:
+    rows = c.db.execute(
+        select(EntityFeedback, Entity)
+        .join(Entity, Entity.id == EntityFeedback.entity_id)
+        .where(
+            EntityFeedback.workspace_id == c.ws,
+            Entity.entity_type == entity_type,
+            EntityFeedback.undone.is_(False),
+            EntityFeedback.score != 0,
+        )
+        .order_by(EntityFeedback.id.desc())
+        .limit(60)
+    ).all()
+
+    def out(f: EntityFeedback, e: Entity) -> dict[str, Any]:
+        place = ", ".join(filter(None, (e.subtitle, e.city, e.country)))
+        why = f.note or f.reason_code.replace("_", " ").lower()
+        return {
+            "creator_id": None, "ref": f"entity:{e.id}", "title": e.title, "note": f.note, "reason": f.reason_code,
+            "line": f"{e.title}: {place}{'. ' + why if why else ''}", "created_at": iso(f.created_at),
+        }  # fmt: skip
+
+    good = [out(f, e) for f, e in rows if f.score > 0][:5]
+    return {"approved": good, "rejected": [out(f, e) for f, e in rows if f.score < 0][:10]}
+
+
 @router.get("")
-def overview(c: Viewer) -> dict[str, Any]:
+def overview(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
+    creators = entity_type == "creator"
     rows = c.db.scalars(
         select(AIFeedbackRule)
-        .where(AIFeedbackRule.workspace_id == c.ws, AIFeedbackRule.kind != "penalty")
+        .where(
+            AIFeedbackRule.workspace_id == c.ws,
+            AIFeedbackRule.entity_type == entity_type,
+            AIFeedbackRule.kind != "penalty",
+        )
         .order_by(AIFeedbackRule.hits.desc(), AIFeedbackRule.id.desc())
     ).all()
     penalties = c.db.scalars(
         select(AIFeedbackRule)
-        .where(AIFeedbackRule.workspace_id == c.ws, AIFeedbackRule.kind == "penalty")
+        .where(
+            AIFeedbackRule.workspace_id == c.ws,
+            AIFeedbackRule.entity_type == entity_type,
+            AIFeedbackRule.kind == "penalty",
+        )
         .order_by(AIFeedbackRule.id.desc())
         .limit(50)
     )
-    queries = c.db.scalars(select(Query).where(Query.workspace_id == c.ws)).all()
+    queries = c.db.scalars(select(Query).where(Query.workspace_id == c.ws)).all() if creators else []
     ranked = sorted(queries, key=lambda q: (-(precision(q) if precision(q) is not None else -1), -q.approved, q.text))
-    examples = fewshot.build_examples(c.db, c.ws)
-    kpis = metrics.kpis(c.db, c.ws)
+    if creators:
+        examples = {k: [e.as_dict() for e in v] for k, v in fewshot.build_examples(c.db, c.ws).items()}
+        kpis, trends = metrics.kpis(c.db, c.ws), metrics.trends(c.db, c.ws)
+    else:
+        examples = _entity_examples(c, entity_type)
+        kpis = entity_metrics.kpis(c.db, c.ws, entity_type)
+        trends = entity_metrics.trends(c.db, c.ws, entity_type)
     total_penalties = c.db.scalar(
         select(func.count(AIFeedbackRule.id)).where(
-            AIFeedbackRule.workspace_id == c.ws, AIFeedbackRule.kind == "penalty"
+            AIFeedbackRule.workspace_id == c.ws,
+            AIFeedbackRule.entity_type == entity_type,
+            AIFeedbackRule.kind == "penalty",
         )
     )
     return {
@@ -87,11 +133,21 @@ def overview(c: Viewer) -> dict[str, Any]:
         "guidance": [rule_out(r) for r in rows if r.kind in ("guidance", "trait")],
         "penalties": [rule_out(r) for r in penalties],
         "queries": [query_out(q) for q in ranked],
-        "examples": {k: [e.as_dict() for e in v] for k, v in examples.items()},
+        "examples": examples,
         "summary": {"precision": kpis["precision"], "punishments": total_penalties, "avoided": kpis["avoided"]},
-        "trends": metrics.trends(c.db, c.ws),
+        "trends": trends,
         "auto_apply_filters": bool(c.workspace.settings.get("auto_apply_filters", False)),
     }
+
+
+def _validate(entity_type: str, field: str, operator: str, pattern: str) -> None:
+    (rules if entity_type == "creator" else entity_rules).validate(field, operator, pattern)
+
+
+def _describe(entity_type: str, field: str, operator: str, pattern: str) -> str:
+    if entity_type == "creator":
+        return rules.describe(field, operator, pattern)
+    return entity_rules.describe(entity_type, field, operator, pattern)
 
 
 @router.post("/rules", status_code=201)
@@ -99,14 +155,15 @@ def add_rule(body: RuleIn, c: Reviewer) -> dict[str, Any]:
     description = body.description.strip()
     if body.kind == "filter":
         try:
-            rules.validate(body.field, body.operator, body.pattern)
+            _validate(body.entity_type, body.field, body.operator, body.pattern)
         except rules.RuleError as exc:
             raise HTTPException(422, str(exc)) from exc
-        description = description or rules.describe(body.field, body.operator, body.pattern.strip())
+        description = description or _describe(body.entity_type, body.field, body.operator, body.pattern.strip())
     elif not description:
         raise HTTPException(422, "Write the instruction you want the AI to follow")
     rule = AIFeedbackRule(
         workspace_id=c.ws,
+        entity_type=body.entity_type,
         kind=body.kind,
         field=body.field,
         operator=body.operator,
@@ -130,12 +187,12 @@ def edit_rule(rule_id: int, body: RulePatch, c: Reviewer) -> dict[str, Any]:
         raise HTTPException(422, "Penalties follow the review. Undo it in the queue instead.")
     if body.pattern is not None and rule.kind == "filter":
         try:
-            rules.validate(rule.field, rule.operator, body.pattern)
+            _validate(rule.entity_type, rule.field, rule.operator, body.pattern)
         except rules.RuleError as exc:
             raise HTTPException(422, str(exc)) from exc
         rule.pattern = body.pattern.strip()
         if body.description is None:
-            rule.description = rules.describe(rule.field, rule.operator, rule.pattern)
+            rule.description = _describe(rule.entity_type, rule.field, rule.operator, rule.pattern)
     if body.description is not None:
         rule.description = body.description.strip()
     if body.status:

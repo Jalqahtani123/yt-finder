@@ -106,8 +106,8 @@
     "empty": "No connections yet", "emptyHelp": "Approve a creator and ScoutOS follows their featured channels and collaborators."
   },
   "blacklist": {
-    "title": "Fraud shield", "hint": "New channels that match any of these are blocked. Banning a creator adds their details here.",
-    "kind": "Type", "value": "Value", "kinds": { "handle": "Handle", "email": "Email", "discord": "Discord", "domain": "Domain", "avatar": "Avatar" },
+    "title": "Fraud shield", "hint": "New finds that match any of these are blocked. Banning one adds its details here.",
+    "kind": "Type", "value": "Value", "kinds": { "handle": "Handle", "email": "Email", "discord": "Discord", "domain": "Domain", "avatar": "Avatar", "phone": "Phone", "fingerprint": "Listing" },
     "examples": { "handle": "@channel", "email": "name@example.com", "discord": "discord.gg/invite", "domain": "example.com" },
     "empty": "Nothing is blocked", "emptyHelp": "Ban a creator in the queue, or add a detail above."
   }

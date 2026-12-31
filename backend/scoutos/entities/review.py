@@ -1,0 +1,141 @@
+"""Approve, reject, ban, skip and undo for entities. The one place where a decision takes effect."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from ..core.activity import record
+from ..core.clock import utcnow
+from ..core.events import emit
+from ..db.models import AIFeedbackRule, Creator, Entity, EntityFeedback, FraudEntry, User, Workspace
+from ..discovery import fraud
+from ..learning.feedback import LOCKED_STAGES, SCORES, STATUS, Action, FeedbackError
+from . import rules
+from .ingest import pin, prints
+
+
+class EntityReason(StrEnum):
+    WRONG_CATEGORY = "WRONG_CATEGORY"
+    WRONG_LOCATION = "WRONG_LOCATION"
+    LOW_QUALITY = "LOW_QUALITY"
+    CLOSED_OR_DEAD = "CLOSED_OR_DEAD"
+    TOO_BIG_OR_SMALL = "TOO_BIG_OR_SMALL"
+    NO_CONTACT_INFO = "NO_CONTACT_INFO"
+    DUPLICATE = "DUPLICATE"
+    CUSTOM_NOTE = "CUSTOM_NOTE"
+
+
+def _latest(s: Session, entity_id: int) -> EntityFeedback | None:
+    return s.scalar(
+        select(EntityFeedback)
+        .where(EntityFeedback.entity_id == entity_id, EntityFeedback.undone.is_(False))
+        .order_by(EntityFeedback.id.desc())
+    )
+
+
+def _revert(s: Session, entity: Entity, event: EntityFeedback) -> None:
+    event.undone = True
+    s.execute(delete(AIFeedbackRule).where(AIFeedbackRule.entity_id == entity.id, AIFeedbackRule.kind == "penalty"))
+    s.execute(delete(FraudEntry).where(FraudEntry.entity_id == entity.id))
+
+
+def _contact(s: Session, entity: Entity) -> Creator | None:
+    return s.get(Creator, entity.contact_id) if entity.contact_id else None
+
+
+def _blacklist(s: Session, entity: Entity, reason: str) -> None:
+    """Block its details, except a domain that an approved entity also uses."""
+    draft = rules.as_draft(entity)
+    for p in prints(draft):
+        if p.kind == "domain" and s.scalar(
+            select(Entity.id)
+            .where(
+                Entity.workspace_id == entity.workspace_id,
+                Entity.status == "approved",
+                Entity.id != entity.id,
+                Entity.url.contains(p.value, autoescape=True),
+            )
+            .limit(1)
+        ):
+            continue
+        fraud.add(s, entity.workspace_id, p.kind, p.value, reason, entity_id=entity.id)
+
+
+def grade(
+    s: Session,
+    workspace: Workspace,
+    entity: Entity,
+    action: Action,
+    reason: EntityReason | None = None,
+    note: str = "",
+    user: User | None = None,
+) -> EntityFeedback:
+    negative, note = action in (Action.REJECT, Action.BAN), note.strip()
+    if negative and reason is None:
+        raise FeedbackError("Choose a reason so the AI can learn from it")
+    if reason == EntityReason.CUSTOM_NOTE and not note:
+        raise FeedbackError("Write a short note to go with a custom reason")
+    contact = _contact(s, entity)
+    if contact and contact.status == "approved" and contact.stage in LOCKED_STAGES and SCORES[action] <= 0:
+        raise FeedbackError("This one is already in outreach. Move it to Declined instead.")
+    if previous := _latest(s, entity.id):
+        _revert(s, entity, previous)
+    event = EntityFeedback(
+        workspace_id=workspace.id,
+        entity_id=entity.id,
+        user_id=user.id if user else None,
+        action=action,
+        score=SCORES[action],
+        reason_code=(reason or "") if negative else "",
+        note=note,
+        ai_score=entity.ai_score,
+    )
+    s.add(event)
+    entity.status = STATUS[action]
+    entity.reviewed_at, entity.reviewed_by = utcnow(), user.id if user else None
+    if contact:
+        contact.status = STATUS[action]
+        contact.stage = (contact.stage or "approved") if SCORES[action] > 0 else ""
+    s.flush()
+    if negative:
+        text = note or (reason or "").replace("_", " ").lower()
+        s.add(
+            AIFeedbackRule(
+                workspace_id=workspace.id,
+                entity_type=entity.entity_type,
+                entity_id=entity.id,
+                kind="penalty",
+                source="feedback",
+                reason_code=reason,
+                pattern=entity.title[:300],
+                description=f"{entity.title}: {text}",
+                meta={"weight": -SCORES[action], "source": entity.source_plugin},
+            )
+        )
+        s.flush()
+        rules.learn(s, workspace, entity.entity_type)
+        record(s, workspace.id, "punished", f"Rejected {entity.title}: {text}", entity_id=entity.id)
+        if action == Action.BAN:
+            _blacklist(s, entity, text)
+    elif event.score > 0:
+        record(s, workspace.id, "approved", f"Approved {entity.title}", "success", entity_id=entity.id)
+        emit(s, workspace.id, "entity.approved", {"entity_id": entity.id})
+    emit(s, workspace.id, "entity.updated", pin(entity, entity.status, f"entity:{entity.id}"))
+    return event
+
+
+def undo(s: Session, workspace: Workspace, entity: Entity) -> None:
+    event = _latest(s, entity.id)
+    if not event:
+        raise FeedbackError("There is no decision to undo")
+    contact = _contact(s, entity)
+    if contact and contact.stage in LOCKED_STAGES:
+        raise FeedbackError("This one is already in outreach")
+    _revert(s, entity, event)
+    entity.status, entity.reviewed_at = "pending", None
+    if contact:
+        contact.status, contact.stage = "pending", ""
+    emit(s, workspace.id, "entity.updated", pin(entity, "pending", f"entity:{entity.id}"))

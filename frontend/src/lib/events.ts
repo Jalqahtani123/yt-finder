@@ -6,6 +6,8 @@ const STALE: Record<string, string[]> = {
   activity: ["dashboard"],
   "creator.found": ["dashboard", "creators"],
   "creator.updated": ["dashboard", "creators", "outreach", "promos"],
+  "entity.found": ["dashboard", "entities"],
+  "entity.updated": ["dashboard", "entities", "learning", "outreach"],
   feedback: ["dashboard", "creators", "learning", "outreach"],
   quota: ["dashboard"],
   engine: ["dashboard"],
