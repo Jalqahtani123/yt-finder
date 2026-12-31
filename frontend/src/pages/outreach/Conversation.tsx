@@ -137,7 +137,8 @@ export function ConversationDialog(props: {
   const [template, setTemplate] = useState("");
   const { data, error, refetch } = useQuery({ queryKey: ["outreach", creatorId], queryFn: () => api.get<Conversation>(`/outreach/${creatorId}`) });
   const { data: templates } = useQuery({ queryKey: ["outreach", "templates"], queryFn: () => api.get<{ items: PitchTemplate[] }>("/outreach/templates") });
-  const variants = templates?.items.filter((item) => item.kind === "initial" && item.active) ?? [];
+  const isCreator = data?.creator.platform !== "entity";
+  const variants = templates?.items.filter((item) => item.kind === (isCreator ? "initial" : "general") && item.active) ?? [];
   const draftable = !data?.messages.some((m) => m.step === 0 && m.direction === "out" && ["queued", "sending", "sent"].includes(m.status));
   const answered = data?.messages.some((m) => m.direction === "in" && m.classification !== "AUTO_REPLY");
   const hasDraft = data?.messages.some((m) => m.status === "draft" && m.step === 0);
@@ -148,7 +149,7 @@ export function ConversationDialog(props: {
       ) : !data ? (
         <PageSkeleton />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className={isCreator ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]" : "grid"}>
           <div className="grid min-w-0 content-start gap-3">
             <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
               <Select aria-label={t("outreach.stage")} disabled={!canEdit} className="h-8 max-w-36" value={data.creator.stage} onChange={(e) => props.onMove(e.target.value as Stage)}>
@@ -159,10 +160,12 @@ export function ConversationDialog(props: {
                 ))}
               </Select>
               <span>{t("outreach.conversation.localTime", { time: new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone: data.creator.timezone }).format(new Date()) })}</span>
-              <a href={data.creator.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-ink">
-                {t("outreach.conversation.channel")} <ExternalLink className="size-3.5" aria-hidden />
-              </a>
-              {canEdit && (
+              {data.creator.url && (
+                <a href={data.creator.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-ink">
+                  {t(isCreator ? "outreach.conversation.channel" : "entities.open")} <ExternalLink className="size-3.5" aria-hidden />
+                </a>
+              )}
+              {canEdit && isCreator && (
                 <Button size="sm" className="ml-auto" icon={<CalendarCheck className="size-4" />} onClick={() => (data.promo_id ? void navigate("/outreach?tab=promos") : props.onBook())}>
                   {t(data.promo_id ? "outreach.conversation.viewPromo" : "outreach.conversation.book")}
                 </Button>
@@ -203,7 +206,7 @@ export function ConversationDialog(props: {
               </div>
             )}
           </div>
-          <Negotiation key={data.advice?.quote ?? 0} data={data} currency={props.currency} />
+          {isCreator && <Negotiation key={data.advice?.quote ?? 0} data={data} currency={props.currency} />}
         </div>
       )}
     </Modal>

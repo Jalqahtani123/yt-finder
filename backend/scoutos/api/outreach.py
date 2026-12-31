@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from ..core.clock import iso, utcnow
 from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
-from ..db.models import Creator, DNCEntry, OutreachMessage, PitchTemplate, PromoCampaign
+from ..db.models import CONTACT_PLATFORM, Creator, DNCEntry, OutreachMessage, PitchTemplate, PromoCampaign
 from ..integrations.crm import _cell
 from ..outreach import ab, inbox, sender
 from ..outreach.negotiation import advise, fair_price, rate_card
@@ -319,7 +319,7 @@ def move(creator_id: int, body: StageIn, c: Reviewer) -> dict[str, str]:
     row = _approved(c, creator_id)
     try:
         promo = c.db.scalar(select(PromoCampaign.id).filter_by(creator_id=creator_id).limit(1))
-        if body.stage == "booked" and not promo:
+        if body.stage == "booked" and not promo and row.platform != CONTACT_PLATFORM:  # only creators make videos
             book(c.db, c.workspace, row)
         else:
             set_stage(c.db, row, body.stage)

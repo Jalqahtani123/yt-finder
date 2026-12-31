@@ -26,7 +26,7 @@ export function PluginActions({ subject, type }: { subject: string; type: Entity
       ) : (
         <Select
           aria-label={t("plugins.actions")}
-          className="w-32 border-transparent! bg-transparent! text-muted"
+          className="w-37 border-transparent! bg-transparent! text-muted"
           disabled={run.isPending}
           value=""
           onChange={(event) => {

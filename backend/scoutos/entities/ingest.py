@@ -38,6 +38,7 @@ def pin(e: Any, status: str, ref: str) -> dict[str, Any]:
     """The little a map or list needs to show something at once."""
     return {
         "ref": ref,
+        "id": getattr(e, "id", None),
         "entity_type": e.entity_type,
         "title": e.title,
         "lat": e.lat,

@@ -38,6 +38,8 @@
     "label": "Main",
     "home": "Command center",
     "queue": "Review queue",
+    "map": "Map",
+    "short": { "home": "Home", "queue": "Queue", "learning": "Learning" },
     "browser": "Live browser",
     "outreach": "Outreach",
     "learning": "Learning Lab",

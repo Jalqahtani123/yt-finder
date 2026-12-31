@@ -8,6 +8,8 @@ import type { EntityField, EntityKind, EntityTypeInfo } from "./types";
 export const KINDS: EntityKind[] = ["creator", "business", "place", "domain", "product", "person", "job", "event", "custom"];
 export const ENTITY_REASONS = ["WRONG_CATEGORY", "WRONG_LOCATION", "LOW_QUALITY", "CLOSED_OR_DEAD", "TOO_BIG_OR_SMALL", "NO_CONTACT_INFO", "DUPLICATE", "CUSTOM_NOTE"] as const;
 
+export const REASON_CHOICES = ENTITY_REASONS.map((code) => ({ code, label: t(`entities.reasons.${code}`) }));
+
 export const useEntityTypes = () => useQuery({ queryKey: ["entities", "types"], queryFn: () => api.get<EntityTypeInfo[]>("/entities/types") });
 
 /** The type a page is showing, kept in the address so links and the back button work. */

@@ -376,7 +376,7 @@ export function Toaster() {
   const toasts = useToasts();
   const icon = { good: <Check className="size-4 text-good" />, bad: <CircleAlert className="size-4 text-bad" />, info: <Info className="size-4 text-accent" /> };
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-5 md:bottom-5 md:items-end">
+    <div aria-live="polite" className="toaster pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-5 md:bottom-5 md:items-end">
       {toasts.map((item) => (
         <div key={item.id} className="rise pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-lg border border-line bg-raised py-2 pr-2 pl-3 text-sm shadow-pop">
           <span className="shrink-0">{icon[item.tone]}</span>

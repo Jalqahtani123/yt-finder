@@ -109,7 +109,7 @@ export function Pipeline() {
   const move = (id: number, stage: Stage) => {
     const item = data.items.find((row) => row.id === id);
     if (!item || item.stage === stage) return;
-    if (stage === "booked" && item.price === null) setBooking(item);
+    if (stage === "booked" && item.price === null && item.platform !== "entity") setBooking(item);
     else change.mutate(() => api.patch(`/outreach/${id}/stage`, { stage }));
   };
 

@@ -242,6 +242,14 @@ export interface Entity {
   reviewed_at: string | null;
 }
 
+export interface MapPin extends Pick<Entity, "ref" | "entity_type" | "title" | "subtitle"> {
+  id?: number;
+  lat: number;
+  lng: number;
+  status: string;
+  score: number | null;
+}
+
 /** One row of the directory: a creator or any other entity. */
 export type Found = Pick<Entity, "id" | "ref" | "entity_type" | "title" | "subtitle" | "url" | "ai_score" | "status">;
 

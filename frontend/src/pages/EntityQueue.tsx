@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { AppWindow, ArrowLeft, Check, ExternalLink, Send, SkipForward, Star, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -10,19 +10,17 @@ import { PageHeader } from "../components/Shell";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Button, Empty, Input, LoadError, PageSkeleton, Select, Tabs } from "../components/ui";
 import { api } from "../lib/api";
-import { ENTITY_REASONS, humanize, useFields } from "../lib/entities";
+import { humanize, REASON_CHOICES, useFields } from "../lib/entities";
 import { region } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { useSetCurrent } from "../lib/current";
+import { useEntityReview, type Action } from "../lib/review";
 import { useCan } from "../lib/session";
-import { toast, toastError } from "../lib/toast";
 import type { Entity, EntityKind } from "../lib/types";
 
 const STATUSES = ["pending", "approved", "rejected", "banned", "skipped", "filtered"] as const;
 type Status = (typeof STATUSES)[number];
 const SORTS = ["score", "newest", "title"] as const;
-type Action = "approve" | "strong_approve" | "reject" | "ban" | "skip";
-const DONE = { approve: "queue.approved", strong_approve: "queue.approved", reject: "queue.rejected", ban: "queue.banned", skip: "queue.skipped" } as const;
 
 interface Listing {
   items: Entity[];
@@ -30,40 +28,6 @@ interface Listing {
   counts: Partial<Record<Status, number>>;
 }
 const NONE: Entity[] = [];
-
-/** Decisions on one entity, shared by the queue and the map. */
-export function useEntityReview(onDecided?: (entity: Entity) => void) {
-  const client = useQueryClient();
-  const navigate = useNavigate();
-  const refresh = () => {
-    for (const name of ["entities", "dashboard", "learning", "outreach"]) void client.invalidateQueries({ queryKey: [name] });
-  };
-  const undo = useMutation({
-    mutationFn: (entity: Entity) => api.post(`/entities/${entity.id}/undo`),
-    onSuccess: (_, entity) => toast(t("queue.undone", { name: entity.title }), "info"),
-    onError: toastError,
-    onSettled: refresh,
-  });
-  const decide = useMutation({
-    mutationFn: ({ entity, ...body }: { entity: Entity; action: Action; reason?: string; note?: string }) => api.post<Entity>(`/entities/${entity.id}/feedback`, body),
-    onMutate: ({ entity }) => onDecided?.(entity),
-    onSuccess: (_, { entity, action }) => toast(t(DONE[action], { name: entity.title }), "good", { label: t("common.undo"), run: () => undo.mutate(entity) }),
-    onError: toastError,
-    onSettled: refresh,
-  });
-  const draft = useMutation({
-    mutationFn: (entity: Entity) => api.post<{ creator_id: number }>(`/entities/${entity.id}/draft`),
-    onSuccess: ({ creator_id }, entity) => {
-      toast(t("entities.drafted", { name: entity.title }));
-      refresh();
-      void navigate(`/outreach?creator=${creator_id}`);
-    },
-    onError: toastError,
-  });
-  return { decide, undo, draft };
-}
-
-export const REASON_CHOICES = ENTITY_REASONS.map((code) => ({ code, label: t(`entities.reasons.${code}`) }));
 
 function Filters({ type, status, value, onChange }: { type: EntityKind; status: Status; value: string; onChange: (next: string) => void }) {
   const fields = useFields(type);

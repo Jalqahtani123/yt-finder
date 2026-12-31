@@ -239,6 +239,10 @@ def test_review_then_outreach_uses_the_same_pipeline(found):
     assert found.get("/api/dashboard").json()["kpis"]["approved"] == 0
     dashboard = found.get("/api/dashboard?entity_type=place").json()
     assert dashboard["kpis"]["approved"] == 1 and dashboard["cities"][0]["key"] == "Lisbon"
+    assert found.patch(f"/api/outreach/{made['creator_id']}/stage", json={"stage": "booked"}).status_code == 200
+    assert found.get("/api/promos").json()["items"] == []  # nothing to film
+    assert found.post(f"{url}/undo").status_code == 422  # in outreach now
+    assert found.patch(f"/api/outreach/{made['creator_id']}/stage", json={"stage": "declined"}).status_code == 200
     assert found.post(f"{url}/undo").json()["status"] == "pending"
     assert found.get("/api/outreach").json()["items"] == []
 

@@ -6,6 +6,7 @@ const STALE: Record<string, string[]> = {
   activity: ["dashboard"],
   "creator.found": ["dashboard", "creators"],
   "creator.updated": ["dashboard", "creators", "outreach", "promos"],
+  "entity.scanning": [],
   "entity.found": ["dashboard", "entities"],
   "entity.updated": ["dashboard", "entities", "learning", "outreach"],
   feedback: ["dashboard", "creators", "learning", "outreach"],
@@ -20,6 +21,16 @@ const STALE: Record<string, string[]> = {
   promos: ["promos"],
   browser: ["browser"],
 };
+
+type Listener = (data: never) => void;
+const listeners = new Map<string, Set<Listener>>();
+
+/** React to an event's own data, for what should appear before a refetch. */
+export function onServerEvent<T>(type: string, listener: (data: T) => void): () => void {
+  const group = listeners.get(type) ?? new Set<Listener>();
+  listeners.set(type, group.add(listener as Listener));
+  return () => group.delete(listener as Listener);
+}
 
 /** One event stream per tab. Bursts are coalesced so a busy cycle refetches about twice a second. */
 export function useLiveEvents(workspaceId: number | undefined): boolean {
@@ -39,7 +50,13 @@ export function useLiveEvents(workspaceId: number | undefined): boolean {
     source.addEventListener("ready", () => setConnected(true));
     source.onerror = () => setConnected(false);
     for (const [event, keys] of Object.entries(STALE)) {
-      source.addEventListener(event, () => {
+      source.addEventListener(event, (message: MessageEvent<string>) => {
+        const group = listeners.get(event);
+        if (group?.size) {
+          const data = JSON.parse(message.data) as never;
+          group.forEach((listener) => listener(data));
+        }
+        if (!keys.length) return;
         keys.forEach((key) => pending.add(key));
         timer ??= window.setTimeout(flush, 400);
       });

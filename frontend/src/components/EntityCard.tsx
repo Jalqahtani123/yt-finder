@@ -1,5 +1,6 @@
 import { AtSign, Briefcase, Building2, CalendarDays, Globe, Mail, MapPin, MessageCircle, Package, Phone, Shapes, User, UserRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { humanize, typeName, useFields } from "../lib/entities";
 import { ago, dateTime, region } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -129,6 +130,11 @@ export function EntityCard({ entity, actions, extra }: { entity: Entity; actions
           <h3 className="mb-2 font-semibold">{t("entities.origin")}</h3>
           <div className="grid gap-1 text-muted">
             {where && <span>{where}</span>}
+            {entity.lat !== null && (
+              <Link to={`/map?focus=${entity.id}`} className="justify-self-start text-accent hover:underline">
+                {t("map.showOnMap")}
+              </Link>
+            )}
             <span>{t("entities.foundBy", { source: humanize(entity.source_plugin), when: ago(entity.discovered_at) })}</span>
             {extra}
           </div>

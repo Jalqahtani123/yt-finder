@@ -162,11 +162,11 @@ export function Shell({ children }: { children: ReactNode }) {
       <main id="main" className="mx-auto max-w-7xl px-3 pt-5 pb-24 sm:px-5 lg:pb-10">
         {children}
       </main>
-      <nav aria-label={t("common.nav.label")} className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+      <nav aria-label={t("common.nav.label")} className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
         {NAV.filter((item) => item.mobile).map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => clsx("flex flex-col items-center gap-1 py-2 text-[11px]", isActive ? "text-ink" : "text-faint")}>
             <item.icon className="size-5" aria-hidden />
-            {t(item.label)}
+            {t(item.mobile!)}
           </NavLink>
         ))}
       </nav>

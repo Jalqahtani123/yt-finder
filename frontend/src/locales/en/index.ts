@@ -4,10 +4,11 @@ import dashboard from "./dashboard.json";
 import entities from "./entities.json";
 import integrations from "./integrations.json";
 import learning from "./learning.json";
+import map from "./map.json";
 import onboarding from "./onboarding.json";
 import outreach from "./outreach.json";
 import plugins from "./plugins.json";
 import queue from "./queue.json";
 import settings from "./settings.json";
 
-export default { browser, common, dashboard, entities, integrations, learning, onboarding, outreach, plugins, queue, settings };
+export default { browser, common, dashboard, entities, integrations, learning, map, onboarding, outreach, plugins, queue, settings };

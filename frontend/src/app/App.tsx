@@ -12,6 +12,7 @@ const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Browser = lazy(() => import("../pages/Browser"));
 const Integrations = lazy(() => import("../pages/Integrations"));
 const Learning = lazy(() => import("../pages/Learning"));
+const WorldMap = lazy(() => import("../pages/Map"));
 const Outreach = lazy(() => import("../pages/Outreach"));
 const PublicBrief = lazy(() => import("../pages/PublicBrief"));
 const Plugins = lazy(() => import("../pages/Plugins"));
@@ -48,6 +49,7 @@ function Pages() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/queue" element={<Queue />} />
+          <Route path="/map" element={<WorldMap />} />
           <Route path="/browser" element={<Browser />} />
           <Route path="/outreach" element={<Outreach />} />
           <Route path="/learning" element={<Learning />} />
