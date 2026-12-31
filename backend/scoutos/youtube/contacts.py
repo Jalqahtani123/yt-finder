@@ -26,7 +26,7 @@ _NOT_PROFILES = {"home", "share", "intent", "i", "search", "hashtag", "p", "reel
 _JUNK_DOMAINS = {"example.com", "email.com", "domain.com", "sentry.io", "youtube.com"}
 _JUNK_SUFFIX = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 _BUSINESS_HINT = re.compile(r"business|sponsor|collab|contact|inquir|enquir|booking|promo|partner|e-?mail", re.I)
-_FREE_MAIL = {"gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "icloud.com", "proton.me", "protonmail.com"}
+FREE_MAIL = {"gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "icloud.com", "proton.me", "protonmail.com"}
 
 
 @dataclass
@@ -56,7 +56,7 @@ def extract_emails(text: str) -> list[str]:
             score += 3
         if _BUSINESS_HINT.search(local) or local.startswith(("biz", "team", "hello", "mgmt")):
             score += 2
-        if domain not in _FREE_MAIL:
+        if domain not in FREE_MAIL:
             score += 1
         scored[address] = max(score, scored.get(address, -1))
 

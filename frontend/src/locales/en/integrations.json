@@ -1,0 +1,28 @@
+{
+  "title": "Integrations",
+  "lead": "Connect the services ScoutOS works with. Every credential is encrypted before it is stored.",
+  "categories": { "data": "Discovery", "ai": "AI providers", "email": "Email", "chat": "Chat and alerts", "crm": "CRM and export" },
+  "hints": {
+    "data": "Where creators come from",
+    "ai": "One is in use at a time",
+    "email": "Sends pitches and reads replies",
+    "chat": "High scores, quota warnings and digests",
+    "crm": "Approved creators, kept up to date"
+  },
+  "status": { "connected": "Connected", "testing": "Testing", "error": "Error", "untested": "Not tested", "off": "Off", "signIn": "Sign-in needed" },
+  "inUse": "In use",
+  "setUp": "Set up",
+  "manage": "Manage",
+  "test": "Test connection",
+  "use": "Use this one",
+  "guide": "Setup guide",
+  "docs": "Official documentation",
+  "redirect": "Redirect URL",
+  "fromEnv": "This key comes from the server's environment. Saving one here replaces it for this workspace.",
+  "enabled": "Enabled",
+  "signIn": "Sign in",
+  "signInAgain": "Sign in again",
+  "signedIn": "Signed in as {account}",
+  "notSignedIn": "Save your details, then sign in.",
+  "signedInToast": "Signed in"
+}

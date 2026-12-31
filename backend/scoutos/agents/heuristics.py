@@ -119,7 +119,6 @@ def closer(candidate: Candidate, s: ScoutReport, a: AuditorReport) -> CloserRepo
     score = 0.7 * fit + 0.3 * reach - 0.6 * max(0, a.risk_score - 5)
     promo = 0.6 * reach + 0.4 * s.niche_score - 0.4 * a.risk_score
     if candidate.competitor:
-        promo += 20
         score += 5
     verdict = "The fit outweighs the concerns." if score >= 60 else "The concerns outweigh the fit."
     return CloserReport(

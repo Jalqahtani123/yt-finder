@@ -238,3 +238,5 @@ node_modules/
 *.tsbuildinfo
 *.pem
 *.key
+# The Python template above ignores lib/, but this one is source code.
+!frontend/src/lib/

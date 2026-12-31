@@ -10,8 +10,10 @@ import Login from "../pages/Login";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Browser = lazy(() => import("../pages/Browser"));
+const Integrations = lazy(() => import("../pages/Integrations"));
 const Learning = lazy(() => import("../pages/Learning"));
 const Queue = lazy(() => import("../pages/Queue"));
+const Settings = lazy(() => import("../pages/Settings"));
 const Onboarding = lazy(() => import("../pages/Onboarding"));
 
 const client = new QueryClient({
@@ -43,6 +45,8 @@ function Pages() {
           <Route path="/queue" element={<Queue />} />
           <Route path="/browser" element={<Browser />} />
           <Route path="/learning" element={<Learning />} />
+          <Route path="/integrations" element={<Integrations />} />
+          <Route path="/settings/:section?" element={<Settings />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/setup" element={<Navigate to="/" replace />} />
           <Route

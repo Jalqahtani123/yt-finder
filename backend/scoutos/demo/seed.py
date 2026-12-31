@@ -32,6 +32,7 @@ from ..db.models import (
     TelemetryEvent,
     Workspace,
 )
+from ..discovery.fraud import blacklist
 from ..discovery.metrics import compute_metrics
 from ..outreach.pricing import estimate_price
 from ..presets.loader import create_workspace
@@ -264,16 +265,21 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
         elif reviewed >= 8 and query.approved / reviewed < 0.15:
             query.status = "retired"
     _rules(s, workspace, creators)
+    for creator in creators:
+        if creator.status == "banned":
+            blacklist(s, creator, "Banned during review")
     _pipeline(s, workspace, creators, booked, templates, campaign, rng)
-    for source_creator, target in zip(creators[::6], creators[3::6], strict=False):
-        if source_creator.id != target.id:
+    peers = [c for c in creators if c.status in ("approved", "pending")]
+    pairs = [(peers[i], peers[i + step]) for i in range(0, len(peers) - 5, 5) for step in (1, 2, 4)]
+    for source_creator, target in pairs:
+        if rng.random() < 0.8:
             s.add(
                 CreatorLink(
                     workspace_id=workspace.id,
                     source_id=source_creator.id,
                     target_id=target.id,
                     target_ref=target.platform_id,
-                    kind="mention",
+                    kind=rng.choice(["mention", "featured"]),
                     crawled=True,
                 )
             )

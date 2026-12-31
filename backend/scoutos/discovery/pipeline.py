@@ -8,18 +8,22 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..agents.committee import run_committee
 from ..agents.schemas import Candidate, Committee
 from ..agents.transcripts import TranscriptsBlocked, analyze
+from ..agents.vision import thumbnails
 from ..context import AppContext
 from ..core.activity import record
 from ..core.clock import utcnow
 from ..core.events import emit
-from ..db.models import AIFeedbackRule, Creator, CreatorVideo, Query, Workspace
+from ..core.images import dhash, fetch_image
+from ..db.models import AIFeedbackRule, Creator, CreatorLink, CreatorVideo, Query, Workspace
 from ..learning import fewshot, rules
 from ..outreach.pricing import estimate_price
 from ..youtube.contacts import parse_contacts
+from . import competitors, fraud, integrity
 from .metrics import compute_metrics
 from .source import ChannelData, DiscoverySource, VideoData
 
@@ -51,6 +55,8 @@ class Pipeline:
         self.llm = ctx.llm(workspace)
         self.transcripts = ctx.transcripts(workspace)
         self._warned: set[str] = set()
+        with ctx.db.session() as s:
+            self.rivals = competitors.active(s, workspace.id)
 
     # Stages --------------------------------------------------------------------
 
@@ -103,6 +109,8 @@ class Pipeline:
 
     def in_range(self, channel: ChannelData) -> bool:
         w = self.workspace
+        if channel.platform != "youtube" and not channel.subscribers:
+            return True  # some platforms do not publish follower counts
         return w.min_subscribers <= channel.subscribers <= w.max_subscribers
 
     def evaluate(
@@ -118,7 +126,17 @@ class Pipeline:
                 f"{self.workspace.min_subscribers:,} to {self.workspace.max_subscribers:,} subscribers",
             )
         videos = self.source.recent_videos(sized, VIDEOS_PER_CHANNEL) if sized else {}
-        for channel in sized:
+        return self.evaluate_all(sized, videos, result, query, source_type)
+
+    def evaluate_all(
+        self,
+        channels: list[ChannelData],
+        videos: dict[str, list[VideoData]],
+        result: CycleResult,
+        query: Query | None,
+        source_type: str,
+    ) -> CycleResult:
+        for channel in channels:
             if self.should_stop():
                 result.stopped = True
                 break
@@ -133,21 +151,51 @@ class Pipeline:
 
     def evaluate_one(self, channel: ChannelData, videos: list[VideoData], query: Query | None, source_type: str) -> str:
         metrics = compute_metrics(channel, videos)
-        if metrics.avg_views < self.workspace.min_avg_views:
-            return "skipped"
+        if channel.platform == "youtube" and metrics.avg_views < self.workspace.min_avg_views:
+            return "skipped"  # live platforms report concurrent viewers, a different scale
         contacts = parse_contacts(channel.description, "\n".join(channel.links), *(v.description for v in videos[:5]))
         candidate = Candidate(channel, videos, metrics, contacts)
-        if blocked := self.apply_filters(candidate, query, source_type):
+        avatar = fetch_image(self.ctx.http, channel.avatar_url) if channel.avatar_url else None
+        avatar_hash = dhash(avatar) if avatar else ""
+        if blocked := self.apply_filters(candidate, query, source_type, avatar_hash):
             return blocked
         candidate.speech = self.listen(candidate)
         if candidate.speech and (blocked := self.apply_filters(candidate, query, source_type)):
             return blocked
+        candidate.comments = self.sample_comments(candidate)
+        candidate.integrity = integrity.audit(candidate, self.workspace.target_languages)
+        extra: dict[str, Any] = {"avatar_hash": avatar_hash}
+        rival = competitors.match(self.rivals, channel, videos)
+        if rival:
+            candidate.competitor = rival[0].name
+            extra["competitor_id"] = rival[0].id
+            source_type = "competitor_match"
+            self.say("competitor", f"{channel.title} has promoted {rival[0].name} in {rival[1]}")
+        elif source_type == "competitor_scan":
+            source_type = "search"  # found while looking for a rival, but with no evidence of a promotion
         committee = self.deliberate(candidate)
-        return self.store(candidate, committee, query, source_type)
+        if rival:
+            committee.closer.promo_score = min(100, committee.closer.promo_score + competitors.PROMO_BOOST)
+        return self.store(candidate, committee, query, source_type, extra)
 
-    def apply_filters(self, candidate: Candidate, query: Query | None, source_type: str) -> str | None:
+    def apply_filters(
+        self, candidate: Candidate, query: Query | None, source_type: str, avatar_hash: str = ""
+    ) -> str | None:
         """Hard negatives are checked before any transcript or AI cost."""
         facts = rules.Facts.of(candidate)
+        profile = Profile(candidate.channel.handle, **{f: getattr(candidate.contacts, f) for f in CONTACT_FIELDS})
+        twin = None
+        with self.ctx.db.session() as s:
+            banned = fraud.match(s, self.workspace.id, fraud.fingerprints(profile, avatar_hash))
+            if banned is None:
+                twin = fraud.same_person(s, self.workspace.id, profile, candidate.channel.platform)
+        if banned:
+            reason = f"Matches a blacklisted {banned.kind}" + (f": {banned.reason}" if banned.reason else "")
+            return self.store_filtered(candidate, query, source_type, reason)
+        if twin and twin.status in ("pending", "approved"):
+            where = twin.platform.capitalize().replace("Youtube", "YouTube")
+            reason = f"Same person as {twin.title} on {where}, who is already in your pipeline"
+            return self.store_filtered(candidate, query, source_type, reason, twin=twin)
         with self.ctx.db.session() as s:
             rule = rules.first_match(rules.active_filters(s, self.workspace.id), facts)
         if rule:
@@ -159,7 +207,16 @@ class Pipeline:
             )
         return None
 
+    def sample_comments(self, candidate: Candidate) -> list[str]:
+        """Top comments of the most-watched recent video. One quota unit."""
+        videos = [v for v in candidate.videos[:10] if v.comments]
+        if candidate.channel.platform != "youtube" or not videos:
+            return []
+        return self.source.top_comments(max(videos, key=lambda v: v.views).video_id)[:50]
+
     def listen(self, candidate: Candidate) -> dict[str, Any]:
+        if candidate.channel.platform != "youtube":
+            return {}
         try:
             speech = analyze(candidate.videos, self.transcripts)
         except TranscriptsBlocked as exc:
@@ -179,12 +236,30 @@ class Pipeline:
             with self.ctx.db.session() as s:
                 examples = fewshot.build_examples(s, self.workspace.id, rules.Facts.of(candidate))
                 guidance = rules.guidance(s, self.workspace.id)
-        committee, problem = run_committee(self.llm, candidate, self.workspace, examples, guidance)
+        images = []
+        if self.llm and self.ctx.flag(self.workspace, "vision_scoring_enabled"):
+            images = thumbnails(self.ctx.http, candidate.videos)
+        committee, problem = run_committee(self.llm, candidate, self.workspace, examples, guidance, images)
         if problem:
             self.warn_once("llm", f"AI scoring failed, so rules scored this batch. {problem}")
         return committee
 
     # Persistence ---------------------------------------------------------------
+
+    def link_person(self, s: Session, creator: Creator, twin: Creator) -> None:
+        """Give both profiles one person key, so nobody is pitched twice."""
+        twin = s.get_one(Creator, twin.id)
+        twin.person_key = twin.person_key or fraud.new_person_key()
+        creator.person_key = twin.person_key
+        s.add(
+            CreatorLink(
+                workspace_id=self.workspace.id,
+                source_id=twin.id,
+                target_id=creator.id,
+                target_ref=creator.platform_id,
+                kind="same_person",
+            )
+        )
 
     def store_filtered(
         self,
@@ -193,29 +268,32 @@ class Pipeline:
         source_type: str,
         reason: str,
         rule: AIFeedbackRule | None = None,
+        twin: Creator | None = None,
     ) -> str:
         channel = candidate.channel
         with self.ctx.db.session() as s:
-            s.add(
-                Creator(
-                    workspace_id=self.workspace.id,
-                    platform=channel.platform,
-                    platform_id=channel.platform_id,
-                    handle=channel.handle,
-                    title=channel.title,
-                    url=channel.url,
-                    country=channel.country,
-                    subscribers=channel.subscribers,
-                    avg_views=candidate.metrics.avg_views,
-                    shorts_ratio=candidate.metrics.shorts_ratio,
-                    spoken_language=candidate.language,
-                    query_id=query.id if query else None,
-                    source_type=source_type,
-                    status="filtered",
-                    filtered_reason=reason,
-                    filtered_rule_id=rule.id if rule else None,
-                )
+            creator = Creator(
+                workspace_id=self.workspace.id,
+                platform=channel.platform,
+                platform_id=channel.platform_id,
+                handle=channel.handle,
+                title=channel.title,
+                url=channel.url,
+                country=channel.country,
+                subscribers=channel.subscribers,
+                avg_views=candidate.metrics.avg_views,
+                shorts_ratio=candidate.metrics.shorts_ratio,
+                spoken_language=candidate.language,
+                query_id=query.id if query else None,
+                source_type=source_type,
+                status="filtered",
+                filtered_reason=reason,
+                filtered_rule_id=rule.id if rule else None,
             )
+            s.add(creator)
+            s.flush()
+            if twin:
+                self.link_person(s, creator, twin)
             if rule and (row := s.get(AIFeedbackRule, rule.id)):
                 row.hits += 1
             record(s, self.workspace.id, "avoided", f"Avoided {channel.title}. {reason}")
@@ -314,6 +392,8 @@ class Pipeline:
             ]
             s.add(creator)
             s.flush()
+            if twin := fraud.same_person(s, self.workspace.id, creator, channel.platform):
+                self.link_person(s, creator, twin)
             if creator.status == "pending":
                 record(
                     s,
@@ -339,6 +419,21 @@ class Pipeline:
                 creator_id=creator.id,
             )
             return "filtered"
+
+
+CONTACT_FIELDS = ("email", "emails", "discord", "twitter", "instagram")
+
+
+@dataclass
+class Profile:
+    """What identity checks need to know about a channel that is not stored yet."""
+
+    handle: str
+    email: str
+    emails: list[str]
+    discord: str
+    twitter: str
+    instagram: str
 
 
 def videos_unique(videos: list[VideoData]) -> list[VideoData]:

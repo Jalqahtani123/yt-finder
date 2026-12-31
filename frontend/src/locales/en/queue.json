@@ -36,6 +36,8 @@
   "fairPriceHint": "{low} to {high} CPM, {format}",
   "hook": "Pitch hook",
   "recent": "Recent videos",
+  "promotes": "Promotes {name}",
+  "alsoOn": "Also {title} on {platform}",
   "foundBy": "Found by searching “{query}”",
   "committee": {
     "title": "Committee",

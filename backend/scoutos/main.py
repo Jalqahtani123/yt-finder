@@ -13,18 +13,49 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
-from .api import auth, browser, creators, dashboard, integrations, learning, onboarding, system
+from .api import (
+    auth,
+    browser,
+    creators,
+    dashboard,
+    integrations,
+    learning,
+    oauth,
+    onboarding,
+    scouting,
+    system,
+)
+from .api import settings as settings_api
 from .browser.manager import BrowserManager
 from .config import Settings, get_settings
 from .context import AppContext
 from .db.migrate import upgrade
 from .demo.seed import seed_demo
+from .discovery import fraud
 from .discovery.engine import ScoutEngine
+from .integrations.discord_bot import DiscordBots
+from .integrations.dispatch import Dispatcher
+from .integrations.notify import Notifier
 from .logging_setup import configure_logging
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
-ROUTERS = [module.router for module in (auth, onboarding, dashboard, creators, browser, learning, integrations, system)]
+ROUTERS = [
+    module.router
+    for module in (
+        auth,
+        onboarding,
+        dashboard,
+        creators,
+        browser,
+        learning,
+        integrations,
+        oauth,
+        scouting,
+        settings_api,
+        system,
+    )
+]
 
 CSP = (
     "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
@@ -47,13 +78,24 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         app.state.ctx = context
         browsers = context.services["browser"] = BrowserManager(context)
         browsers.recover()
+        fraud.listen(context)
+        dispatcher = context.services["dispatcher"] = Dispatcher()
+        notifier = context.services["notifier"] = Notifier(context, dispatcher)
+        if settings.discord_bot_enabled and settings.dry_run:
+            log.warning("The Discord bot stays offline while DRY_RUN is on")
+        elif settings.discord_bot_enabled:
+            notifier.bot = DiscordBots(context)
+            await notifier.bot.start()
         context.engine.start_thread()
         log.info("ScoutOS %s ready (dry run %s)", __version__, "on" if settings.dry_run else "OFF")
         try:
             yield
         finally:
             await browsers.shutdown()
+            if notifier.bot:
+                await notifier.bot.stop()
             context.engine.shutdown()
+            dispatcher.stop()
             context.close()  # truncates the WAL so the database is a single clean file
 
     app = FastAPI(

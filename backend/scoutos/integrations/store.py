@@ -119,6 +119,7 @@ class IntegrationStore:
                 "enabled": row.enabled if row else bool(env),
                 "values": values,
                 "signed_in_as": signed_in,
+                "redirect_url": f"{self.settings.public_base_url}/api/oauth/callback/{spec.id}" if spec.oauth else "",
                 "status": row.status if row else ("untested" if env else "not_configured"),
                 "status_message": row.status_message if row else "",
                 "latency_ms": row.latency_ms if row else None,

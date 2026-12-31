@@ -225,6 +225,9 @@ class DemoSource:
         ratio = rng.uniform(0.004, 0.015) if suspicious else rng.uniform(0.05, 0.4)
         gap = rng.uniform(2, 9)
         published = utcnow() - timedelta(days=95 if rng.random() < 0.06 else rng.uniform(0.5, 9))
+        extra = random.Random(f"extra|{channel.platform_id}")
+        sponsor = extra.randrange(count) if extra.random() < 0.08 else -1
+        friend = extra.randrange(count) if extra.random() < 0.3 else -1
         videos = []
         for index in range(count):
             short = rng.random() < shorts_share
@@ -235,7 +238,9 @@ class DemoSource:
                 VideoData(
                     video_id=f"{channel.platform_id}-v{index}",
                     title=title,
-                    description=f"{title}. Thanks for watching.",
+                    description=f"{title}. Thanks for watching."
+                    + (" Thanks to rival.example for sponsoring this one." if index == sponsor else "")
+                    + (f" With @{extra.choice(FIRST).lower()}{extra.randrange(100, 999)}" if index == friend else ""),
                     published_at=published - timedelta(days=gap * index + rng.random()),
                     duration_seconds=rng.randrange(18, 58) if short else rng.randrange(420, 1500),
                     views=views,

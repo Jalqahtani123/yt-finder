@@ -1,0 +1,64 @@
+{
+  "title": "Settings",
+  "groups": { "scouting": "Scouting", "promotion": "Promotion", "system": "System" },
+  "sections": {
+    "workspace": "Workspace", "campaigns": "Campaigns", "competitors": "Competitors", "network": "Creator network",
+    "blacklist": "Fraud shield", "features": "Features", "alerts": "Alerts"
+  },
+  "profile": {
+    "offer": "What you promote", "offerHint": "Used in every pitch and brief.",
+    "audience": "Who you are looking for", "audienceHint": "The committee scores each channel against this.",
+    "name": "Workspace name", "product_name": "Product name", "product_url": "Website", "product_pitch": "One-sentence pitch",
+    "sender_name": "Your name in emails", "niche_description": "Niche", "target_languages": "Languages", "target_regions": "Countries",
+    "codes": "Two-letter codes. Leave empty for any.", "min_subscribers": "Fewest subscribers", "max_subscribers": "Most subscribers",
+    "min_avg_views": "Fewest average views", "currency": "Currency code", "exclude_keywords": "Phrases that rule a channel out", "kpi_label": "Goal"
+  },
+  "features": {
+    "title": "Features",
+    "vision": "Thumbnail scoring", "visionHelp": "Shows recent thumbnails to the Scout, which rates them from 1 to 10. Uses more AI tokens.",
+    "outreach": "Email outreach", "outreachHelp": "Lets approved pitches be queued and sent. Each one still needs a person to approve it.",
+    "minScore": "Lowest score that joins the queue", "minScoreHelp": "Creators below this are filed under Filtered out."
+  },
+  "platforms": {
+    "title": "Other platforms", "hint": "Checked every six hours while scouting is on.",
+    "connect": "Connect {name} first", "ready": "Connected. Runs with the next cycle.", "lastRun": "Last checked {when}"
+  },
+  "alerts": {
+    "title": "Alerts", "hint": "Sent to every chat you connect in",
+    "creators": "High-scoring creators", "creatorsHelp": "As soon as a find passes the score below.",
+    "replies": "Replies", "repliesHelp": "When a creator answers a pitch.",
+    "promo": "Sponsored video problems", "promoHelp": "A video was deleted, made private, or lost its tracking link.",
+    "quota": "Quota warnings", "quotaHelp": "At 90% of a YouTube daily limit.",
+    "digest": "Weekly digest", "digestHelp": "A summary every Sunday.",
+    "threshold": "Score that triggers an alert", "thresholdHelp": "Raise this if alerts arrive too often."
+  },
+  "campaigns": {
+    "title": "Campaigns", "hint": "A saved set of searches with its own budget and dates.",
+    "new": "New campaign", "edit": "Edit campaign", "name": "Name", "budget": "Budget", "keywords": "Search phrases",
+    "keywordsHelp": "One per line. Each becomes a search in Learning Lab.", "inherit": "Leave empty to use the workspace's.",
+    "starts": "Starts", "ends": "Ends", "status": "Status", "statusHelp": "Only active campaigns run searches.", "notes": "Notes",
+    "statuses": { "active": "Active", "paused": "Paused", "ended": "Ended" },
+    "summary": "{searches} searches, {found} found, {approved} approved, {booked} booked", "spent": "{spent} of {budget}",
+    "empty": "No campaigns yet", "emptyHelp": "Group searches by launch, season or product and track what each one costs."
+  },
+  "competitors": {
+    "title": "Competitors", "hint": "Creators who already promote a rival get a higher promo score.",
+    "new": "Add competitor", "edit": "Edit competitor", "name": "Name", "domains": "Domains",
+    "domainsHelp": "Matched against links in video descriptions.", "keywords": "Phrases", "keywordsHelp": "Such as a rival's discount code.",
+    "scan": "Look for creators who promote {name}", "matches": "{count} matched", "scanned": "Scanned {when}", "never": "Not scanned yet",
+    "empty": "No competitors yet", "emptyHelp": "Add a rival's domain to find the creators it already pays."
+  },
+  "network": {
+    "title": "Creator network", "hint": "Who features or records with whom. Connected creators work well in one launch wave.",
+    "clusters": "Clusters", "around": "Around {name}", "summary": "{members} creators, {approved} approved, {reach} views per video together",
+    "approved": "Approved", "pending": "To review", "featured": "Featured channel", "mention": "Collaboration or same person",
+    "views": "{count} average views", "size": "Larger circles get more views",
+    "empty": "No connections yet", "emptyHelp": "Approve a creator and ScoutOS follows their featured channels and collaborators."
+  },
+  "blacklist": {
+    "title": "Fraud shield", "hint": "New channels that match any of these are blocked. Banning a creator adds their details here.",
+    "kind": "Type", "value": "Value", "kinds": { "handle": "Handle", "email": "Email", "discord": "Discord", "domain": "Domain", "avatar": "Avatar" },
+    "examples": { "handle": "@channel", "email": "name@example.com", "discord": "discord.gg/invite", "domain": "example.com" },
+    "empty": "Nothing is blocked", "emptyHelp": "Ban a creator in the queue, or add a detail above."
+  }
+}

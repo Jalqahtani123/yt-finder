@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from ..core.clock import iso
-from ..db.models import Creator
+from ..db.models import Competitor, Creator
 
 _CARD = (
     "id", "platform", "handle", "title", "url", "avatar_url", "country", "declared_language", "spoken_language",
@@ -14,6 +17,22 @@ _CARD = (
     "brand_safety", "email", "discord", "twitter", "instagram", "source_type", "ai_score", "promo_score",
     "committee", "pitch_hook", "recommended_format", "cpm_low", "cpm_high", "status", "stage", "filtered_reason",
 )  # fmt: skip
+
+
+def add_linked(s: Session, items: list[dict[str, Any]], rows: list[Creator]) -> list[dict[str, Any]]:
+    """Attach the same person's other profiles and the rival they promoted, in two queries for any page size."""
+    keys = {r.person_key for r in rows if r.person_key}
+    people = list(s.scalars(select(Creator).where(Creator.person_key.in_(keys)))) if keys else []
+    ids = {r.competitor_id for r in rows if r.competitor_id}
+    rivals = dict(s.execute(select(Competitor.id, Competitor.name).where(Competitor.id.in_(ids))).all()) if ids else {}
+    for item, row in zip(items, rows, strict=True):
+        item["competitor"] = rivals.get(row.competitor_id, "")
+        item["linked"] = [
+            {"id": p.id, "platform": p.platform, "title": p.title, "url": p.url}
+            for p in people
+            if p.person_key == row.person_key and p.id != row.id and p.workspace_id == row.workspace_id
+        ]
+    return items
 
 
 def creator_brief(c: Creator) -> dict[str, Any]:

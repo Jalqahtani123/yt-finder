@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 from ..core.deps import Reviewer, Viewer
 from ..db.models import Creator
 from ..learning.feedback import Action, FeedbackError, Reason, grade, undo
-from .serializers import creator_brief, creator_out
+from .serializers import add_linked, creator_brief, creator_out
 
 router = APIRouter(prefix="/api/creators", tags=["review queue"])
 SORTS = {
@@ -54,7 +54,7 @@ def list_creators(
         ).all()
     )
     total = c.db.scalar(select(func.count(Creator.id)).where(*where))
-    return {"items": [creator_out(r) for r in rows], "total": total, "counts": counts}
+    return {"items": add_linked(c.db, [creator_out(r) for r in rows], rows), "total": total, "counts": counts}
 
 
 @router.get("/search")
@@ -75,7 +75,8 @@ def search_creators(c: Viewer, q: str = Query(min_length=2, max_length=100)) -> 
 
 @router.get("/{creator_id}")
 def get_creator(creator_id: int, c: Viewer) -> dict[str, Any]:
-    return creator_out(c.get(Creator, creator_id), full=True)
+    row = c.get(Creator, creator_id)
+    return add_linked(c.db, [creator_out(row, full=True)], [row])[0]
 
 
 @router.post("/{creator_id}/feedback")
@@ -87,7 +88,7 @@ def give_feedback(creator_id: int, body: FeedbackIn, c: Reviewer) -> dict[str, A
         raise HTTPException(422, str(exc)) from exc
     c.audit(f"creator.{body.action}", "creator", creator.id, reason=body.reason, note=body.note)
     c.db.commit()
-    return creator_out(creator)
+    return add_linked(c.db, [creator_out(creator)], [creator])[0]
 
 
 @router.post("/{creator_id}/undo")
@@ -99,4 +100,4 @@ def undo_feedback(creator_id: int, c: Reviewer) -> dict[str, Any]:
         raise HTTPException(422, str(exc)) from exc
     c.audit("creator.undo", "creator", creator.id)
     c.db.commit()
-    return creator_out(creator)
+    return add_linked(c.db, [creator_out(creator)], [creator])[0]

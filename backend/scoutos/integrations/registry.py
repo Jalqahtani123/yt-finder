@@ -194,7 +194,7 @@ PROVIDERS: list[ProviderSpec] = [
         guide=[
             "In Google Cloud Console, enable the Gmail API.",
             "Create an OAuth client of type Web application.",
-            "Add the redirect URL shown below to the client.",
+            "Add the redirect URL shown in this window to the client.",
             "Save the client ID and secret here, then choose Sign in.",
         ],
     ),
@@ -213,7 +213,7 @@ PROVIDERS: list[ProviderSpec] = [
         ],
         guide=[
             "Register an app in the Microsoft Entra admin center.",
-            "Add a Web redirect URL using the address shown below.",
+            "Add a Web redirect URL using the address shown in this window.",
             "Grant the delegated permissions Mail.Send, Mail.Read, User.Read and offline_access.",
             "Create a client secret, save both values here, then choose Sign in.",
         ],

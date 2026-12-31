@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections import deque
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -13,13 +15,19 @@ from ..context import AppContext
 from ..core.activity import record
 from ..core.clock import iso, utcnow
 from ..core.events import Event, emit
-from ..db.models import Query, Workspace
+from ..db.models import Competitor, Query, SystemState, Workspace
 from ..learning.bandit import pick_query
 from ..youtube.client import YouTubeError
 from ..youtube.quota import QuotaExhausted
+from . import connectors, lookalike
+from .competitors import scan
+from .connectors import ConnectorError
 from .pipeline import CycleResult, Pipeline
 
 log = logging.getLogger(__name__)
+Task = Callable[[Workspace, Callable[[], bool]], object]
+RIVAL_SCAN_EVERY = timedelta(days=1)
+CONNECTOR_EVERY = timedelta(hours=6)
 
 
 class EngineError(RuntimeError):
@@ -31,11 +39,13 @@ class ScoutEngine:
         self.ctx = ctx
         self._wake = threading.Condition()
         self._requested: list[int] = []
+        self._tasks: deque[tuple[int, Task]] = deque()
         self._due: dict[int, datetime] = {}
         self._active: int | None = None
         self._cancel = threading.Event()
         self._closing = False
         self._thread: threading.Thread | None = None
+        ctx.bus.on("creator.approved", self._on_approved)
 
     # Lifecycle -----------------------------------------------------------------
 
@@ -50,6 +60,16 @@ class ScoutEngine:
             self._wake.notify_all()
         if self._thread:
             self._thread.join(timeout)
+
+    def submit(self, workspace_id: int, task: Task) -> None:
+        """Run a job on the engine thread, between cycles, whether or not scouting is on."""
+        with self._wake:
+            self._tasks.append((workspace_id, task))
+            self._wake.notify_all()
+
+    def _on_approved(self, event: Event) -> None:
+        creator_id, strong = event.data["creator_id"], bool(event.data.get("strong"))
+        self.submit(event.workspace_id, lambda w, stop: lookalike.expand(self.ctx, w, creator_id, strong, stop))
 
     # Controls ------------------------------------------------------------------
 
@@ -121,6 +141,9 @@ class ScoutEngine:
 
     def _loop(self) -> None:
         while not self._closing:
+            if self._tasks:
+                self._run_task(*self._tasks.popleft())
+                continue
             try:
                 workspace_id, wait = self._next()
             except Exception:
@@ -128,7 +151,7 @@ class ScoutEngine:
                 workspace_id, wait = None, 10.0
             if workspace_id is None:
                 with self._wake:
-                    if not self._closing and not self._requested:
+                    if not self._closing and not self._requested and not self._tasks:
                         self._wake.wait(max(wait, 0.2))
                 continue
             with self._wake:
@@ -143,22 +166,73 @@ class ScoutEngine:
                 self._active = None
                 self.ctx.bus.publish(Event("engine", workspace_id, {}))
 
+    def _run_task(self, workspace_id: int, task: Task) -> None:
+        with self.ctx.db.session() as s:
+            workspace = s.get(Workspace, workspace_id)
+        if workspace:
+            self._cancel.clear()
+            self._guarded(workspace_id, lambda: task(workspace, lambda: self._closing))
+
+    def _guarded(self, workspace_id: int, work: Callable[[], object]) -> datetime | None:
+        """Turn failures into activity entries. Returns when to resume if a daily quota ran out."""
+        try:
+            work()
+        except QuotaExhausted as exc:
+            self._fail(workspace_id, f"{exc}. Scouting resumes then.", level="warning")
+            return exc.resets_at
+        except YouTubeError as exc:
+            self._fail(workspace_id, f"YouTube request failed: {exc}")
+        except ConnectorError as exc:
+            self._fail(workspace_id, str(exc), level="warning")
+        except Exception as exc:
+            log.exception("Scout work failed")
+            self._fail(
+                workspace_id, f"The cycle stopped on an unexpected error ({type(exc).__name__}). See the server log."
+            )
+        return None
+
+    def _side_jobs(self, workspace: Workspace) -> None:
+        """Work that rides along with a cycle: one overdue rival scan and any overdue platform."""
+        now = utcnow()
+        with self.ctx.db.session() as s:
+            rival = s.scalar(
+                select(Competitor)
+                .where(
+                    Competitor.workspace_id == workspace.id,
+                    Competitor.active,
+                    Competitor.last_scanned_at.is_(None) | (Competitor.last_scanned_at < now - RIVAL_SCAN_EVERY),
+                )
+                .order_by(Competitor.last_scanned_at)
+                .limit(1)
+            )
+            due = []
+            for name in connectors.enabled(workspace):
+                last = s.get(SystemState, connectors.state_key(workspace.id, name))
+                if not last or last.updated_at < now - CONNECTOR_EVERY:
+                    due.append(name)
+        for name in due:
+            if not self._cancel.is_set():
+                self._guarded(workspace.id, lambda n=name: connectors.run(self.ctx, workspace, n, self._cancel.is_set))
+        if rival and not self._cancel.is_set():
+            scan(self.ctx, workspace, rival.id, self._cancel.is_set)
+
     def cycle(self, workspace_id: int) -> CycleResult | None:
         """Run one search end to end. Errors become activity entries, never a dead thread."""
-        interval = timedelta(minutes=self.ctx.settings.cycle_interval_minutes)
-        next_due = utcnow() + interval
+        next_due = utcnow() + timedelta(minutes=self.ctx.settings.cycle_interval_minutes)
         result: CycleResult | None = None
-        try:
+
+        def work() -> None:
+            nonlocal result
             with self.ctx.db.session() as s:
                 workspace = s.get_one(Workspace, workspace_id)
                 query = pick_query(s, workspace_id)
             source = self.ctx.source(workspace)
             if source is None:
                 self._fail(workspace_id, "No YouTube API key is connected, so scouting is paused", pause=True)
-                return None
+                return
             if query is None:
                 self._fail(workspace_id, "Every search is retired or paused. Add one in Learning Lab.", pause=True)
-                return None
+                return
             result = Pipeline(self.ctx, workspace, source, self._cancel.is_set).run_query(query)
             with self.ctx.db.session() as s:
                 summary = (
@@ -167,18 +241,10 @@ class ScoutEngine:
                 )
                 record(s, workspace_id, "cycle", summary, "success" if result.queued else "info", **vars(result))
                 emit(s, workspace_id, "cycle", vars(result))
-        except QuotaExhausted as exc:
-            next_due = exc.resets_at
-            self._fail(workspace_id, f"{exc}. Scouting resumes then.", level="warning")
-        except YouTubeError as exc:
-            self._fail(workspace_id, f"YouTube request failed: {exc}")
-        except Exception as exc:
-            log.exception("Scout cycle failed")
-            self._fail(
-                workspace_id, f"The cycle stopped on an unexpected error ({type(exc).__name__}). See the server log."
-            )
-        finally:
-            self._due[workspace_id] = next_due
+            if not result.stopped:
+                self._side_jobs(workspace)
+
+        self._due[workspace_id] = self._guarded(workspace_id, work) or next_due
         return result
 
     def _fail(self, workspace_id: int, message: str, level: str = "error", pause: bool = False) -> None:

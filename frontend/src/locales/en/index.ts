@@ -1,8 +1,10 @@
 import browser from "./browser.json";
 import common from "./common.json";
 import dashboard from "./dashboard.json";
+import integrations from "./integrations.json";
 import learning from "./learning.json";
 import onboarding from "./onboarding.json";
 import queue from "./queue.json";
+import settings from "./settings.json";
 
-export default { browser, common, dashboard, learning, onboarding, queue };
+export default { browser, common, dashboard, integrations, learning, onboarding, queue, settings };

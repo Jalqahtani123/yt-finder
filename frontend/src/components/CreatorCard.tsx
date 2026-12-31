@@ -96,7 +96,8 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
           </a>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <IntegrityBadge creator={creator} />
-            {creator.source_type !== "search" && <Badge tone="accent">{tCode("queue.sources", creator.source_type)}</Badge>}
+            {creator.platform !== "youtube" && <Badge>{creator.platform.charAt(0).toUpperCase() + creator.platform.slice(1)}</Badge>}
+            {creator.source_type !== "search" && creator.source_type !== creator.platform && <Badge tone="accent">{creator.competitor ? t("queue.promotes", { name: creator.competitor }) : tCode("queue.sources", creator.source_type)}</Badge>}
             {creator.brand_safety.map((flag) => (
               <Badge key={flag} tone="bad">
                 {tCode("queue.flags", flag)}
@@ -115,8 +116,8 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
       </header>
 
       <dl className="grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
-        <Stat label={t("queue.stats.subscribers")} value={compact(creator.subscribers)} />
-        <Stat label={t("queue.stats.views")} value={compact(creator.avg_views)} note={t("queue.stats.ofSubs", { percent: percent(creator.view_sub_ratio) })} />
+        <Stat label={t("queue.stats.subscribers")} value={creator.subscribers ? compact(creator.subscribers) : t("common.unknown")} />
+        <Stat label={t("queue.stats.views")} value={compact(creator.avg_views)} note={creator.view_sub_ratio ? t("queue.stats.ofSubs", { percent: percent(creator.view_sub_ratio) }) : undefined} />
         <Stat label={t("queue.stats.engagement")} value={percent(creator.engagement_rate, 1)} />
         <Stat label={t("queue.stats.shorts")} value={percent(creator.shorts_ratio)} />
         <Stat label={t("queue.stats.cadence")} value={t("queue.stats.perWeek", { count: creator.uploads_per_week.toFixed(1) })} note={creator.last_upload_at ? ago(creator.last_upload_at) : undefined} />
@@ -173,6 +174,11 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
           <div className="mt-3 grid gap-1 text-[13px] text-muted">
             {energy && energy !== "unknown" && <span>{tCode("queue.energy", energy)}{creator.speech.words_per_minute ? `, ${creator.speech.words_per_minute} wpm` : ""}</span>}
             {!!creator.speech.sponsors?.length && <span>{creator.speech.sponsors.join(", ")}</span>}
+            {creator.linked.map((profile) => (
+              <a key={profile.id} href={profile.url} target="_blank" rel="noreferrer" className="hover:text-accent hover:underline">
+                {t("queue.alsoOn", { platform: profile.platform.charAt(0).toUpperCase() + profile.platform.slice(1), title: profile.title })}
+              </a>
+            ))}
             {creator.query && <span>{t("queue.foundBy", { query: creator.query })}</span>}
           </div>
         </section>

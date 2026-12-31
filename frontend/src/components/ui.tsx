@@ -236,7 +236,7 @@ export function Modal({
     if (!open || !dialog || dialog.open) return;
     dialog.showModal();
     // showModal focuses the close button; start in the content instead.
-    dialog.querySelector<HTMLElement>("[data-body] :is(input, select, textarea, button):not(:disabled)")?.focus();
+    dialog.querySelector<HTMLElement>("[data-body] :is(input:not([readonly]), select, textarea, button):not(:disabled)")?.focus();
   }, [open]);
   if (!open) return null;
   return (
