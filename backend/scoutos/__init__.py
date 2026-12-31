@@ -1,3 +1,3 @@
-"""ScoutOS: self-hosted creator discovery, verification and outreach."""
+"""ScoutOS: self-hosted discovery, review and outreach."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

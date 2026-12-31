@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -128,7 +129,8 @@ async def upload(request: Request, c: Admin) -> dict[str, Any]:
         if len(data) > MAX_ZIP:
             raise HTTPException(413, f"The ZIP is larger than {MAX_ZIP // 1_000_000} MB")
     try:
-        return _preview(c, service(c).installer.from_zip(bytes(data)))
+        staged = await asyncio.to_thread(service(c).installer.from_zip, bytes(data))
+        return await asyncio.to_thread(_preview, c, staged)
     except (ManifestError, PluginError) as exc:
         raise _fail(exc) from exc
 

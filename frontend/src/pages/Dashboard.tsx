@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, Dot, Pause, Play, RotateCw, TriangleAlert } f
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChartPanel, DailyBars, Meter, PercentLine, RankedBars } from "../components/charts";
+import { Discover } from "../components/Discover";
 import { PageHeader } from "../components/Shell";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Button, Empty, LoadError, PageSkeleton, Panel } from "../components/ui";
@@ -126,6 +127,7 @@ export default function Dashboard() {
       />
       <TypeSwitch />
       <div className="grid gap-4">
+        <Discover />
         <section className="overflow-hidden rounded-lg border border-line bg-surface">
           {creators && <EngineBar engine={data.engine} />}
           <div className={clsx("grid grid-cols-2 gap-px bg-line sm:grid-cols-3", creators ? "xl:grid-cols-[repeat(5,1fr)_minmax(15rem,1.5fr)]" : "xl:grid-cols-5")}>

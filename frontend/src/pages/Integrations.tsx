@@ -12,6 +12,7 @@ import { t } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toast } from "../lib/toast";
 import type { IntegrationItem } from "../lib/types";
+import { AgentAccess } from "./integrations/AgentAccess";
 import { useChange } from "../lib/useChange";
 
 const CATEGORIES: { id: IntegrationItem["category"]; icon: LucideIcon }[] = [
@@ -151,6 +152,7 @@ function Row({ item, onOpen }: { item: IntegrationItem; onOpen: () => void }) {
 
 export default function Integrations() {
   const { data, error, refetch } = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<IntegrationItem[]>("/integrations") });
+  const isAdmin = useCan("ADMIN");
   const [params, setParams] = useSearchParams();
   const open = data?.find((item) => item.id === params.get("open"));
   const signedIn = params.get("provider");
@@ -189,6 +191,7 @@ export default function Integrations() {
             </section>
           );
         })}
+        {isAdmin && <AgentAccess />}
       </div>
       {open && <Setup key={open.id} item={open} onClose={() => setParams({})} />}
     </>

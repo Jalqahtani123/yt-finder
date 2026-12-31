@@ -31,6 +31,7 @@
     "precision": "Win rate", "runs": "Runs", "status": "Status", "pause": "Pause", "resume": "Resume", "empty": "No searches yet",
     "statuses": { "active": "Active", "boosted": "Boosted", "retired": "Retired", "paused": "Paused" }
   },
+  "runs": { "title": "Searches", "hint": "Finder runs, the ones you approved most from first." },
   "examples": {
     "hint": "These past decisions are shown to the AI in every evaluation. For each channel, the 10 most similar rejections are chosen.",
     "approved": "Approved", "rejected": "Rejected", "hintAny": "Your latest decisions are shown to the AI whenever it scores this kind of result.",

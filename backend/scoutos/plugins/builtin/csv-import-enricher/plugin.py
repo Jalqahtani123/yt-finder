@@ -6,12 +6,14 @@ import csv
 import hashlib
 import io
 import re
+import time
 from collections.abc import Iterable
 from typing import Any
 
 from scoutos_sdk import Entity, ExportFile, Plugin, PluginError, parse_html
 
 MAX_ROWS = 1000
+READING_SECONDS = 700  # after this the remaining rows are imported without reading their websites
 COLUMNS = {
     "title": (
         "name",
@@ -85,6 +87,7 @@ class CsvImport(Plugin):
             raise PluginError("The first row must name a column \u201cname\u201d or \u201cwebsite\u201d")
         if len(rows) > MAX_ROWS:
             self.progress(f"Taking the first {MAX_ROWS:,} of {len(rows):,} rows")
+        began = time.monotonic()
         for index, row in enumerate(rows[:MAX_ROWS], 1):
             get = lambda field, r=row: r.get(columns.get(field, ""), "")  # noqa: E731
             url, title = get("url"), get("title")
@@ -94,7 +97,8 @@ class CsvImport(Plugin):
             contacts["socials"] = {k: v for k in ("instagram", "twitter", "facebook") if (v := get(k))}
             used = set(columns.values())
             attributes = {key_of(k): v for k, v in row.items() if k not in used and v}
-            if url and not contacts["email"] and query.get("fetch_contacts"):
+            reading = query.get("fetch_contacts") and time.monotonic() - began < READING_SECONDS
+            if url and not contacts["email"] and reading:
                 self.progress(f"Reading {url} (row {index} of {min(len(rows), MAX_ROWS)})")
                 contacts = self._fill(url, contacts)
             name = title or re.sub(r"^(https?://)?(www\.)?", "", url).split("/")[0]

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ScoutOS",
   "short_name": "ScoutOS",
-  "description": "Find, check and work with creators, from your own server.",
+  "description": "Find anything, review it and get in touch, from your own server.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

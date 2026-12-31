@@ -78,7 +78,7 @@
   },
   "guide": [
     "Export a sheet as CSV and choose the file. Commas, semicolons and tabs all work.",
-    "Up to 1,000 rows at a time. Websites are read one page each, a second apart per site."
+    "Up to 1,000 rows at a time. Websites are read for about 12 minutes; rows after that are imported as they are, and you can enrich them one by one."
   ],
   "timeout_seconds": 900
 }

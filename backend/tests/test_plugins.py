@@ -622,3 +622,23 @@ def test_the_guide_describes_every_manifest_field():
 
     guide = (Path(__file__).parents[2] / "docs" / "PLUGIN_SDK.md").read_text("utf-8")
     assert [f for f in Manifest.model_fields if f"`{f}`" not in guide] == []
+
+
+def test_a_zip_can_be_uploaded(app):
+    data = zipped({"p/scoutos-plugin.json": json.dumps(MANIFEST), "p/plugin.py": CODE})
+    seen = app.post("/api/plugins/upload", content=data)
+    assert seen.status_code == 200 and seen.json()["manifest"]["id"] == "test-finder"
+    assert app.post("/api/plugins/upload", content=b"nope").status_code == 422
+
+
+def test_a_registry_lists_plugins_and_checks_downloads(app, web):
+    data = zipped({"scoutos-plugin.json": json.dumps(MANIFEST), "plugin.py": CODE})
+    listing = {"plugins": [{"id": "test-finder", "name": "Test Finder", "zip": "https://host.example/p.zip"}]}
+    answers = {"/list.json": httpx.Response(200, json=listing), "/p.zip": httpx.Response(200, content=data)}
+    web.client = httpx.Client(transport=httpx.MockTransport(lambda r: answers[r.url.path]))
+    assert (
+        app.get("/api/plugins/registry?url=https://host.example/list.json").json()["plugins"][0]["id"] == "test-finder"
+    )
+    assert app.get("/api/plugins/registry?url=http://127.0.0.1/list.json").status_code == 422
+    body = {"kind": "zip", "location": "https://host.example/p.zip", "sha256": "0" * 64}
+    assert "checksum" in app.post("/api/plugins/inspect", json=body).json()["detail"]

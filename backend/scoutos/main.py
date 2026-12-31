@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from .api import (
@@ -22,6 +24,7 @@ from .api import (
     entities,
     integrations,
     learning,
+    mcp,
     oauth,
     onboarding,
     outreach,
@@ -37,11 +40,13 @@ from .context import AppContext
 from .db.migrate import upgrade
 from .demo.seed import seed_demo
 from .discovery import fraud
+from .discovery.agent import DiscoveryAgent
 from .discovery.engine import ScoutEngine
 from .integrations.discord_bot import DiscordBots
 from .integrations.dispatch import Dispatcher
 from .integrations.notify import Notifier
 from .logging_setup import configure_logging
+from .mcp.server import MCPGateway
 from .ops.scheduler import Scheduler
 from .outreach import sender
 from .plugins.service import PluginService
@@ -59,6 +64,7 @@ ROUTERS = [
         browser,
         learning,
         integrations,
+        mcp,
         oauth,
         outreach,
         plugins,
@@ -73,6 +79,16 @@ CSP = (
     "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
     "font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'"
 )
+
+
+class _Raw:
+    """Marks a function as a plain ASGI app, so the router does not treat it as a request handler."""
+
+    def __init__(self, handler: ASGIApp) -> None:
+        self.handler = handler
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self.handler(scope, receive, send)
 
 
 def create_app(settings: Settings | None = None, ctx: AppContext | None = None) -> FastAPI:
@@ -93,6 +109,8 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         fraud.listen(context)
         plugin_service = context.services["plugins"] = PluginService(context, context.plugin_web)
         plugin_service.recover()
+        agent = context.services["agent"] = DiscoveryAgent(context)
+        gateway = context.services["mcp"] = MCPGateway(context)
         dispatcher = context.services["dispatcher"] = Dispatcher()
         notifier = context.services["notifier"] = Notifier(context, dispatcher)
         if settings.discord_bot_enabled and settings.dry_run:
@@ -108,8 +126,10 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         context.engine.start_thread()
         log.info("ScoutOS %s ready (dry run %s)", __version__, "on" if settings.dry_run else "OFF")
         try:
-            yield
+            async with gateway.running():
+                yield
         finally:
+            await asyncio.to_thread(agent.shutdown)
             await asyncio.to_thread(plugin_service.shutdown)
             await browsers.shutdown()
             if scheduler:
@@ -159,6 +179,11 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
 
     for router in ROUTERS:
         app.include_router(router)
+
+    async def mcp_endpoint(scope: Scope, receive: Receive, send: Send) -> None:
+        await scope["app"].state.ctx.services["mcp"](scope, receive, send)
+
+    app.router.routes.append(Route("/mcp", _Raw(mcp_endpoint), methods=["GET", "POST", "DELETE"]))
 
     @app.get("/{path:path}", include_in_schema=False)
     def web_app(path: str):

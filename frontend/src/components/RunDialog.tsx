@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, CircleSlash, ExternalLink, Info, LoaderCircle, Play } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "../lib/api";
+import { humanize } from "../lib/entities";
 import { ago } from "../lib/format";
 import { t } from "../lib/i18n";
 import { isActive, useStartRun } from "../lib/plugins";
@@ -77,7 +78,7 @@ export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem })
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate">
-          <span className="font-medium">{plugin?.name ?? run.plugin_id}</span>
+          <span className="font-medium">{plugin?.name ?? humanize(run.plugin_id)}</span>
           {run.goal && <span className="text-muted"> · {run.goal.replace(/_/g, " ")}</span>}
         </p>
         <p className="break-words text-muted" aria-live="polite">

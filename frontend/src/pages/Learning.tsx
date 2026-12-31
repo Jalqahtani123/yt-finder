@@ -3,6 +3,7 @@ import { Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChartPanel, DailyBars, PercentLine } from "../components/charts";
+import { RunRow } from "../components/RunDialog";
 import { PageHeader } from "../components/Shell";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Badge, Button, Empty, Field, IconButton, Input, LoadError, Modal, PageSkeleton, Panel, Select, Switch, Tabs, Textarea } from "../components/ui";
@@ -10,9 +11,10 @@ import { api } from "../lib/api";
 import { useEntityType, useFields } from "../lib/entities";
 import { ago, languageName, region, shortDay, whole } from "../lib/format";
 import { t, tCode, type MessageKey } from "../lib/i18n";
+import { usePlugins, useRuns } from "../lib/plugins";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
-import type { EntityKind, Example, Learning as Data, Rule, SearchQuery } from "../lib/types";
+import type { EntityKind, Example, Learning as Data, PluginRun, Rule, SearchQuery } from "../lib/types";
 
 const CONDITIONS = {
   text: { field: "text", operator: "contains", help: "textHelp" },
@@ -388,6 +390,18 @@ function Searches({ queries }: { queries: SearchQuery[] }) {
   );
 }
 
+/** For everything but creators, each finder run is a search, ranked by how much of it was approved. */
+function FinderRuns({ type }: { type: EntityKind }) {
+  const { data = [] } = useRuns(`?entity_type=${type}`);
+  const plugins = usePlugins().data?.items ?? [];
+  const rate = (run: PluginRun) => ((run.approved ?? 0) + 1) / ((run.approved ?? 0) + (run.rejected ?? 0) + 2);
+  return (
+    <Panel flush title={t("learning.runs.title")} hint={t("learning.runs.hint")}>
+      {data.length ? <ul>{[...data].sort((a, b) => rate(b) - rate(a)).map((run) => <RunRow key={run.id} run={run} plugin={plugins.find((plugin) => plugin.id === run.plugin_id)} />)}</ul> : <Empty title={t("plugins.noRuns")}>{t("plugins.noRunsHelp")}</Empty>}
+    </Panel>
+  );
+}
+
 function Examples({ title, items, empty, type }: { title: string; items: Example[]; empty: string; type: EntityKind }) {
   return (
     <Panel flush title={title}>
@@ -435,7 +449,7 @@ export default function Learning() {
   const [type] = useEntityType();
   const { data, error, refetch } = useQuery({ queryKey: ["learning", type], queryFn: () => api.get<Data>(`/learning?entity_type=${type}`) });
   const [chosen, setTab] = useState<"rules" | "searches" | "examples" | "penalties">("rules");
-  const tab = chosen === "searches" && type !== "creator" ? "rules" : chosen;
+  const tab = chosen;
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   const { summary, trends } = data;
@@ -489,14 +503,14 @@ export default function Learning() {
           onChange={setTab}
           items={[
             { id: "rules", label: t("learning.tabs.rules"), count: data.filters.length + data.guidance.length },
-            ...(type === "creator" ? [{ id: "searches" as const, label: t("learning.tabs.searches"), count: data.queries.length }] : []),
+            { id: "searches", label: t("learning.tabs.searches"), count: type === "creator" ? data.queries.length : undefined },
             { id: "examples", label: t("learning.tabs.examples"), count: data.examples.approved.length + data.examples.rejected.length },
             { id: "penalties", label: t("learning.tabs.penalties"), count: summary.punishments },
           ]}
         />
       </div>
       {tab === "rules" && <Rules key={type} data={data} type={type} />}
-      {tab === "searches" && <Searches queries={data.queries} />}
+      {tab === "searches" && (type === "creator" ? <Searches queries={data.queries} /> : <FinderRuns type={type} />)}
       {tab === "examples" && (
         <>
           <p className="mb-3 text-muted">{t(type === "creator" ? "learning.examples.hint" : "learning.examples.hintAny")}</p>

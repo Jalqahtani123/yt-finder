@@ -724,3 +724,43 @@ export interface PluginPreview {
   replaces: string | null;
   new_permissions: string[];
 }
+
+export interface MCPTool {
+  name: string;
+  title: string;
+  description: string;
+  read_only?: boolean;
+}
+
+export interface MCPServerItem {
+  id: number;
+  name: string;
+  url: string;
+  enabled: boolean;
+  allowed_tools: string[];
+  status: "untested" | "connected" | "error";
+  status_message: string;
+  latency_ms: number | null;
+  header: string;
+  token: string;
+  tools: MCPTool[];
+  last_checked_at: string | null;
+}
+
+export interface MCPTokenItem {
+  id: number;
+  name: string;
+  hint: string;
+  can_run: boolean;
+  can_act: boolean;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface MCPOverview {
+  url: string;
+  tokens: MCPTokenItem[];
+  servers: MCPServerItem[];
+  tools: MCPTool[];
+  dry_run: boolean;
+}
