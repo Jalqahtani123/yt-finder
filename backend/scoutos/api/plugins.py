@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from ..core.deps import Admin, Reviewer, Viewer
 from ..core.events import emit
@@ -59,20 +59,26 @@ def list_runs(c: Viewer, plugin_id: str = "", entity_type: str = "") -> list[dic
             for p in service(c).all()
             if p.manifest.entity_schema and p.manifest.entity_schema.entity_type == entity_type
         }
-        query = query.where(PluginRun.plugin_id.in_(kinds))
+        seen = select(Entity.run_id).where(Entity.workspace_id == c.ws, Entity.entity_type == entity_type)
+        query = query.where(
+            or_(PluginRun.plugin_id.in_(kinds), PluginRun.id.in_(seen.where(Entity.run_id.is_not(None))))
+        )
     rows = c.db.scalars(query.order_by(PluginRun.id.desc()).limit(40)).all()
     decided: dict[int, dict[str, int]] = {}
-    for run_id, status, n in c.db.execute(
-        select(Entity.run_id, Entity.status, func.count())
+    types: dict[int, str] = {}
+    for run_id, kind, status, n in c.db.execute(
+        select(Entity.run_id, Entity.entity_type, Entity.status, func.count())
         .where(Entity.run_id.in_([r.id for r in rows]))
-        .group_by(Entity.run_id, Entity.status)
+        .group_by(Entity.run_id, Entity.entity_type, Entity.status)
     ):
-        decided.setdefault(run_id, {})[status] = n
+        marks = decided.setdefault(run_id, {})
+        marks[status] = marks.get(status, 0) + n
+        types[run_id] = kind
     result = []
     for r in rows:
         marks = decided.get(r.id, {})
         counts = {"approved": marks.get("approved", 0), "rejected": marks.get("rejected", 0) + marks.get("banned", 0)}
-        result.append(run_out(r) | counts)
+        result.append(run_out(r) | counts | {"entity_type": types.get(r.id)})
     return result
 
 

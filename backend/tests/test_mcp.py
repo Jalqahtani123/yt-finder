@@ -134,6 +134,7 @@ def test_an_agent_can_search_and_read_results(live):
     done = call(base, key, "csv_import_enricher", csv=text, entity_type="place").structured_content
     assert done["run"]["status"] == "done" and done["results"][0]["title"] == "North Pier"
     assert done["results"][0]["status"] == "pending"  # a person still decides
+    assert done["run"]["message"].startswith("1 result seen")
     again = call(base, key, "get_run", run_id=done["run"]["id"]).structured_content
     assert again["results"] == done["results"]
     with ctx.db.session() as s:

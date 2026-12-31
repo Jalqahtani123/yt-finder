@@ -69,7 +69,7 @@ const ICON = {
 
 export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem }) {
   const allowed = useCan("REVIEWER");
-  const type = plugin?.entity_schema?.entity_type ?? "custom";
+  const type = run.entity_type ?? plugin?.entity_schema?.entity_type ?? "custom";
   const reviewed = (run.approved ?? 0) + (run.rejected ?? 0);
   return (
     <li className="flex items-start gap-2.5 border-t border-line px-4 py-2.5 text-[13px]">

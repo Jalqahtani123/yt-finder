@@ -414,10 +414,10 @@ class PluginService:
             self._say(workspace.id, "search", f"{p.manifest.name} is looking{f' for {goal}' if goal else ''}")
             if p.hosted:
                 done = hosted.search(self.ctx, workspace, p.id, query, stop)
-                counts = {"found": done.seen, "queued": done.queued, "filtered": done.filtered}
+                counts, many = {"found": done.seen, "queued": done.queued, "filtered": done.filtered}, "creators"
             else:
-                counts = self._collect(run_id, ready, query, goal, stop)
-            status, message = "stopped" if stop() else "done", self._summary(p, counts)
+                counts, many = self._collect(run_id, ready, query, goal, stop)
+            status, message = "stopped" if stop() else "done", self._summary(many, counts)
         except PluginFailure as exc:
             status, message = "stopped" if str(exc) == "Stopped" else "failed", str(exc)
         except Exception as exc:
@@ -435,6 +435,7 @@ class PluginService:
         ingest = Ingest(self.ctx, workspace, p.id, goal, run_id, self._scorer(workspace, p, goal))
         creators: list[EntityDraft] = []
         problems: list[str] = []
+        kinds: set[str] = set()
 
         def take(raw: dict[str, Any]) -> None:
             if ingest.tally.seen + len(creators) >= MAX_RESULTS:
@@ -446,6 +447,7 @@ class PluginService:
                 first = exc.errors()[0] if isinstance(exc, ValidationError) else {"loc": (), "msg": str(exc)}
                 problems.append(f"{'.'.join(map(str, first['loc']))}: {first['msg']}")
                 return
+            kinds.add(d.entity_type)
             if d.entity_type == "creator":
                 creators.append(d)
             else:
@@ -474,15 +476,14 @@ class PluginService:
             raise failure
         if problems and not counts["found"]:
             raise PluginFailure(f"None of its {len(problems)} results could be used. First problem: {problems[0]}")
-        return counts
+        return counts, PLURAL[kinds.pop()] if len(kinds) == 1 else "results"
 
     @staticmethod
-    def _summary(p: Loaded, counts: dict[str, int]) -> str:
+    def _summary(many: str, counts: dict[str, int]) -> str:
         if not counts.get("found"):
             return "Found nothing this time"
-        schema = p.manifest.entity_schema
-        many = PLURAL[schema.entity_type] if schema else "results"
-        parts = [f"{counts['found']} {many} seen", f"{counts['queued']} joined the queue"]
+        noun = many if counts["found"] != 1 else "result"
+        parts = [f"{counts['found']:,} {noun} seen", f"{counts['queued']} joined the queue"]
         if counts.get("duplicates"):
             parts.append(f"{counts['duplicates']} already known")
         if counts.get("filtered"):

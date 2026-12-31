@@ -710,6 +710,7 @@ export interface PluginRun {
   duplicates: number;
   approved?: number;
   rejected?: number;
+  entity_type?: EntityKind | null;
   area: { lat: number; lng: number; radius_m: number } | null;
   created_at: string;
   ended_at: string | null;
