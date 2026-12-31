@@ -232,6 +232,31 @@ def test_daily_cap(live):
     assert len(outbox) == 1
 
 
+def test_follow_ups_count_from_the_real_send_and_are_not_doubled_by_a_retry(live, monkeypatch):
+    ctx, workspace, outbox = live
+    with ctx.db.session() as s:
+        s.get_one(Workspace, workspace.id).settings = {"outreach_daily_cap": 1}
+    ready(ctx, workspace, 1, follow_ups=False)
+    late = ready(ctx, workspace, 2, now=NOON + timedelta(minutes=1))
+    sender.send_due(ctx, workspace.id, NOON)
+    with ctx.db.session() as s:  # a backlog: the first follow-up comes due before the pitch went out
+        s.scalars(select(OutreachMessage).filter_by(creator_id=late, step=1)).one().scheduled_at = NOON
+    sent_at = NOON + timedelta(days=1)
+    sender.send_due(ctx, workspace.id, sent_at)
+    assert statuses(ctx, late) == ["sent", "queued", "queued"]
+    with ctx.db.session() as s:
+        rows = s.scalars(select(OutreachMessage).filter_by(creator_id=late).order_by(OutreachMessage.step)).all()
+        assert rows[1].scheduled_at >= sent_at + timedelta(days=3)
+        assert rows[2].scheduled_at >= sent_at + timedelta(days=8)
+
+    again = ready(ctx, workspace, 3)
+    with ctx.db.session() as s:
+        first = s.scalars(select(OutreachMessage).filter_by(creator_id=again, step=0)).one()
+        first.status = "failed"
+        sender.approve(ctx, s, workspace, first, s.scalars(select(User)).one(), True)
+    assert sorted(statuses(ctx, again)) == ["cancelled", "cancelled", "queued", "queued", "queued"]
+
+
 # Reply sorting and prices ----------------------------------------------------------
 
 

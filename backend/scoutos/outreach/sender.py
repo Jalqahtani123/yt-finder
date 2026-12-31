@@ -112,6 +112,8 @@ def approve(ctx: AppContext, s: Session, workspace: Workspace, message: Outreach
     if not simulate and not ctx.store.active_email(s, workspace):
         raise OutreachError("Connect an email account in Integrations first")
     now = utcnow()
+    if message.step == 0:
+        cancel_pending(s, creator.id, "Replaced by a newer pitch")  # follow-ups of a failed first try
     message.status, message.error, message.attempts = "queued", "", 0
     message.approved_by, message.approved_at, message.dry_run = user.id, now, simulate
     message.scheduled_at = now if is_reply else next_slot(now, creator.country)
@@ -147,6 +149,15 @@ def _state(s: Session, workspace_id: int) -> SystemState:
     return s.get(SystemState, key) or s.merge(SystemState(key=key, value={}))
 
 
+def _first_email(s: Session, creator_id: int) -> OutreachMessage | None:
+    return s.scalar(
+        select(OutreachMessage)
+        .filter_by(creator_id=creator_id, direction="out", step=0)
+        .order_by(OutreachMessage.id.desc())
+        .limit(1)
+    )
+
+
 def _stop_reason(s: Session, m: OutreachMessage, creator: Creator, simulate: bool) -> str:
     if creator.status != "approved" or creator.stage in ("declined", "booked") and m.step < REPLY_STEP:
         return "The creator left outreach"
@@ -163,12 +174,7 @@ def _stop_reason(s: Session, m: OutreachMessage, creator: Creator, simulate: boo
             .limit(1)
         ):
             return "The creator replied"
-        first = s.scalar(
-            select(OutreachMessage)
-            .filter_by(creator_id=creator.id, direction="out", step=0)
-            .order_by(OutreachMessage.id.desc())
-            .limit(1)
-        )
+        first = _first_email(s, creator.id)
         if not first or first.status not in (("simulated", "sent") if simulate else ("sent",)):
             return "The first email was not sent"
     return ""
@@ -203,6 +209,9 @@ def _claim(ctx: AppContext, workspace_id: int, now: datetime) -> tuple[Workspace
         )
         for m in due:
             creator = m.creator
+            if 0 < m.step < REPLY_STEP and (first := _first_email(s, creator.id)) and first.status == "queued":
+                m.scheduled_at = now + timedelta(days=1)  # the daily cap is holding the first email back
+                continue
             if reason := _stop_reason(s, m, creator, simulate):
                 m.status, m.error = "cancelled", reason
                 continue
@@ -274,6 +283,12 @@ def send_due(ctx: AppContext, workspace_id: int, now: datetime | None = None, rn
             record(s, workspace_id, "outreach", f"{verb} {creator.title}", "success", creator_id=creator.id)
             if m.step < REPLY_STEP:
                 advance(s, creator, "contacted")
+            if m.step == 0:  # count follow-ups from the real send, which can be days after approval
+                for f in s.scalars(
+                    select(OutreachMessage).filter_by(creator_id=creator.id, direction="out", status="queued")
+                ):
+                    if 0 < f.step <= len(FOLLOW_UP_AFTER):
+                        f.scheduled_at = next_slot(now + FOLLOW_UP_AFTER[f.step - 1][1], creator.country)
         emit(s, workspace_id, "outreach", {"creator_id": creator.id})
     return True
 

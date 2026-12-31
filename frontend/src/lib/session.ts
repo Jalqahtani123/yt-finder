@@ -5,7 +5,7 @@ import type { AuthState, Role, Workspace } from "./types";
 const RANK: Record<Role, number> = { READ_ONLY: 0, REVIEWER: 1, ADMIN: 2 };
 
 export const useAuth = () =>
-  useQuery({ queryKey: ["auth"], queryFn: () => api.get<AuthState>("/auth/state"), staleTime: 60_000 });
+  useQuery({ queryKey: ["auth"], queryFn: () => api.get<AuthState>("/auth/state"), staleTime: 60_000, retry: 1, retryDelay: 400 });
 
 export const useWorkspaces = (enabled = true) =>
   useQuery({

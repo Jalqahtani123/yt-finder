@@ -101,20 +101,16 @@ export function Audit() {
   if (!data) return <PageSkeleton />;
   return (
     <Panel flush title={t("settings.audit.title")} hint={t("settings.audit.hint")}>
-      <div className="scroll-slim overflow-x-auto">
-        <table className="w-full min-w-xl text-[13px]">
-          <tbody>
-            {data.pages.flatMap((page) => page.items).map((entry) => (
-              <tr key={entry.id} className="border-t border-line align-top">
-                <td className="py-2 pl-4 whitespace-nowrap text-muted" title={dateTime(entry.created_at)}>{ago(entry.created_at)}</td>
-                <td className="px-3 py-2 font-medium">{entry.actor}</td>
-                <td className="py-2 font-mono text-xs leading-5 whitespace-nowrap">{entry.action}</td>
-                <td className="px-3 py-2 text-muted [overflow-wrap:anywhere]">{detail(entry)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul>
+        {data.pages.flatMap((page) => page.items).map((entry) => (
+          <li key={entry.id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-line px-4 py-2 text-[13px] sm:grid-cols-[7rem_8rem_12rem_1fr]">
+            <span className="truncate font-medium sm:order-2">{entry.actor}</span>
+            <time dateTime={entry.created_at} title={dateTime(entry.created_at)} className="text-muted sm:order-1">{ago(entry.created_at)}</time>
+            <span className="col-span-2 font-mono text-xs leading-5 sm:order-3 sm:col-span-1">{entry.action}</span>
+            <span className="col-span-2 text-muted [overflow-wrap:anywhere] sm:order-4 sm:col-span-1">{detail(entry)}</span>
+          </li>
+        ))}
+      </ul>
       {!data.pages[0]?.items.length && <Empty title={t("settings.audit.empty")} />}
       {hasNextPage && <div className="border-t border-line p-2 text-center"><Button size="sm" variant="ghost" busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>{t("settings.audit.more")}</Button></div>}
     </Panel>
