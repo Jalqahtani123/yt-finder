@@ -1,0 +1,80 @@
+{
+  "id": "saas",
+  "name": "SaaS & Tech Products",
+  "icon": "app-window",
+  "description": "Reviewers, tutorial channels, newsletters and podcasts with buyers in the audience.",
+  "niche_description": "Creators who review or teach software: tool reviews, tutorials, productivity systems, developer channels, plus hosts of newsletters and podcasts read by people who buy software.",
+  "focus_options": [
+    {
+      "id": "reviews",
+      "label": "Tool reviews",
+      "keywords": [
+        "best software tools",
+        "app review 2026",
+        "software comparison",
+        "saas review"
+      ]
+    },
+    {
+      "id": "tutorials",
+      "label": "Tutorials",
+      "keywords": [
+        "step by step tutorial software",
+        "automation tutorial",
+        "no code tutorial",
+        "productivity system"
+      ]
+    },
+    {
+      "id": "newsletter",
+      "label": "Newsletters & podcasts",
+      "keywords": [
+        "tech podcast interview founder",
+        "startup newsletter",
+        "developer podcast"
+      ]
+    }
+  ],
+  "exclude_keywords": [
+    "get rich quick",
+    "crypto signals",
+    "cracked software"
+  ],
+  "min_subscribers": 2000,
+  "max_subscribers": 500000,
+  "min_avg_views": 500,
+  "kpi_label": "user",
+  "events": {
+    "signup": "Signup",
+    "retained_d1": "Active next day",
+    "retained_d7": "Active after a week",
+    "revenue": "Subscription revenue"
+  },
+  "tracking_hint": "Use a per-creator coupon or a ?ref= link.",
+  "templates": [
+    {
+      "name": "A: Specific moment",
+      "kind": "initial",
+      "subject": "{{product_name}} for your {{creator_name}} audience",
+      "body": "Hi {{creator_name}},\n\n{{hook}}\n\nI work on {{product_name}}. {{product_pitch}} It fits what you teach, so I'd like to sponsor a {{format}} segment. Your viewers would get an extended trial with code {{tracking_code}}.\n\nCould you send your media kit?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "B: Straight to terms",
+      "kind": "initial",
+      "subject": "Sponsorship enquiry: {{product_name}}",
+      "body": "Hi {{creator_name}},\n\nI'm booking sponsored {{format}} segments for {{product_name}}. {{product_pitch}}\n\n{{hook}}\n\nYou'd have a full account to test first. What are your rates and lead time?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 1",
+      "kind": "followup_1",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nFollowing up on sponsoring a segment for {{product_name}}. I can set up a test account for you today if that helps.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 2",
+      "kind": "followup_2",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nClosing the loop on {{product_name}}. If the timing improves, reply here.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    }
+  ]
+}

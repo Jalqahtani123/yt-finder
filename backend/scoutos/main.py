@@ -1,0 +1,109 @@
+"""FastAPI application: API, live events and the built web app on one port."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+
+from . import __version__
+from .api import auth, dashboard, integrations, onboarding, system
+from .config import Settings, get_settings
+from .context import AppContext
+from .db.migrate import upgrade
+from .demo.seed import seed_demo
+from .discovery.engine import ScoutEngine
+from .logging_setup import configure_logging
+
+log = logging.getLogger(__name__)
+STATIC = Path(__file__).parent / "static"
+ROUTERS = [auth.router, onboarding.router, dashboard.router, integrations.router, system.router]
+
+CSP = (
+    "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
+    "font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'"
+)
+
+
+def create_app(settings: Settings | None = None, ctx: AppContext | None = None) -> FastAPI:
+    settings = settings or (ctx.settings if ctx else get_settings())
+    configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        context = ctx or AppContext.build(settings)
+        upgrade(context.db)
+        if settings.seed_demo_data:
+            with context.db.session() as s:
+                seed_demo(s, context.crypto)
+        context.engine = ScoutEngine(context)
+        app.state.ctx = context
+        context.engine.start_thread()
+        log.info("ScoutOS %s ready (dry run %s)", __version__, "on" if settings.dry_run else "OFF")
+        try:
+            yield
+        finally:
+            context.engine.shutdown()
+            context.close()  # truncates the WAL so the database is a single clean file
+
+    app = FastAPI(
+        title="ScoutOS",
+        version=__version__,
+        description="Self-hosted AI creator discovery, verification, live browsing and outreach.",
+        lifespan=lifespan,
+    )
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        # Cookies are SameSite=Lax; this also refuses state changes sent from another site's page.
+        origin = request.headers.get("origin")
+        if request.method not in ("GET", "HEAD", "OPTIONS") and origin and request.url.path.startswith("/api/"):
+            allowed = {request.headers.get("host", ""), urlsplit(settings.public_base_url).netloc}
+            if urlsplit(origin).netloc not in allowed and not request.url.path.startswith("/api/telemetry/"):
+                return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        if not request.url.path.startswith(("/docs", "/redoc", "/openapi")):
+            response.headers.setdefault("Content-Security-Policy", CSP)
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def readable_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        """One sentence the UI can show, and never an echo of submitted values."""
+        first = exc.errors()[0]
+        name = str(first["loc"][-1]).replace("_", " ")
+        return JSONResponse(
+            {"detail": f"{name}: {first['msg']}", "errors": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]},
+            status_code=422,
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception) -> JSONResponse:
+        log.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse({"detail": "Something went wrong on the server. Check its log."}, status_code=500)
+
+    for router in ROUTERS:
+        app.include_router(router)
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def web_app(path: str):
+        if path.startswith("api/"):
+            return JSONResponse({"detail": "Not found"}, status_code=404)
+        target = (STATIC / path).resolve()
+        if path and target.is_relative_to(STATIC.resolve()) and target.is_file():
+            immutable = path.startswith("assets/")
+            cache = "public, max-age=31536000, immutable" if immutable else "no-cache"
+            return FileResponse(target, headers={"Cache-Control": cache})
+        index = STATIC / "index.html"
+        if index.is_file():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return JSONResponse({"detail": "The web app is not built. Run `make build`."}, status_code=503)
+
+    return app

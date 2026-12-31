@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7f7;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --sunken: #eef0f0;
+  --line: #e1e4e5;
+  --line-strong: #cbd0d2;
+  --ink: #14181a;
+  --muted: #565f64;
+  --faint: #7b858a;
+  --accent: #1b64be;
+  --accent-soft: #e3eefb;
+  --good: #08752a;
+  --good-soft: #e0f3e6;
+  --warn: #8a5a00;
+  --warn-soft: #fbf0d6;
+  --bad: #c22f33;
+  --bad-soft: #fce6e6;
+  --shadow: 0 1px 2px rgb(20 24 26 / 0.05), 0 12px 32px -12px rgb(20 24 26 / 0.18);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1112;
+  --surface: #151819;
+  --raised: #1c2022;
+  --sunken: #0a0c0d;
+  --line: #262b2d;
+  --line-strong: #3a4145;
+  --ink: #eceff0;
+  --muted: #a0a9ae;
+  --faint: #7d878c;
+  --accent: #6aabf1;
+  --accent-soft: #14273c;
+  --good: #4cc970;
+  --good-soft: #112a19;
+  --warn: #e0a63a;
+  --warn-soft: #2e2410;
+  --bad: #f08384;
+  --bad-soft: #351b1c;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --shadow-pop: var(--shadow);
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role="button"], select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: var(--accent-soft); }
+  dialog { color: inherit; }
+  dialog::backdrop { background: rgb(8 10 11 / 0.45); }
+}
+
+@layer components {
+  .control {
+    @apply h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink transition-colors placeholder:text-faint hover:border-faint disabled:opacity-60;
+  }
+  textarea.control { @apply h-auto py-2 leading-relaxed; }
+  .skeleton { @apply rounded-md bg-sunken; animation: pulse 1.6s ease-in-out infinite; }
+  .rise { animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .scroll-slim { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+}
+
+@keyframes pulse { 50% { opacity: 0.5; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

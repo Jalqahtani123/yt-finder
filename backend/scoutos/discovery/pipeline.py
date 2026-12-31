@@ -1,0 +1,256 @@
+"""Search → enrich → evaluate → store, for one query or one list of channels."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import select
+
+from ..agents.heuristics import heuristic_committee
+from ..agents.schemas import Candidate, Committee
+from ..context import AppContext
+from ..core.activity import record
+from ..core.clock import utcnow
+from ..core.events import emit
+from ..db.models import Creator, CreatorVideo, Query, Workspace
+from ..outreach.pricing import estimate_price
+from ..youtube.contacts import parse_contacts
+from .metrics import compute_metrics
+from .source import ChannelData, DiscoverySource, VideoData
+
+log = logging.getLogger(__name__)
+VIDEOS_PER_CHANNEL = 15
+DEFAULT_MIN_QUEUE_SCORE = 40
+
+
+@dataclass
+class CycleResult:
+    query: str = ""
+    seen: int = 0
+    new: int = 0
+    skipped: int = 0
+    filtered: int = 0
+    queued: int = 0
+    stopped: bool = False
+
+
+class Pipeline:
+    def __init__(
+        self,
+        ctx: AppContext,
+        workspace: Workspace,
+        source: DiscoverySource,
+        should_stop: Callable[[], bool] = lambda: False,
+    ) -> None:
+        self.ctx, self.workspace, self.source, self.should_stop = ctx, workspace, source, should_stop
+
+    # Stages --------------------------------------------------------------------
+
+    def say(self, kind: str, message: str, level: str = "info", **data: Any) -> None:
+        with self.ctx.db.session() as s:
+            record(s, self.workspace.id, kind, message, level, **data)
+
+    def run_query(self, query: Query) -> CycleResult:
+        where = f" in {query.region}" if query.region else ""
+        self.say("search", f"Searching YouTube for \u201c{query.text}\u201d{where}", query_id=query.id)
+        page = self.source.search(query.text, query.region, query.language, query.next_page_token)
+        with self.ctx.db.session() as s:
+            row = s.get(Query, query.id)
+            if row:
+                row.runs += 1
+                row.last_run_at = utcnow()
+                row.next_page_token = page.next_page_token
+        result = self.evaluate_ids(page.channel_ids, query=query)
+        result.query = query.text
+        with self.ctx.db.session() as s:
+            row = s.get(Query, query.id)
+            if row:
+                row.found += result.queued
+        return result
+
+    def unknown_ids(self, ids: list[str], platform: str = "youtube") -> list[str]:
+        with self.ctx.db.session() as s:
+            known = set(
+                s.scalars(
+                    select(Creator.platform_id).where(
+                        Creator.workspace_id == self.workspace.id,
+                        Creator.platform == platform,
+                        Creator.platform_id.in_(ids),
+                    )
+                )
+            )
+        return [i for i in dict.fromkeys(ids) if i not in known]
+
+    def evaluate_ids(self, ids: list[str], query: Query | None = None, source_type: str = "search") -> CycleResult:
+        fresh = self.unknown_ids(ids)
+        channels = self.source.channels(fresh) if fresh else []
+        result = self.evaluate(channels, query=query, source_type=source_type)
+        result.seen = len(ids)
+        return result
+
+    def in_range(self, channel: ChannelData) -> bool:
+        w = self.workspace
+        return w.min_subscribers <= channel.subscribers <= w.max_subscribers
+
+    def evaluate(
+        self, channels: list[ChannelData], query: Query | None = None, source_type: str = "search"
+    ) -> CycleResult:
+        result = CycleResult(seen=len(channels), new=len(channels))
+        sized = [c for c in channels if self.in_range(c)]
+        result.skipped = len(channels) - len(sized)
+        if channels:
+            self.say(
+                "filter",
+                f"{len(channels)} new channels, {len(sized)} within "
+                f"{self.workspace.min_subscribers:,} to {self.workspace.max_subscribers:,} subscribers",
+            )
+        videos = self.source.recent_videos(sized, VIDEOS_PER_CHANNEL) if sized else {}
+        for channel in sized:
+            if self.should_stop():
+                result.stopped = True
+                break
+            outcome = self.evaluate_one(channel, videos.get(channel.platform_id, []), query, source_type)
+            if outcome == "queued":
+                result.queued += 1
+            elif outcome == "filtered":
+                result.filtered += 1
+            else:
+                result.skipped += 1
+        return result
+
+    def evaluate_one(self, channel: ChannelData, videos: list[VideoData], query: Query | None, source_type: str) -> str:
+        metrics = compute_metrics(channel, videos)
+        if metrics.avg_views < self.workspace.min_avg_views:
+            return "skipped"
+        contacts = parse_contacts(channel.description, "\n".join(channel.links), *(v.description for v in videos[:5]))
+        candidate = Candidate(channel, videos, metrics, contacts)
+        committee = heuristic_committee(candidate, self.workspace)
+        return self.store(candidate, committee, query, source_type)
+
+    # Persistence ---------------------------------------------------------------
+
+    def store(
+        self,
+        candidate: Candidate,
+        committee: Committee,
+        query: Query | None,
+        source_type: str,
+        extra: dict[str, Any] | None = None,
+    ) -> str:
+        channel, metrics, contacts = candidate.channel, candidate.metrics, candidate.contacts
+        closer = committee.closer
+        base = self.workspace.settings.get("cpm_base")
+        price = estimate_price(
+            preset=self.workspace.preset,
+            fmt=closer.recommended_format,
+            avg_views=metrics.avg_views,
+            country=channel.country,
+            engagement_rate=metrics.engagement_rate,
+            integrity_badge=candidate.integrity.get("badge", "needs_review"),
+            base=tuple(base) if base else None,
+        )
+        threshold = self.workspace.settings.get("min_queue_score", DEFAULT_MIN_QUEUE_SCORE)
+        queued = closer.ai_score >= threshold
+        with self.ctx.db.session() as s:
+            creator = Creator(
+                workspace_id=self.workspace.id,
+                platform=channel.platform,
+                platform_id=channel.platform_id,
+                handle=channel.handle,
+                title=channel.title,
+                description=channel.description,
+                url=channel.url,
+                avatar_url=channel.avatar_url,
+                country=channel.country,
+                declared_language=channel.language,
+                spoken_language=candidate.language,
+                spoken_confidence=candidate.speech.get("confidence", 0.0),
+                subscribers=channel.subscribers,
+                total_views=channel.total_views,
+                video_count=channel.video_count,
+                avg_views=metrics.avg_views,
+                avg_likes=metrics.avg_likes,
+                avg_comments=metrics.avg_comments,
+                engagement_rate=metrics.engagement_rate,
+                view_sub_ratio=metrics.view_sub_ratio,
+                shorts_ratio=metrics.shorts_ratio,
+                uploads_per_week=metrics.uploads_per_week,
+                last_upload_at=metrics.last_upload_at,
+                integrity_badge=candidate.integrity.get("badge", "needs_review"),
+                integrity_score=candidate.integrity.get("score", 50),
+                integrity_notes=candidate.integrity.get("notes", []),
+                brand_safety=candidate.speech.get("flags", []),
+                speech=candidate.speech,
+                email=contacts.email,
+                emails=contacts.emails,
+                discord=contacts.discord,
+                twitter=contacts.twitter,
+                instagram=contacts.instagram,
+                links=contacts.links,
+                query_id=query.id if query else None,
+                campaign_id=query.campaign_id if query else None,
+                source_type=source_type,
+                ai_score=closer.ai_score,
+                promo_score=closer.promo_score,
+                committee=committee.model_dump(),
+                pitch_hook=closer.pitch_hook,
+                recommended_format=closer.recommended_format,
+                cpm_low=price.cpm_low,
+                cpm_high=price.cpm_high,
+                status="pending" if queued else "filtered",
+                filtered_reason="" if queued else f"Scored {closer.ai_score}, below the queue minimum of {threshold}",
+            )
+            for key, value in (extra or {}).items():
+                setattr(creator, key, value)
+            excerpts = candidate.speech.get("excerpts", {})
+            creator.videos = [
+                CreatorVideo(
+                    video_id=v.video_id,
+                    title=v.title,
+                    description=v.description[:4000],
+                    published_at=v.published_at,
+                    duration_seconds=v.duration_seconds,
+                    is_short=v.is_short,
+                    views=v.views,
+                    likes=v.likes,
+                    comments=v.comments,
+                    thumbnail_url=v.thumbnail_url,
+                    transcript_language=excerpts.get(v.video_id, {}).get("language", ""),
+                    transcript_excerpt=excerpts.get(v.video_id, {}).get("text", ""),
+                )
+                for v in videos_unique(candidate.videos)
+            ]
+            s.add(creator)
+            s.flush()
+            if creator.status == "pending":
+                record(
+                    s,
+                    self.workspace.id,
+                    "found",
+                    f"{channel.title} scored {closer.ai_score} and joined the queue",
+                    "success",
+                    creator_id=creator.id,
+                    score=closer.ai_score,
+                )
+                emit(
+                    s,
+                    self.workspace.id,
+                    "creator.found",
+                    {"creator_id": creator.id, "title": creator.title, "score": creator.ai_score},
+                )
+                return "queued"
+            record(
+                s,
+                self.workspace.id,
+                "filter",
+                f"Passed on {channel.title}: {creator.filtered_reason}",
+                creator_id=creator.id,
+            )
+            return "filtered"
+
+
+def videos_unique(videos: list[VideoData]) -> list[VideoData]:
+    return list({v.video_id: v for v in videos}.values())

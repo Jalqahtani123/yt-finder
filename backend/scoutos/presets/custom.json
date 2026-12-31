@@ -1,0 +1,46 @@
+{
+  "id": "custom",
+  "name": "Blank / Custom Workspace",
+  "icon": "square-pen",
+  "description": "Start empty and define your own niche, success metric and templates.",
+  "niche_description": "",
+  "focus_options": [],
+  "exclude_keywords": [],
+  "min_subscribers": 1000,
+  "max_subscribers": 500000,
+  "min_avg_views": 300,
+  "kpi_label": "user",
+  "events": {
+    "signup": "Signup",
+    "retained_d1": "Retained day 1",
+    "retained_d7": "Retained day 7",
+    "revenue": "Revenue"
+  },
+  "tracking_hint": "Any unique code or link per creator works.",
+  "templates": [
+    {
+      "name": "A: Specific moment",
+      "kind": "initial",
+      "subject": "{{creator_name}} x {{product_name}}",
+      "body": "Hi {{creator_name}},\n\n{{hook}}\n\nI'm with {{product_name}}. {{product_pitch}} I'd like to sponsor a {{format}} video. Your tracking code would be {{tracking_code}}.\n\nWould you send me your rate?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "B: Straight to terms",
+      "kind": "initial",
+      "subject": "Paid collaboration: {{product_name}}",
+      "body": "Hi {{creator_name}},\n\nI'd like to book a paid {{format}} video for {{product_name}}. {{product_pitch}}\n\n{{hook}}\n\nWhat do you charge?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 1",
+      "kind": "followup_1",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nChecking whether you saw my note about {{product_name}}.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 2",
+      "kind": "followup_2",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nLast note from me. Reply any time if this becomes interesting.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    }
+  ]
+}

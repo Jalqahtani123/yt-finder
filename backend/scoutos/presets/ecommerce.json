@@ -1,0 +1,88 @@
+{
+  "id": "ecommerce",
+  "name": "E-Commerce & Local Brands",
+  "icon": "shopping-bag",
+  "description": "Lifestyle, unboxing and short-form clippers who sell products on camera.",
+  "niche_description": "Creators who show physical products: unboxings, hauls, lifestyle vlogs, home and style channels, local food and city guides, and TikTok Shop clippers.",
+  "focus_options": [
+    {
+      "id": "unboxing",
+      "label": "Unboxing & hauls",
+      "keywords": [
+        "unboxing haul",
+        "product haul review",
+        "things i bought this month"
+      ]
+    },
+    {
+      "id": "lifestyle",
+      "label": "Lifestyle",
+      "keywords": [
+        "day in my life vlog",
+        "home organization",
+        "small business favorites",
+        "gift guide"
+      ]
+    },
+    {
+      "id": "clippers",
+      "label": "Short-form clippers",
+      "keywords": [
+        "tiktok shop finds",
+        "amazon finds",
+        "viral products tested"
+      ]
+    },
+    {
+      "id": "local",
+      "label": "Local & food",
+      "keywords": [
+        "best places to eat",
+        "city guide local",
+        "small shop tour"
+      ]
+    }
+  ],
+  "exclude_keywords": [
+    "replica",
+    "dropshipping course",
+    "fake designer"
+  ],
+  "min_subscribers": 1000,
+  "max_subscribers": 300000,
+  "min_avg_views": 400,
+  "kpi_label": "customer",
+  "events": {
+    "signup": "First order or signup",
+    "retained_d1": "Returned next day",
+    "retained_d7": "Returned within a week",
+    "revenue": "Order value"
+  },
+  "tracking_hint": "Use a discount code per creator.",
+  "templates": [
+    {
+      "name": "A: Specific moment",
+      "kind": "initial",
+      "subject": "Something for {{creator_name}} to unbox",
+      "body": "Hi {{creator_name}},\n\n{{hook}}\n\nI'm with {{product_name}}. {{product_pitch}} I'd like to send you one to keep and talk about a paid {{format}} video, with code {{tracking_code}} for your viewers.\n\nWhere should I send it?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "B: Straight to terms",
+      "kind": "initial",
+      "subject": "Paid collaboration: {{product_name}}",
+      "body": "Hi {{creator_name}},\n\nWe're booking paid {{format}} videos for {{product_name}}. {{product_pitch}}\n\n{{hook}}\n\nProduct is free, the fee is separate, and you keep creative control. What do you charge?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 1",
+      "kind": "followup_1",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nStill happy to send {{product_name}} your way. Is this the right address for collaborations?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 2",
+      "kind": "followup_2",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nI won't keep nudging. If you'd like to try {{product_name}} later, reply here.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "id": "indie_games",
+  "name": "Indie Games & Apps",
+  "icon": "gamepad",
+  "description": "Devlog channels, variety streamers and hidden-gem reviewers who move wishlists.",
+  "niche_description": "Creators who cover indie games and apps: devlogs, first-impression playthroughs, hidden-gem lists, Steam Next Fest demos and variety streaming.",
+  "focus_options": [
+    {
+      "id": "wishlist",
+      "label": "Steam wishlists",
+      "keywords": [
+        "best indie games steam",
+        "steam next fest demos",
+        "hidden gem indie games",
+        "upcoming indie games"
+      ]
+    },
+    {
+      "id": "devlog",
+      "label": "Devlogs",
+      "keywords": [
+        "indie game devlog",
+        "game dev log",
+        "making my first game",
+        "solo game developer"
+      ]
+    },
+    {
+      "id": "variety",
+      "label": "Variety streamers",
+      "keywords": [
+        "indie game first impressions",
+        "indie game let's play",
+        "variety streamer indie",
+        "cozy games playthrough"
+      ]
+    }
+  ],
+  "exclude_keywords": [
+    "cracked",
+    "free download full version",
+    "mod menu"
+  ],
+  "min_subscribers": 1000,
+  "max_subscribers": 400000,
+  "min_avg_views": 500,
+  "kpi_label": "player",
+  "events": {
+    "signup": "Wishlist or install",
+    "retained_d1": "Played next day",
+    "retained_d7": "Played after a week",
+    "revenue": "Purchase"
+  },
+  "tracking_hint": "Use a UTM link to your store page, or a per-creator key batch.",
+  "templates": [
+    {
+      "name": "A: Specific moment",
+      "kind": "initial",
+      "subject": "A key for {{creator_name}}: {{product_name}}",
+      "body": "Hi {{creator_name}},\n\n{{hook}}\n\nI'm working on {{product_name}}. {{product_pitch}} I'd love to send you a key, and I have budget for a sponsored {{format}} video if it clicks with you.\n\nShall I send the key over? Your tracking link would be {{tracking_code}}.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "B: Straight to terms",
+      "kind": "initial",
+      "subject": "Sponsored playthrough: {{product_name}}",
+      "body": "Hi {{creator_name}},\n\nI'd like to book a sponsored {{format}} video for {{product_name}}. {{product_pitch}}\n\n{{hook}}\n\nNo script and no approval on your opinion. What's your rate?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 1",
+      "kind": "followup_1",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nQuick check on {{product_name}}. The key offer stands whether or not we work together on a video.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 2",
+      "kind": "followup_2",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nI'll leave it here. If you want a key for {{product_name}} later, reply any time.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "signIn": "Sign in",
+  "username": "Username",
+  "password": "Password",
+  "passwordHelp": "At least 10 characters.",
+  "setupTitle": "Find creators worth paying",
+  "setupLead": "ScoutOS searches YouTube, checks each channel and learns from every one you approve or reject. It runs on your server and keeps your data there.",
+  "createOwner": "Create the owner account",
+  "createOwnerHelp": "This account manages everything on this server.",
+  "createAccount": "Create account",
+  "or": "or",
+  "tryDemo": "Try demo mode",
+  "tryDemoHelp": "Opens the full app with sample creators. No keys needed.",
+  "demoPassword": "Demo account ready. Username: demo, password: {password}",
+  "step": "Step {n} of 4",
+  "steps": { "niche": "Niche", "ai": "AI provider", "data": "YouTube and email", "launch": "Launch" },
+  "niche": {
+    "title": "What are you promoting?",
+    "lead": "Pick the closest match. It sets your first searches, filters and email templates, and you can change all of them later.",
+    "focus": "Focus on",
+    "name": "Workspace name",
+    "product": "Product name",
+    "pitch": "What is it, in one or two sentences?",
+    "pitchHelp": "The AI uses this to judge fit, and it goes into your emails.",
+    "url": "Link",
+    "sender": "Your name",
+    "senderHelp": "Signs your emails.",
+    "keywords": "Search phrases",
+    "keywordsHelp": "What would these creators title a video? One per line.",
+    "languages": "Languages",
+    "languagesHelp": "Two-letter codes, like en, es.",
+    "regions": "Countries",
+    "regionsHelp": "Two-letter codes, like US, GB. Leave empty for anywhere."
+  },
+  "ai": {
+    "title": "Connect an AI provider",
+    "lead": "Three agents read each channel: one argues for it, one against, one decides. Without a provider, simpler rules do the scoring.",
+    "skip": "Use rules for now"
+  },
+  "data": {
+    "title": "Connect YouTube",
+    "lead": "Scouting needs a free YouTube Data API key. Email can wait until you have someone to write to.",
+    "email": "Email account",
+    "emailHelp": "Set it up under Integrations when you're ready. ScoutOS never sends without your approval."
+  },
+  "launch": {
+    "title": "Ready to scout",
+    "lead": "The first cycle searches one phrase, checks up to 50 channels and fills your queue.",
+    "ready": "YouTube connected",
+    "missing": "YouTube is not connected yet",
+    "missingHelp": "Go back to add a key, or finish now and connect it later.",
+    "aiReady": "Scoring with {provider}",
+    "aiMissing": "Scoring with rules",
+    "searches": "{count} searches prepared",
+    "run": "Launch first scout run",
+    "finish": "Finish without running"
+  },
+  "test": "Save and test",
+  "keyStored": "Keys are encrypted before they are stored."
+}

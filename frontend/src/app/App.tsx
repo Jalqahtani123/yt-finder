@@ -1,0 +1,67 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
+import { Shell } from "../components/Shell";
+import { Empty, LoadError, PageSkeleton, Toaster } from "../components/ui";
+import { ApiError } from "../lib/api";
+import { t } from "../lib/i18n";
+import { useAuth } from "../lib/session";
+import Login from "../pages/Login";
+
+const Dashboard = lazy(() => import("../pages/Dashboard"));
+const Onboarding = lazy(() => import("../pages/Onboarding"));
+
+const client = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      refetchOnWindowFocus: false,
+      retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+    },
+  },
+});
+
+function Pages() {
+  const { data: auth, error, refetch } = useAuth();
+  const { pathname } = useLocation();
+  if (error && !auth) return <LoadError error={error} retry={() => void refetch()} />;
+  if (!auth) return null;
+  if (!auth.user) {
+    const home = auth.needs_setup ? "/setup" : "/login";
+    return pathname === home ? <Login key={home} setup={auth.needs_setup} /> : <Navigate to={home} replace />;
+  }
+  if (pathname === "/onboarding") return <Onboarding />;
+  if (auth.needs_onboarding && auth.user.role === "ADMIN") return <Navigate to="/onboarding" replace />;
+  return (
+    <Shell>
+      <Suspense fallback={<PageSkeleton />}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/setup" element={<Navigate to="/" replace />} />
+          <Route
+            path="*"
+            element={
+              <Empty art="radar" title={t("common.notFound")} action={<Link className="text-accent hover:underline" to="/">{t("common.goHome")}</Link>}>
+                {t("common.notFoundHelp")}
+              </Empty>
+            }
+          />
+        </Routes>
+      </Suspense>
+    </Shell>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <Suspense fallback={null}>
+          <Pages />
+        </Suspense>
+      </BrowserRouter>
+      <Toaster />
+    </QueryClientProvider>
+  );
+}

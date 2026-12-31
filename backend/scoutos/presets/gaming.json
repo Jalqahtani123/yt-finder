@@ -1,0 +1,93 @@
+{
+  "id": "gaming",
+  "name": "Gaming & Minecraft Servers",
+  "icon": "swords",
+  "description": "PvP, SMP and Lifesteal creators, tracked by join codes and retained players.",
+  "niche_description": "Gaming creators who play on or review multiplayer servers: PvP, survival multiplayer (SMP), Lifesteal, minigames and server tours. Their audience can join a server today.",
+  "focus_options": [
+    {
+      "id": "pvp",
+      "label": "PvP",
+      "keywords": [
+        "minecraft pvp montage",
+        "crystal pvp",
+        "sword pvp tips",
+        "bedwars gameplay",
+        "pvp server"
+      ]
+    },
+    {
+      "id": "smp",
+      "label": "SMP",
+      "keywords": [
+        "minecraft smp",
+        "smp episode 1",
+        "join my smp",
+        "survival multiplayer server",
+        "minecraft smp lore"
+      ]
+    },
+    {
+      "id": "lifesteal",
+      "label": "Lifesteal",
+      "keywords": [
+        "lifesteal smp",
+        "lifesteal server java bedrock",
+        "losing all my hearts minecraft",
+        "lifesteal smp to join"
+      ]
+    },
+    {
+      "id": "discord",
+      "label": "Discord community",
+      "keywords": [
+        "minecraft server discord event",
+        "minecraft community server",
+        "minecraft server review"
+      ]
+    }
+  ],
+  "exclude_keywords": [
+    "free v-bucks",
+    "account giveaway",
+    "hacked client",
+    "dupe client download"
+  ],
+  "min_subscribers": 1000,
+  "max_subscribers": 250000,
+  "min_avg_views": 400,
+  "kpi_label": "player",
+  "events": {
+    "signup": "First join",
+    "retained_d1": "Back next day",
+    "retained_d7": "Back after a week",
+    "revenue": "Store purchase"
+  },
+  "tracking_hint": "Use a join subdomain (code.play.yourserver.example) or a redeemable /code.",
+  "templates": [
+    {
+      "name": "A: Specific moment",
+      "kind": "initial",
+      "subject": "{{creator_name}} x {{product_name}}",
+      "body": "Hi {{creator_name}},\n\n{{hook}}\n\nI run {{product_name}}. {{product_pitch}} I think your viewers would enjoy it, and I'd like to sponsor a {{format}} video. You'd get your own join code ({{tracking_code}}), so we can both see how it does.\n\nWould you send me your rate and next open slot?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "B: Straight to terms",
+      "kind": "initial",
+      "subject": "Paid video: {{product_name}}",
+      "body": "Hi {{creator_name}},\n\nI'm looking to book a paid {{format}} video for {{product_name}}. {{product_pitch}}\n\n{{hook}}\n\nYou pick the angle, we handle the server side, and payment is agreed before you record. What do you charge?\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 1",
+      "kind": "followup_1",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nChecking whether you saw my note about a paid video for {{product_name}}. Happy to work around your schedule.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    },
+    {
+      "name": "Follow-up 2",
+      "kind": "followup_2",
+      "subject": "Re: {{subject}}",
+      "body": "Hi {{creator_name}},\n\nLast note from me. If a paid video for {{product_name}} is ever interesting, just reply here and I'll pick it up.\n\nThanks,\n{{sender_name}}\n{{product_name}}"
+    }
+  ]
+}
