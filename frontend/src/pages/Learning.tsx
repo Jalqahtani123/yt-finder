@@ -1,0 +1,443 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
+import { ChartPanel, DailyBars, PercentLine } from "../components/charts";
+import { PageHeader } from "../components/Shell";
+import { Badge, Button, Empty, Field, IconButton, Input, LoadError, Modal, PageSkeleton, Panel, Select, Switch, Tabs, Textarea } from "../components/ui";
+import { api } from "../lib/api";
+import { ago, languageName, region, shortDay, whole } from "../lib/format";
+import { t, tCode } from "../lib/i18n";
+import { useCan } from "../lib/session";
+import { toast, toastError } from "../lib/toast";
+import type { Example, Learning as Data, Rule, SearchQuery } from "../lib/types";
+
+const CONDITIONS = {
+  text: { field: "text", operator: "contains", help: "textHelp" },
+  language: { field: "language", operator: "equals", help: "codeHelp" },
+  country: { field: "country", operator: "equals", help: "codeHelp" },
+  shorts_gt: { field: "shorts_ratio", operator: "gt", help: "percentHelp" },
+  engagement_lt: { field: "engagement_rate", operator: "lt", help: "percentHelp" },
+  subs_lt: { field: "subscribers", operator: "lt", help: "numberHelp" },
+  subs_gt: { field: "subscribers", operator: "gt", help: "numberHelp" },
+  views_lt: { field: "avg_views", operator: "lt", help: "numberHelp" },
+} as const;
+
+/** Every change on this page is one request followed by a refetch. */
+function useChange() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["learning"] }),
+    onError: toastError,
+  });
+}
+
+function FilterForm({ onClose }: { onClose: () => void }) {
+  const change = useChange();
+  const [condition, setCondition] = useState<keyof typeof CONDITIONS>("text");
+  const [value, setValue] = useState("");
+  const { field, operator, help } = CONDITIONS[condition];
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const pattern = condition === "language" ? value.trim().toLowerCase() : condition === "country" ? value.trim().toUpperCase() : value;
+    change.mutate(() => api.post("/learning/rules", { kind: "filter", field, operator, pattern }), { onSuccess: onClose });
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("learning.form.title")}
+      footer={
+        <Button type="submit" form="filter" variant="primary" busy={change.isPending} disabled={!value.trim()}>
+          {t("common.add")}
+        </Button>
+      }
+    >
+      <form id="filter" className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+        <Field label={t("learning.form.field")}>
+          {(id) => (
+            <Select id={id} value={condition} onChange={(event) => setCondition(event.target.value as typeof condition)}>
+              {(Object.keys(CONDITIONS) as (keyof typeof CONDITIONS)[]).map((key) => (
+                <option key={key} value={key}>
+                  {t(`learning.form.${key}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={t("learning.form.value")} help={t(`learning.form.${help}`)}>
+          {(id) => <Input id={id} autoFocus value={value} onChange={(event) => setValue(event.target.value)} />}
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function EditForm({ rule, onClose }: { rule: Rule; onClose: () => void }) {
+  const change = useChange();
+  const [description, setDescription] = useState(rule.description);
+  const [pattern, setPattern] = useState(rule.pattern);
+  const body = { ...(description !== rule.description && { description }), ...(rule.kind === "filter" && pattern !== rule.pattern && { pattern }) };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("learning.form.editTitle")}
+      footer={
+        <Button type="submit" form="edit-rule" variant="primary" busy={change.isPending} disabled={!description.trim() || !Object.keys(body).length}>
+          {t("common.save")}
+        </Button>
+      }
+    >
+      <form
+        id="edit-rule"
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          change.mutate(() => api.patch(`/learning/rules/${rule.id}`, body), { onSuccess: onClose });
+        }}
+      >
+        {rule.kind === "filter" && (
+          <Field label={t("learning.form.value")}>{(id) => <Input id={id} value={pattern} onChange={(event) => setPattern(event.target.value)} />}</Field>
+        )}
+        <Field label={t("learning.form.description")}>
+          {(id) => <Textarea id={id} rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />}
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function RuleRow({ rule, note, toggle, onEdit }: { rule: Rule; note?: ReactNode; toggle: string; onEdit: (rule: Rule) => void }) {
+  const change = useChange();
+  const canEdit = useCan("REVIEWER");
+  const patch = (status: Rule["status"]) => change.mutate(() => api.patch(`/learning/rules/${rule.id}`, { status }));
+  const suggested = rule.status === "suggested";
+  return (
+    <li className="flex items-center gap-3 border-t border-line px-4 py-3">
+      {!suggested && <Switch checked={rule.status === "active"} disabled={!canEdit || change.isPending} label={`${toggle}: ${rule.description}`} onChange={(on) => patch(on ? "active" : "disabled")} />}
+      <div className="min-w-0 flex-1">
+        <p className="break-words">{rule.description}</p>
+        {note && <p className="text-[13px] text-muted">{note}</p>}
+      </div>
+      {canEdit && suggested ? (
+        <div className="flex gap-1.5">
+          <Button size="sm" variant="primary" disabled={change.isPending} onClick={() => patch("active")}>
+            {t("learning.filters.apply")}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={change.isPending} onClick={() => patch("disabled")}>
+            {t("learning.filters.ignore")}
+          </Button>
+        </div>
+      ) : (
+        canEdit && (
+          <div className="flex">
+            <IconButton label={t("common.edit")} onClick={() => onEdit(rule)}>
+              <Pencil className="size-4" />
+            </IconButton>
+            <IconButton label={t("common.delete")} disabled={change.isPending} onClick={() => change.mutate(() => api.delete(`/learning/rules/${rule.id}`))}>
+              <Trash2 className="size-4" />
+            </IconButton>
+          </div>
+        )
+      )}
+    </li>
+  );
+}
+
+function Rules({ data }: { data: Data }) {
+  const change = useChange();
+  const canEdit = useCan("REVIEWER");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Rule | null>(null);
+  const [text, setText] = useState("");
+  const suggested = data.filters.filter((rule) => rule.status === "suggested");
+  const settled = data.filters.filter((rule) => rule.status !== "suggested");
+  const note = (rule: Rule) =>
+    [rule.source === "learned" ? t("learning.filters.learned", { count: rule.evidence_count }) : t("learning.filters.manual"), rule.hits > 0 && t("learning.filters.hits", { count: rule.hits })]
+      .filter(Boolean)
+      .join(" · ");
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Panel
+        flush
+        title={t("learning.filters.title")}
+        hint={t("learning.filters.hint")}
+        actions={
+          canEdit && (
+            <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+              {t("learning.filters.add")}
+            </Button>
+          )
+        }
+      >
+        {suggested.length > 0 && (
+          <div className="border-t border-line bg-accent-soft/50">
+            <p className="px-4 pt-2.5 pb-1.5 text-[13px] font-medium text-accent">{t("learning.filters.suggested")}</p>
+            <ul>{suggested.map((rule) => <RuleRow key={rule.id} rule={rule} note={note(rule)} toggle={t("learning.filters.toggle")} onEdit={setEditing} />)}</ul>
+          </div>
+        )}
+        {data.filters.length ? (
+          <ul>{settled.map((rule) => <RuleRow key={rule.id} rule={rule} note={note(rule)} toggle={t("learning.filters.toggle")} onEdit={setEditing} />)}</ul>
+        ) : (
+          <Empty title={t("learning.filters.empty")}>{t("learning.filters.emptyHelp")}</Empty>
+        )}
+        <div className="flex items-center gap-3 border-t border-line px-4 py-3 text-[13px]">
+          <Switch
+            checked={data.auto_apply_filters}
+            disabled={!canEdit || change.isPending}
+            label={t("learning.filters.auto")}
+            onChange={(on) => change.mutate(() => api.put("/learning/settings", { auto_apply_filters: on }))}
+          />
+          {t("learning.filters.auto")}
+        </div>
+      </Panel>
+      <Panel flush title={t("learning.guidance.title")} hint={t("learning.guidance.hint")}>
+        {data.guidance.length ? (
+          <ul>
+            {data.guidance.map((rule) => (
+              <RuleRow key={rule.id} rule={rule} note={rule.kind === "trait" ? t("learning.guidance.trait") : undefined} toggle={t("learning.guidance.toggle")} onEdit={setEditing} />
+            ))}
+          </ul>
+        ) : (
+          <p className="border-t border-line px-4 py-3 text-[13px] text-muted">{t("learning.guidance.empty")}</p>
+        )}
+        {canEdit && (
+          <form
+            className="flex gap-2 border-t border-line p-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              change.mutate(() => api.post("/learning/rules", { kind: "guidance", description: text }), { onSuccess: () => setText("") });
+            }}
+          >
+            <Input value={text} maxLength={500} aria-label={t("learning.guidance.title")} placeholder={t("learning.guidance.placeholder")} onChange={(event) => setText(event.target.value)} />
+            <Button type="submit" disabled={!text.trim()} busy={change.isPending}>
+              {t("common.add")}
+            </Button>
+          </form>
+        )}
+      </Panel>
+      {adding && <FilterForm onClose={() => setAdding(false)} />}
+      {editing && <EditForm rule={editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+const QUERY_TONE = { boosted: "good", active: "neutral", paused: "warn", retired: "bad" } as const;
+
+function Searches({ queries }: { queries: SearchQuery[] }) {
+  const change = useChange();
+  const canEdit = useCan("REVIEWER");
+  const [text, setText] = useState("");
+  return (
+    <Panel flush title={t("learning.searches.title")} hint={t("learning.searches.hint")}>
+      {canEdit && (
+        <form
+          className="flex max-w-lg gap-2 px-4 pb-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            change.mutate(() => api.post("/learning/queries", { text }), {
+              onSuccess: () => {
+                setText("");
+                toast(t("common.saved"));
+              },
+            });
+          }}
+        >
+          <Input value={text} maxLength={200} aria-label={t("learning.searches.add")} placeholder={t("learning.searches.placeholder")} onChange={(event) => setText(event.target.value)} />
+          <Button type="submit" busy={change.isPending} disabled={text.trim().length < 2}>
+            {t("learning.searches.add")}
+          </Button>
+        </form>
+      )}
+      {queries.length ? (
+        <div className="scroll-slim overflow-x-auto">
+          <table className="w-full min-w-[42rem] text-sm">
+            <thead>
+              <tr className="border-y border-line text-left text-[13px] text-muted [&>th]:px-4 [&>th]:py-2 [&>th]:font-medium">
+                <th>{t("learning.searches.search")}</th>
+                <th className="w-52">{t("learning.searches.precision")}</th>
+                <th className="text-right">{t("learning.searches.found")}</th>
+                <th className="text-right">{t("learning.searches.runs")}</th>
+                <th>{t("learning.searches.status")}</th>
+                <th className="w-24" />
+              </tr>
+            </thead>
+            <tbody>
+              {queries.map((query) => (
+                <tr key={query.id} className="border-b border-line last:border-0 [&>td]:px-4 [&>td]:py-2">
+                  <td className="font-medium">
+                    {query.text}
+                    {(query.region || query.language) && (
+                      <span className="ml-2 text-xs font-normal text-faint">{[region(query.region), languageName(query.language)].filter(Boolean).join(", ")}</span>
+                    )}
+                  </td>
+                  <td>
+                    {query.precision === null ? (
+                      <span className="text-faint">–</span>
+                    ) : (
+                      <span className="grid grid-cols-[1fr_auto] items-center gap-2.5">
+                        <span className="h-1.5 overflow-hidden rounded-full bg-sunken">
+                          <span className="block h-full rounded-full bg-(--series-1)" style={{ width: `${query.precision}%` }} />
+                        </span>
+                        <span className="font-mono text-xs tabular-nums">
+                          {query.precision.toFixed(0)}%{" "}
+                          <span className="text-faint" title={`${t("learning.searches.approved")} / ${t("learning.searches.rejected")}`}>
+                            {query.approved}/{query.approved + query.rejected}
+                          </span>
+                        </span>
+                      </span>
+                    )}
+                  </td>
+                  <td className="text-right font-mono text-[13px] tabular-nums">{query.found}</td>
+                  <td className="text-right font-mono text-[13px] tabular-nums">{query.runs}</td>
+                  <td>
+                    <Badge tone={QUERY_TONE[query.status]}>{t(`learning.searches.statuses.${query.status}`)}</Badge>
+                  </td>
+                  <td className="text-right whitespace-nowrap">
+                    {canEdit && (
+                      <>
+                        <IconButton
+                          label={t(query.status === "active" || query.status === "boosted" ? "learning.searches.pause" : "learning.searches.resume")}
+                          onClick={() => change.mutate(() => api.patch(`/learning/queries/${query.id}`, { status: query.status === "active" || query.status === "boosted" ? "paused" : "active" }))}
+                        >
+                          {query.status === "active" || query.status === "boosted" ? <Pause className="size-4" /> : <Play className="size-4" />}
+                        </IconButton>
+                        <IconButton label={t("common.delete")} onClick={() => change.mutate(() => api.delete(`/learning/queries/${query.id}`))}>
+                          <Trash2 className="size-4" />
+                        </IconButton>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty title={t("learning.searches.empty")} />
+      )}
+    </Panel>
+  );
+}
+
+function Examples({ title, items, empty }: { title: string; items: Example[]; empty: string }) {
+  return (
+    <Panel flush title={title}>
+      {items.length ? (
+        <ul>
+          {items.map((item) => (
+            <li key={item.creator_id} className="border-t border-line px-4 py-3">
+              <Link to={`/queue?creator=${item.creator_id}`} className="font-medium hover:underline">
+                {item.title}
+              </Link>
+              <p className="mt-0.5 text-[13px] text-muted">{item.line.slice(item.title.length + 2)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="border-t border-line px-4 py-6 text-center text-[13px] text-muted">{empty}</p>
+      )}
+    </Panel>
+  );
+}
+
+function Penalties({ items }: { items: Rule[] }) {
+  if (!items.length)
+    return (
+      <Panel>
+        <Empty title={t("learning.penalties.empty")}>{t("learning.penalties.emptyHelp")}</Empty>
+      </Panel>
+    );
+  return (
+    <Panel flush>
+      <ul className="[&>li:first-child]:border-0">
+        {items.map((rule) => (
+          <li key={rule.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-4 py-2.5">
+            <span className="min-w-0 flex-1 basis-60 break-words">{rule.description}</span>
+            <Badge>{tCode("queue.reasons", rule.reason_code)}</Badge>
+            <span className="w-24 text-right text-[13px] text-faint">{ago(rule.created_at)}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+export default function Learning() {
+  const { data, error, refetch } = useQuery({ queryKey: ["learning"], queryFn: () => api.get<Data>("/learning") });
+  const [tab, setTab] = useState<"rules" | "searches" | "examples" | "penalties">("rules");
+  if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
+  if (!data) return <PageSkeleton />;
+  const { summary, trends } = data;
+  const has = (field: "avoided" | "punished") => trends.some((row) => row[field]);
+  return (
+    <>
+      <PageHeader title={t("learning.title")} lead={t("learning.lead")} />
+      <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">
+        {[
+          [t("learning.summary.precision"), summary.precision === null ? "–" : `${summary.precision}%`],
+          [t("learning.summary.punishments"), whole(summary.punishments)],
+          [t("learning.summary.avoided"), whole(summary.avoided)],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-surface px-4 py-3">
+            <dt className="text-[13px] text-muted">{label}</dt>
+            <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mb-5 grid gap-4 lg:grid-cols-3">
+        <ChartPanel
+          title={t("learning.charts.precision")}
+          columns={[t("learning.charts.day"), t("learning.summary.precision")]}
+          rows={trends.map((row) => [shortDay(row.day), row.precision === null ? "–" : `${row.precision}%`])}
+          empty={trends.some((row) => row.precision !== null) ? undefined : t("learning.charts.noPrecision")}
+        >
+          <PercentLine data={trends.map((row) => ({ day: row.day, value: row.precision }))} series={t("learning.summary.precision")} />
+        </ChartPanel>
+        <ChartPanel
+          title={t("learning.charts.punished")}
+          columns={[t("learning.charts.day"), t("learning.charts.punishedSeries")]}
+          rows={trends.map((row) => [shortDay(row.day), row.punished])}
+          empty={has("punished") ? undefined : t("learning.charts.noPunished")}
+        >
+          <DailyBars data={trends.map((row) => ({ day: row.day, value: row.punished }))} series={t("learning.charts.punishedSeries")} />
+        </ChartPanel>
+        <ChartPanel
+          title={t("learning.charts.avoided")}
+          columns={[t("learning.charts.day"), t("learning.charts.avoidedSeries")]}
+          rows={trends.map((row) => [shortDay(row.day), row.avoided])}
+          empty={has("avoided") ? undefined : t("learning.charts.noAvoided")}
+        >
+          <DailyBars data={trends.map((row) => ({ day: row.day, value: row.avoided }))} series={t("learning.charts.avoidedSeries")} />
+        </ChartPanel>
+      </div>
+      <div className="mb-4">
+        <Tabs
+          label={t("learning.tabs.label")}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: "rules", label: t("learning.tabs.rules"), count: data.filters.length + data.guidance.length },
+            { id: "searches", label: t("learning.tabs.searches"), count: data.queries.length },
+            { id: "examples", label: t("learning.tabs.examples"), count: data.examples.approved.length + data.examples.rejected.length },
+            { id: "penalties", label: t("learning.tabs.penalties"), count: summary.punishments },
+          ]}
+        />
+      </div>
+      {tab === "rules" && <Rules data={data} />}
+      {tab === "searches" && <Searches queries={data.queries} />}
+      {tab === "examples" && (
+        <>
+          <p className="mb-3 text-muted">{t("learning.examples.hint")}</p>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <Examples title={t("learning.examples.approved")} items={data.examples.approved} empty={t("learning.examples.emptyApproved")} />
+            <Examples title={t("learning.examples.rejected")} items={data.examples.rejected} empty={t("learning.examples.emptyRejected")} />
+          </div>
+        </>
+      )}
+      {tab === "penalties" && <Penalties items={data.penalties} />}
+    </>
+  );
+}

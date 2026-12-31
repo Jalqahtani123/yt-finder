@@ -1,0 +1,39 @@
+{
+  "title": "Learning Lab",
+  "lead": "What your reviews have taught the AI, and what it will do differently next time.",
+  "summary": { "precision": "AI precision", "punishments": "Total punishments", "avoided": "Mistakes avoided" },
+  "charts": {
+    "precision": "AI precision over time", "avoided": "Mistakes avoided per day", "day": "Day", "avoidedSeries": "Avoided", "punishedSeries": "Punished",
+    "punished": "Punishments per day", "noPrecision": "Review a few creators to see precision.", "noAvoided": "Filters have not caught anyone yet.", "noPunished": "No rejections yet."
+  },
+  "tabs": { "label": "Learning", "rules": "Rules", "searches": "Searches", "examples": "Examples", "penalties": "Punishments" },
+  "filters": {
+    "title": "Hard filters", "hint": "Matching channels never reach your queue.",
+    "auto": "Apply learned filters without asking",
+    "add": "Add filter", "empty": "No filters yet", "emptyHelp": "After three rejections share a pattern, a filter is suggested here.",
+    "suggested": "Suggested", "apply": "Apply", "ignore": "Ignore",
+    "learned": "Learned from {count} rejections", "manual": "Added by hand", "hits": "{count} caught",
+    "toggle": "Filter on"
+  },
+  "guidance": {
+    "title": "Instructions", "hint": "Added to every evaluation in your own words.",
+    "placeholder": "Never recommend Shorts-only channels", "empty": "No instructions yet.", "trait": "Learned from promo results", "toggle": "Instruction on"
+  },
+  "form": {
+    "title": "Add a filter", "editTitle": "Edit rule", "field": "Skip channels when", "value": "Value", "description": "Wording",
+    "text": "The text mentions", "language": "The spoken language is", "country": "The country is",
+    "shorts_gt": "The Shorts share is above", "engagement_lt": "The engagement rate is below", "subs_lt": "Subscribers are below", "subs_gt": "Subscribers are above", "views_lt": "Average views are below",
+    "percentHelp": "A share from 0 to 1. For example, 0.8 means 80%.", "codeHelp": "Two-letter code, such as de or BR.", "textHelp": "A word or phrase, matched as whole words.", "numberHelp": "A whole number."
+  },
+  "searches": {
+    "title": "Search leaderboard", "hint": "Winning searches run more often. Poor ones retire on their own.",
+    "add": "Add search", "placeholder": "cozy farming game review", "search": "Search", "found": "Found", "approved": "Approved", "rejected": "Rejected",
+    "precision": "Win rate", "runs": "Runs", "status": "Status", "pause": "Pause", "resume": "Resume", "empty": "No searches yet",
+    "statuses": { "active": "Active", "boosted": "Boosted", "retired": "Retired", "paused": "Paused" }
+  },
+  "examples": {
+    "hint": "These past decisions are shown to the AI in every evaluation. For each channel, the 10 most similar rejections are chosen.",
+    "approved": "Approved", "rejected": "Rejected", "emptyApproved": "Approve a creator and it appears here.", "emptyRejected": "Reject a creator and it appears here."
+  },
+  "penalties": { "empty": "No punishments yet", "emptyHelp": "Each rejection is kept here with its reason." }
+}

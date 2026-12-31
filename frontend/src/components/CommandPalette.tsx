@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CornerDownLeft, Moon, Pause, Play, RotateCw, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
@@ -8,6 +8,8 @@ import { t } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toggleTheme } from "../lib/theme";
 import { toastError } from "../lib/toast";
+import type { CreatorBrief } from "../lib/types";
+import { Avatar } from "./ui";
 
 interface Command {
   id: string;
@@ -60,7 +62,21 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, [navigate, client, canReview]);
 
   const needle = query.trim().toLowerCase();
-  const matches = commands.filter((command) => command.label.toLowerCase().includes(needle));
+  const { data: creators = [] } = useQuery({
+    queryKey: ["creators", "search", needle],
+    queryFn: () => api.get<CreatorBrief[]>(`/creators/search?q=${encodeURIComponent(needle)}`),
+    enabled: needle.length > 1,
+  });
+  const matches: Command[] = [
+    ...commands.filter((command) => command.label.toLowerCase().includes(needle)),
+    ...creators.map((creator) => ({
+      id: `creator-${creator.id}`,
+      group: t("common.palette.creators"),
+      label: `${creator.title} ${creator.handle}`,
+      icon: <Avatar name={creator.title} src={creator.avatar_url} size={20} />,
+      run: () => void navigate(`/queue?creator=${creator.id}`),
+    })),
+  ];
   const active = Math.min(index, Math.max(0, matches.length - 1));
   const choose = (command: Command | undefined) => {
     if (!command) return;

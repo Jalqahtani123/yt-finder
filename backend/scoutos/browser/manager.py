@@ -1,0 +1,228 @@
+"""Starts, tracks and persists browser sessions. Runs on the server's event loop."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import shutil
+from collections.abc import Callable, Coroutine
+from datetime import timedelta
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from playwright.async_api import Playwright, async_playwright
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from ..core.activity import record
+from ..core.clock import utcnow
+from ..core.events import emit
+from ..db.models import BrowserSession, Creator, Workspace
+from .policy import Policy, profile_url
+from .session import FINISHED, BrowserAgent
+
+if TYPE_CHECKING:
+    from ..context import AppContext
+
+log = logging.getLogger(__name__)
+MAX_ACTIVE = 2
+CONTROLS = ("pause", "resume", "take_control", "stop")
+
+
+class BrowserError(RuntimeError):
+    """A user-correctable reason a session cannot start."""
+
+
+class Viewer:
+    """One connected watcher. Slow viewers skip frames but never miss a state message."""
+
+    def __init__(self) -> None:
+        self.states: list[dict[str, Any]] = []
+        self.frame: bytes | None = None
+        self.ready = asyncio.Event()
+
+    def offer(self, message: dict[str, Any] | bytes) -> None:
+        if isinstance(message, bytes):
+            self.frame = message
+        else:
+            self.states = [message]
+        self.ready.set()
+
+    async def next(self) -> tuple[list[dict[str, Any]], bytes | None]:
+        await self.ready.wait()
+        self.ready.clear()
+        states, frame, self.states, self.frame = self.states, self.frame, [], None
+        return states, frame
+
+
+class BrowserManager:
+    def __init__(self, ctx: AppContext) -> None:
+        self.ctx = ctx
+        self.loop = asyncio.get_running_loop()
+        self.agents: dict[int, BrowserAgent] = {}
+        self.serve: Callable[[str], str | None] | None = None  # tests supply pages here
+        self.launch_args: list[str] = []
+        self._playwright: Playwright | None = None
+        self._lock = asyncio.Lock()
+
+    def recover(self) -> None:
+        """Sessions cut off by a restart cannot be resumed."""
+        with self.ctx.db.session() as s:
+            s.execute(
+                update(BrowserSession)
+                .where(BrowserSession.status.not_in(FINISHED))
+                .values(status="stopped", ended_at=utcnow())
+            )
+
+    def call[T](self, work: Coroutine[Any, Any, T]) -> T:
+        """Bridge for request handlers, which run on worker threads."""
+        return asyncio.run_coroutine_threadsafe(work, self.loop).result(20)
+
+    def _executable(self) -> str:
+        """The configured browser, else Playwright's own, else whichever Chromium the system has."""
+        configured = self.ctx.settings.browser_executable_path
+        assert self._playwright
+        if configured or Path(self._playwright.chromium.executable_path).exists():
+            return configured
+        return next(filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome"))), "")
+
+    def policy(self, workspace: Workspace) -> Policy:
+        return Policy(self.ctx.settings.browser_extra_domains, demo=workspace.is_demo)
+
+    def cached(self, s, creator_id: int) -> BrowserSession | None:
+        since = utcnow() - timedelta(days=self.ctx.settings.browser_cache_days)
+        return s.scalar(
+            select(BrowserSession)
+            .where(
+                BrowserSession.creator_id == creator_id,
+                BrowserSession.status == "done",
+                BrowserSession.started_at >= since,
+            )
+            .order_by(BrowserSession.id.desc())
+        )
+
+    async def start(self, workspace: Workspace, creator: Creator | None, url: str = "") -> int:
+        if not self.ctx.settings.browser_enabled:
+            raise BrowserError("The browser is turned off on this server (BROWSER_ENABLED)")
+        serve = self.serve
+        if creator and workspace.is_demo:
+            from ..demo.pages import DemoSite
+
+            site = DemoSite(creator)
+            url, serve = site.url, site.page
+        elif creator:
+            url = profile_url(creator.platform, creator.url)
+        policy = self.policy(workspace)
+        if not policy.allows(url):
+            raise BrowserError("That address is not on the browser allowlist")
+        async with self._lock:
+            if len(self.agents) >= MAX_ACTIVE:
+                raise BrowserError(f"{MAX_ACTIVE} sessions are already running. Stop one first.")
+            session_id = await asyncio.to_thread(self._create, workspace.id, creator, url)
+            agent = BrowserAgent(
+                session_id,
+                url,
+                policy,
+                self.ctx.settings.browser_dir / str(session_id),
+                self._save,
+                llm=await asyncio.to_thread(self.ctx.llm, workspace),
+                serve=serve,
+                launch_args=self.launch_args,
+            )
+            self.agents[session_id] = agent
+        agent.task = asyncio.create_task(self._run(agent), name=f"browser-{session_id}")
+        return session_id
+
+    async def _run(self, agent: BrowserAgent) -> None:
+        try:
+            async with self._lock:
+                if not self._playwright:
+                    self._playwright = await async_playwright().start()
+            await agent.run(self._playwright, self._executable())
+        except asyncio.CancelledError:
+            agent.status = "stopped"
+            await self._save(agent)
+        except Exception as exc:
+            log.exception("Browser session %s could not run", agent.id)
+            agent.status, agent.error = "failed", f"The browser could not start ({type(exc).__name__})"
+            await self._save(agent)
+        finally:
+            self.agents.pop(agent.id, None)
+            for viewer in agent.viewers:
+                viewer.offer(agent.state())
+
+    async def control(self, session_id: int, action: str) -> None:
+        agent = self.agents.get(session_id)
+        if not agent:
+            raise BrowserError("This session has already ended")
+        await getattr(agent, action)()
+
+    async def shutdown(self) -> None:
+        tasks = [a.task for a in self.agents.values() if a.task]
+        for agent in list(self.agents.values()):
+            await agent.stop()
+        if tasks:
+            await asyncio.wait(tasks, timeout=8)
+        if self._playwright:
+            with contextlib.suppress(Exception):
+                await self._playwright.stop()
+
+    # Persistence -----------------------------------------------------------------------
+
+    def _create(self, workspace_id: int, creator: Creator | None, url: str) -> int:
+        with self.ctx.db.session() as s:
+            row = BrowserSession(workspace_id=workspace_id, creator_id=creator.id if creator else None, start_url=url)
+            s.add(row)
+            s.flush()
+            who = creator.title if creator else url
+            record(s, workspace_id, "browser", f"Opened a browser session for {who}", session_id=row.id)
+            emit(s, workspace_id, "browser", {"id": row.id})
+            return row.id
+
+    async def _save(self, agent: BrowserAgent) -> None:
+        await asyncio.to_thread(self._write, agent)
+
+    def _write(self, agent: BrowserAgent) -> None:
+        with self.ctx.db.session() as s:
+            row = s.get(BrowserSession, agent.id)
+            if not row:
+                return
+            changed = row.status != agent.status
+            row.status, row.error, row.current_url = agent.status, agent.error, agent.url[:600]
+            row.steps, row.findings = list(agent.steps), dict(agent.findings)
+            if agent.status in FINISHED and not row.ended_at:
+                row.ended_at = utcnow()
+            if changed and row.status == "done" and row.creator_id:
+                self._apply_findings(s, s.get_one(Creator, row.creator_id), agent.findings)
+            if changed:
+                emit(s, row.workspace_id, "browser", {"id": row.id, "status": row.status})
+                if row.status == "needs_human":
+                    record(s, row.workspace_id, "browser", "The browser hit a CAPTCHA and needs a person", "warning",
+                           session_id=row.id)  # fmt: skip
+
+    @staticmethod
+    def _apply_findings(s: Session, creator: Creator, found: dict[str, Any]) -> None:
+        """Fill gaps in the creator's profile. Details already on file are never replaced."""
+        creator.emails = list(dict.fromkeys([*creator.emails, *found["emails"]]))
+        creator.links = list(dict.fromkeys([*creator.links, *found["links"]]))[:60]
+        new = [f for f in ("discord", "twitter", "instagram") if found[f] and not getattr(creator, f)]
+        for field in new:
+            setattr(creator, field, found[field])
+        if not creator.email and creator.emails:
+            creator.email = creator.emails[0]
+            new.append("email")
+        if new:
+            message = f"Added {', '.join(new)} for {creator.title}"
+            record(s, creator.workspace_id, "browser", message, "success", creator_id=creator.id)
+            emit(s, creator.workspace_id, "creator.updated", {"creator_id": creator.id})
+
+    def purge(self, days: int = 90) -> int:
+        """Delete old replay images. Findings stay in the database."""
+        cutoff = utcnow() - timedelta(days=days)
+        with self.ctx.db.session() as s:
+            old = list(s.scalars(select(BrowserSession.id).where(BrowserSession.started_at < cutoff)))
+        folders = [f for i in old if (f := self.ctx.settings.browser_dir / str(i)).is_dir()]
+        for folder in folders:
+            shutil.rmtree(folder, ignore_errors=True)
+        return len(folders)

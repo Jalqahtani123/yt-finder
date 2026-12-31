@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from . import __version__
+from .agents.transcripts import TranscriptFetcher, YouTubeTranscripts
 from .config import Settings
 from .core.crypto import Crypto
 from .core.events import EventBus, attach_bus
@@ -39,6 +40,8 @@ class AppContext:
     # Tests replace these to run the whole app without a network.
     source_factory: Callable[[AppContext, Workspace], DiscoverySource | None] | None = None
     llm_factory: Callable[[AppContext, Workspace], LLMProvider | None] | None = None
+    transcript_factory: Callable[[AppContext, Workspace], TranscriptFetcher] | None = None
+    _captions: YouTubeTranscripts = field(default_factory=YouTubeTranscripts)
 
     @classmethod
     def build(cls, settings: Settings) -> AppContext:
@@ -84,6 +87,15 @@ class AppContext:
         with self.db.session() as s:
             credentials = self.store.credentials(s, workspace.id, name)
         return build_provider(name, credentials, self.http, self.settings.llm_timeout_seconds) if credentials else None
+
+    def transcripts(self, workspace: Workspace) -> TranscriptFetcher:
+        if self.transcript_factory:
+            return self.transcript_factory(self, workspace)
+        if workspace.is_demo:
+            from .demo.source import DemoTranscripts
+
+            return DemoTranscripts(workspace)
+        return self._captions  # shared, so a block is remembered between cycles
 
     def flag(self, workspace: Workspace, name: str) -> bool:
         """Feature toggles: the workspace setting if one was saved, else the environment default."""

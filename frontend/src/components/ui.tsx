@@ -233,7 +233,10 @@ export function Modal({
   const heading = useId();
   useEffect(() => {
     const dialog = ref.current;
-    if (open && dialog && !dialog.open) dialog.showModal();
+    if (!open || !dialog || dialog.open) return;
+    dialog.showModal();
+    // showModal focuses the close button; start in the content instead.
+    dialog.querySelector<HTMLElement>("[data-body] :is(input, select, textarea, button):not(:disabled)")?.focus();
   }, [open]);
   if (!open) return null;
   return (
@@ -259,7 +262,7 @@ export function Modal({
             <X className="size-4" />
           </IconButton>
         </header>
-        <div className="scroll-slim min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div data-body className="scroll-slim min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
       </div>
     </dialog>

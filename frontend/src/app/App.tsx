@@ -9,6 +9,9 @@ import { useAuth } from "../lib/session";
 import Login from "../pages/Login";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
+const Browser = lazy(() => import("../pages/Browser"));
+const Learning = lazy(() => import("../pages/Learning"));
+const Queue = lazy(() => import("../pages/Queue"));
 const Onboarding = lazy(() => import("../pages/Onboarding"));
 
 const client = new QueryClient({
@@ -37,6 +40,9 @@ function Pages() {
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/queue" element={<Queue />} />
+          <Route path="/browser" element={<Browser />} />
+          <Route path="/learning" element={<Learning />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/setup" element={<Navigate to="/" replace />} />
           <Route

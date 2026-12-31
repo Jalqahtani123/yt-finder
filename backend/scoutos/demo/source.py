@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from datetime import timedelta
 
+from ..agents.transcripts import Transcript
 from ..core.clock import utcnow
 from ..db.models import Workspace
 from ..discovery.source import ChannelData, SearchPage, VideoData
@@ -130,6 +131,32 @@ COMMENTS = {
     "pl": ["świetny odcinek jak zawsze", "czekam na następną część", "dzięki za pomoc"],
 }
 BOT_COMMENTS = ["Nice video!!!", "Check my channel", "First", "Nice video!!!", "Promote it on my page", "Nice video!!!"]
+
+
+SPEECH = {
+    "en": "so today we are going to try something a little different and I honestly did not expect it to work "
+    "but by the end you can see why people keep coming back to this one because every small choice matters",
+    "de": "heute probieren wir etwas ganz anderes und ich habe ehrlich nicht erwartet dass es funktioniert aber am "
+    "ende sieht man warum die leute immer wieder zurückkommen weil jede kleine entscheidung wichtig ist",
+    "es": "hoy vamos a probar algo un poco diferente y sinceramente no esperaba que funcionara pero al final se "
+    "entiende por qué la gente siempre vuelve porque cada pequeña decisión importa mucho",
+    "pt": "hoje vamos tentar uma coisa um pouco diferente e sinceramente eu não esperava que funcionasse mas no "
+    "final dá para ver por que as pessoas sempre voltam porque cada pequena escolha importa",
+    "fr": "aujourd'hui on va essayer quelque chose d'un peu différent et honnêtement je ne pensais pas que ça "
+    "marcherait mais à la fin on comprend pourquoi les gens reviennent parce que chaque choix compte",
+    "pl": "dzisiaj spróbujemy czegoś trochę innego i szczerze nie spodziewałem się że to zadziała ale na "
+    "końcu widać dlaczego ludzie zawsze wracają ponieważ każda mała decyzja ma znaczenie",
+}
+
+
+class DemoTranscripts:
+    def __init__(self, workspace: Workspace) -> None:
+        self.source = DemoSource(workspace)
+
+    def fetch(self, video_id: str) -> Transcript | None:
+        language = self.source.channel(video_id.rsplit("-v", 1)[0]).language
+        text = " ".join([SPEECH.get(language, SPEECH["en"])] * 4)
+        return Transcript(text, language, True, len(text.split()) / random.Random(video_id).randrange(110, 190) * 60)
 
 
 class DemoSource:

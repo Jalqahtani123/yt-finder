@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -45,6 +46,7 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
         "encryption_key": Fernet.generate_key().decode(),
         "log_level": "WARNING",
         "scheduler_enabled": False,
+        "browser_executable_path": os.environ.get("BROWSER_EXECUTABLE_PATH", ""),
         **overrides,
     }
     return Settings(_env_file=None, **values)

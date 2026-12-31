@@ -13,7 +13,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
-from .api import auth, dashboard, integrations, onboarding, system
+from .api import auth, browser, creators, dashboard, integrations, learning, onboarding, system
+from .browser.manager import BrowserManager
 from .config import Settings, get_settings
 from .context import AppContext
 from .db.migrate import upgrade
@@ -23,7 +24,7 @@ from .logging_setup import configure_logging
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
-ROUTERS = [auth.router, onboarding.router, dashboard.router, integrations.router, system.router]
+ROUTERS = [module.router for module in (auth, onboarding, dashboard, creators, browser, learning, integrations, system)]
 
 CSP = (
     "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
@@ -44,11 +45,14 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
                 seed_demo(s, context.crypto)
         context.engine = ScoutEngine(context)
         app.state.ctx = context
+        browsers = context.services["browser"] = BrowserManager(context)
+        browsers.recover()
         context.engine.start_thread()
         log.info("ScoutOS %s ready (dry run %s)", __version__, "on" if settings.dry_run else "OFF")
         try:
             yield
         finally:
+            await browsers.shutdown()
             context.engine.shutdown()
             context.close()  # truncates the WAL so the database is a single clean file
 

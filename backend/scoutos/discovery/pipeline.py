@@ -9,13 +9,15 @@ from typing import Any
 
 from sqlalchemy import select
 
-from ..agents.heuristics import heuristic_committee
+from ..agents.committee import run_committee
 from ..agents.schemas import Candidate, Committee
+from ..agents.transcripts import TranscriptsBlocked, analyze
 from ..context import AppContext
 from ..core.activity import record
 from ..core.clock import utcnow
 from ..core.events import emit
-from ..db.models import Creator, CreatorVideo, Query, Workspace
+from ..db.models import AIFeedbackRule, Creator, CreatorVideo, Query, Workspace
+from ..learning import fewshot, rules
 from ..outreach.pricing import estimate_price
 from ..youtube.contacts import parse_contacts
 from .metrics import compute_metrics
@@ -46,12 +48,20 @@ class Pipeline:
         should_stop: Callable[[], bool] = lambda: False,
     ) -> None:
         self.ctx, self.workspace, self.source, self.should_stop = ctx, workspace, source, should_stop
+        self.llm = ctx.llm(workspace)
+        self.transcripts = ctx.transcripts(workspace)
+        self._warned: set[str] = set()
 
     # Stages --------------------------------------------------------------------
 
     def say(self, kind: str, message: str, level: str = "info", **data: Any) -> None:
         with self.ctx.db.session() as s:
             record(s, self.workspace.id, kind, message, level, **data)
+
+    def warn_once(self, topic: str, message: str) -> None:
+        if topic not in self._warned:
+            self._warned.add(topic)
+            self.say("engine", message, "warning")
 
     def run_query(self, query: Query) -> CycleResult:
         where = f" in {query.region}" if query.region else ""
@@ -127,10 +137,89 @@ class Pipeline:
             return "skipped"
         contacts = parse_contacts(channel.description, "\n".join(channel.links), *(v.description for v in videos[:5]))
         candidate = Candidate(channel, videos, metrics, contacts)
-        committee = heuristic_committee(candidate, self.workspace)
+        if blocked := self.apply_filters(candidate, query, source_type):
+            return blocked
+        candidate.speech = self.listen(candidate)
+        if candidate.speech and (blocked := self.apply_filters(candidate, query, source_type)):
+            return blocked
+        committee = self.deliberate(candidate)
         return self.store(candidate, committee, query, source_type)
 
+    def apply_filters(self, candidate: Candidate, query: Query | None, source_type: str) -> str | None:
+        """Hard negatives are checked before any transcript or AI cost."""
+        facts = rules.Facts.of(candidate)
+        with self.ctx.db.session() as s:
+            rule = rules.first_match(rules.active_filters(s, self.workspace.id), facts)
+        if rule:
+            return self.store_filtered(candidate, query, source_type, rule.description, rule)
+        term = next((k for k in self.workspace.exclude_keywords if rules.contains(facts.text, k)), None)
+        if term:
+            return self.store_filtered(
+                candidate, query, source_type, f"Mentions the excluded phrase \u201c{term}\u201d"
+            )
+        return None
+
+    def listen(self, candidate: Candidate) -> dict[str, Any]:
+        try:
+            speech = analyze(candidate.videos, self.transcripts)
+        except TranscriptsBlocked as exc:
+            self.warn_once("transcripts", f"{exc}. Using declared languages until it recovers.")
+            return {}
+        if speech:
+            self.say(
+                "transcript",
+                f"Listened to {speech['samples']} videos by {candidate.channel.title}: "
+                f"{speech['language']}, {speech['confidence']:.0%} confident",
+            )
+        return speech
+
+    def deliberate(self, candidate: Candidate) -> Committee:
+        examples, guidance = {}, []
+        if self.llm:
+            with self.ctx.db.session() as s:
+                examples = fewshot.build_examples(s, self.workspace.id, rules.Facts.of(candidate))
+                guidance = rules.guidance(s, self.workspace.id)
+        committee, problem = run_committee(self.llm, candidate, self.workspace, examples, guidance)
+        if problem:
+            self.warn_once("llm", f"AI scoring failed, so rules scored this batch. {problem}")
+        return committee
+
     # Persistence ---------------------------------------------------------------
+
+    def store_filtered(
+        self,
+        candidate: Candidate,
+        query: Query | None,
+        source_type: str,
+        reason: str,
+        rule: AIFeedbackRule | None = None,
+    ) -> str:
+        channel = candidate.channel
+        with self.ctx.db.session() as s:
+            s.add(
+                Creator(
+                    workspace_id=self.workspace.id,
+                    platform=channel.platform,
+                    platform_id=channel.platform_id,
+                    handle=channel.handle,
+                    title=channel.title,
+                    url=channel.url,
+                    country=channel.country,
+                    subscribers=channel.subscribers,
+                    avg_views=candidate.metrics.avg_views,
+                    shorts_ratio=candidate.metrics.shorts_ratio,
+                    spoken_language=candidate.language,
+                    query_id=query.id if query else None,
+                    source_type=source_type,
+                    status="filtered",
+                    filtered_reason=reason,
+                    filtered_rule_id=rule.id if rule else None,
+                )
+            )
+            if rule and (row := s.get(AIFeedbackRule, rule.id)):
+                row.hits += 1
+            record(s, self.workspace.id, "avoided", f"Avoided {channel.title}. {reason}")
+        return "filtered"
 
     def store(
         self,
