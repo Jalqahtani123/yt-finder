@@ -101,3 +101,12 @@ def settled(page: Page) -> Page:
     page.locator("main :is(h1, h2)").first.wait_for()
     page.locator("main .skeleton").first.wait_for(state="detached")
     return page
+
+
+def until(page: Page, condition: str) -> None:
+    """Wait for a condition on the page. Playwright's own version needs eval, which the app's security policy refuses."""
+    for _ in range(160):
+        if page.evaluate(condition):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"never became true: {condition}")

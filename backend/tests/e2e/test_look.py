@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import DESKTOP, PHONE, ROUTES, settled
+from e2e.conftest import DESKTOP, PHONE, ROUTES, settled, until
 
 THEMES = ("graphite", "paper", "forest", "midnight-ink")
 # When the theme was set and when the first pixel was drawn, both measured by the browser.
@@ -25,7 +25,7 @@ def test_a_saved_theme_is_there_before_the_first_paint(visit, theme):
     page.reload()
     settled(page)
     assert page.evaluate(theme_of) == theme
-    page.wait_for_function("performance.getEntriesByName('first-paint').length > 0")
+    until(page, "performance.getEntriesByName('first-paint').length > 0")
     first_paint = page.evaluate("performance.getEntriesByName('first-paint')[0].startTime")
     assert page.evaluate("window.themeAt") < first_paint
     order = page.evaluate("[...document.head.children].map((node) => node.getAttribute('src') ?? node.rel ?? '')")
@@ -55,7 +55,7 @@ def test_the_system_decides_until_a_theme_is_chosen(visit):
     light, dark = (visit("/settings/appearance", color_scheme=s) for s in ("light", "dark"))
     assert (light.evaluate(theme_of), dark.evaluate(theme_of)) == ("paper", "graphite")
     light.emulate_media(color_scheme="dark")
-    light.wait_for_function(f"{theme_of} === 'graphite'")  # still following
+    until(light, f"{theme_of} === 'graphite'")  # still following
     chosen = visit("/settings/appearance", color_scheme="light", storage={"scoutos.theme": "forest"})
     chosen.emulate_media(color_scheme="dark")
     chosen.wait_for_timeout(200)
