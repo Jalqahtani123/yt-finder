@@ -9,7 +9,7 @@ on:
       - backend/scoutos_sidecar.*
       - backend/uv.lock
       - scripts/make_latest_json.py
-      - scripts/test_windows_installer.ps1
+      - scripts/test_*_*.*
       - .github/workflows/desktop-release.yml
   workflow_dispatch:
 permissions:
@@ -107,6 +107,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test_windows_installer.ps1 -Folder out
+      - name: Let it update itself on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test_windows_update.ps1
       - name: Open and close it on Linux
         if: runner.os == 'Linux'
         run: ./scripts/test_linux_installer.sh out

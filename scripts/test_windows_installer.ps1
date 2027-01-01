@@ -59,6 +59,10 @@ Write-Host '== msi'
 $msi = (Get-ChildItem $Folder -Filter '*.msi').FullName
 $done = Start-Process msiexec "/i `"$msi`" /qn /norestart /l*v msi.log" -Wait -PassThru
 if ($done.ExitCode -ne 0) { Get-Content msi.log -Tail 40; Stop-Test "msiexec ended with $($done.ExitCode)" }
-Test-App (Join-Path $env:ProgramFiles 'ScoutOS\scoutos-desktop.exe')
+# It goes to Program Files, or to the folder of an earlier installation.
+$place = (Select-String -Path msi.log -Pattern 'Property\(S\): INSTALLDIR = (.+)' | Select-Object -Last 1).Matches.Groups[1].Value.Trim()
+Test-App (Join-Path $place 'scoutos-desktop.exe')
 if (-not (Get-Data).StartsWith($before.Substring(0, 64))) { Stop-Test 'the encryption key changed' }
+Start-Process msiexec "/x `"$msi`" /qn /norestart" -Wait
+if ((Get-Data).Length -ne $before.Length) { Stop-Test 'removing the msi changed the data' }
 Write-Host 'All good'
