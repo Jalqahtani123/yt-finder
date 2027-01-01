@@ -61,13 +61,33 @@ docker run -d --name scoutos --init --restart unless-stopped \
 
 ### ZimaOS and CasaOS
 
-Choose **Install a customized app, Import** and pick [`docker-compose.zimaos.yml`](docker-compose.zimaos.yml). The normal Compose file does not work there, because those screens do not fill in values like `${SCOUTOS_DATA:-./data}`.
+Choose **Install a customized app, Import** and paste [`docker-compose.zimaos.yml`](docker-compose.zimaos.yml). Use that file, not the normal one: those screens do not fill in values like `${SCOUTOS_DATA:-./data}`.
+
+It downloads a finished image, so that image has to exist first. Once, before the first install:
+
+1. **Publish it.** The repository's owner pushes the tag: `git tag v1.1.0 && git push origin v1.1.0`. Wait until *Publish Docker image* is done under **Actions**.
+2. **Make it public.** On GitHub, open your profile, **Packages, scoutos, Package settings, Change visibility, Public**.
+3. **Check that your server can get it.** In a terminal on the server: `sudo docker pull ghcr.io/<owner>/scoutos:latest`. If that works, the import works.
+
+**"Failure to download app resources" or `ghcr.1panel.live: no such host`** both mean that the image could not be downloaded. ZimaOS users [report](https://community.zimaspace.com/t/european-users-blocked-by-forced-chinese-docker-mirrors-on-zimaos/8073) that it tries such a mirror after the normal download fails, so check steps 1 and 2 first. If the image is public and step 3 still fails, either:
+
+- **Use Docker Hub**, if the owner [publishes there too](docs/RELEASING.md#optional-docker-hub): change the `image:` line to `docker.io/<account>/scoutos:latest`.
+- **Build it on the server.** This needs nothing from `ghcr.io`, and no published image:
+
+  ```sh
+  sudo docker build -t ghcr.io/<owner>/scoutos:latest https://github.com/<owner>/<repository>.git
+  curl -fsSL https://raw.githubusercontent.com/<owner>/<repository>/main/docker-compose.zimaos.yml | sudo docker compose -f - up -d
+  ```
+
+- **Remove the mirror.** `sudo grep -rn 1panel /etc/docker /etc/containerd` shows whether it is set there. Make a copy of that file, take the mirror out, and run `sudo systemctl restart docker`, which restarts your other apps too.
 
 To update, open the app's settings and install it again with the same values, or use a terminal:
 
 ```sh
 cd /var/lib/casaos/apps/scoutos && sudo docker compose pull && sudo docker compose up -d
 ```
+
+If you built it on the server, run the two build commands again instead.
 
 ## Find something
 

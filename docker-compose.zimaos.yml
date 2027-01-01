@@ -1,6 +1,11 @@
-# For ZimaOS and CasaOS: choose "Install a customized app", then Import, and paste or pick this file.
-# Those screens do not fill in variables, so every value here is a plain one. Change them in the app's settings.
-# With Docker Compose on any other computer, use docker-compose.yml.
+# ScoutOS for ZimaOS and CasaOS: choose "Install a customized app", then Import, and paste this whole file.
+# Every value is a plain one, because those screens do not fill in variables. On other computers use docker-compose.yml.
+#
+# BEFORE THE FIRST INSTALL, once, by the owner of the repository: push the tag v1.1.0, wait for "Publish Docker image" to
+# finish, and make the package public (docs/RELEASING.md). Until then every install fails with "failure to download".
+#
+# IF THIS SERVER CANNOT REACH ghcr.io, build ScoutOS on it instead. In a terminal, as one line:
+# sudo docker build -t ghcr.io/jalqahtani123/scoutos:latest https://github.com/jalqahtani123/yt-finder.git && curl -fsSL https://raw.githubusercontent.com/jalqahtani123/yt-finder/main/docker-compose.zimaos.yml | sudo docker compose -f - up -d
 name: scoutos
 services:
   scoutos:
@@ -22,7 +27,6 @@ services:
       DATA_DIR: /data
       PUID: "1000"
       PGID: "1000"
-      SCOUTOS_IMAGE: ghcr.io/jalqahtani123/scoutos:latest # so that Settings shows the right way to update
     extra_hosts:
       - host.docker.internal:host-gateway # reach Ollama on the same machine
     x-casaos:

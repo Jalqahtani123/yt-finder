@@ -20,6 +20,25 @@ Then open the repository's **Settings, Secrets and variables, Actions** and add:
 
 Without these, the installers still work. Settings then links to the download page instead of updating in place.
 
+## Once: the Docker image
+
+Installing by pasting into ZimaOS, and `docker run`, download the image from GitHub's registry. They work after these three steps:
+
+1. **Push the first tag:** `git tag v1.1.0 && git push origin v1.1.0`. Wait until *Publish Docker image* is done under **Actions**.
+2. **Make the package public.** It starts private. Open your GitHub profile, **Packages, scoutos, Package settings, Change visibility, Public**. This cannot be undone for a package, and is needed only once.
+3. **Try it from the server:** `sudo docker pull ghcr.io/<owner>/scoutos:latest`. If this fails although the package is public, for example with `ghcr.1panel.live: no such host`, the server cannot reach `ghcr.io`. Publish to Docker Hub as below, or see [ZimaOS and CasaOS](../README.md#zimaos-and-casaos) for building on the server and removing the mirror.
+
+### Optional: Docker Hub
+
+Some home servers reach Docker Hub but not `ghcr.io`. To publish there as well, create an access token with read and write access in your Docker Hub account, and add two secrets to the repository:
+
+| Secret | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | your Docker Hub account name |
+| `DOCKERHUB_TOKEN` | the access token |
+
+Every release is then also at `docker.io/<account>/scoutos`. In `docker-compose.zimaos.yml`, change the `image:` line to that address. Without the secrets this step is skipped. If you add them after a release, open its *Publish Docker image* run and choose **Re-run all jobs**.
+
 ## Every release
 
 1. Change the version in `backend/pyproject.toml`, `backend/scoutos/__init__.py`, `frontend/package.json` and `desktop/src-tauri/Cargo.toml`. Run `uv lock` in `backend`, `npm install` in `frontend` and `cargo check` in `desktop/src-tauri`. A test checks that all four match.
@@ -27,8 +46,6 @@ Without these, the installers still work. Settings then links to the download pa
 3. Push a tag with the same version: `git tag v1.2.0 && git push origin v1.2.0`.
 
 Two workflows run. One publishes the Docker image for amd64 and arm64. The other builds the Windows and Linux installers, installs and opens them, and publishes the release with `latest.json` once every file is in place. A tag such as `v1.2.0-beta1` becomes a pre-release, which installed apps are not offered.
-
-The first time, open the package on GitHub and make it public, or nobody else can get the Docker image.
 
 ## Building the desktop app yourself
 

@@ -81,11 +81,11 @@ jobs:
           pwsh ./install.ps1
           pwsh ./update.ps1
           [ "$(sudo ls "$SCOUTOS_DATA/backups" | grep -c '\.db$')" -ge 2 ]
-      - name: Run the ZimaOS file
+      - name: Build from the address and run the ZimaOS file, as its comment says
         run: |
           docker compose down
-          docker tag scoutos:latest ghcr.io/jalqahtani123/scoutos:latest
-          docker compose -f docker-compose.zimaos.yml up -d --wait --wait-timeout 120 --pull never
+          docker build -t ghcr.io/jalqahtani123/scoutos:latest "https://github.com/$GITHUB_REPOSITORY.git#$GITHUB_SHA"
+          docker compose -f - up -d --wait --wait-timeout 120 --pull never < docker-compose.zimaos.yml
           curl -fs http://localhost:8088/api/health
           sudo test -f /DATA/AppData/scoutos/data/.encryption_key
   windows-scripts:

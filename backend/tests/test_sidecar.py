@@ -143,10 +143,15 @@ def test_zimaos_file_is_plain_and_matches_the_normal_one():
     """ZimaOS imports the file as it is, without filling in variables."""
     plain = (ROOT / "docker-compose.zimaos.yml").read_text("utf-8")
     normal = (ROOT / "docker-compose.yml").read_text("utf-8")
-    assert "$" not in plain
+    assert "$" not in plain and "SCOUTOS_IMAGE" not in plain
     assert "- /DATA/AppData/scoutos/data:/data" in plain and 'PUID: "1000"' in plain and 'PGID: "1000"' in plain
     for shared in ("shm_size: 256m", "stop_grace_period: 30s", "init: true", "host.docker.internal:host-gateway"):
         assert shared in plain and shared in normal
+    for setting in ("HOST: 0.0.0.0", 'PORT: "8088"', "DATA_DIR: /data"):
+        assert setting in plain
+    # The published image says by itself that it is one, and building it needs nothing from ghcr.io.
+    assert "build-args: SCOUTOS_IMAGE=" in (ROOT / ".github/workflows/docker-publish.yml").read_text("utf-8")
+    assert "from=ghcr.io" not in (ROOT / "Dockerfile").read_text("utf-8").lower()
     assert plain.split("\nx-casaos:")[1] == normal.split("\nx-casaos:")[1]
 
 
