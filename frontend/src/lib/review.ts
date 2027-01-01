@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api } from "./api";
 import { t } from "./i18n";
@@ -8,34 +8,43 @@ import type { Entity } from "./types";
 export type Action = "approve" | "strong_approve" | "reject" | "ban" | "skip";
 const DONE = { approve: "queue.approved", strong_approve: "queue.approved", reject: "queue.rejected", ban: "queue.banned", skip: "queue.skipped" } as const;
 
-/** Decisions on one entity, shared by the queue and the map. */
-export function useEntityReview(onDecided?: (entity: Entity) => void) {
+/** What a creator and every other result have in common. */
+export type Reviewable = Pick<Entity, "id" | "title" | "url" | "ai_score"> & { status: string };
+
+const refresh = (client: QueryClient, path: string) => {
+  for (const name of [path, "dashboard", "learning", "outreach"]) void client.invalidateQueries({ queryKey: [name] });
+};
+
+/** Decisions on one result, shared by the queues and the map. */
+export function useReview<T extends Reviewable>(path: "creators" | "entities", onDecided?: (item: T) => void) {
   const client = useQueryClient();
-  const navigate = useNavigate();
-  const refresh = () => {
-    for (const name of ["entities", "dashboard", "learning", "outreach"]) void client.invalidateQueries({ queryKey: [name] });
-  };
   const undo = useMutation({
-    mutationFn: (entity: Entity) => api.post(`/entities/${entity.id}/undo`),
-    onSuccess: (_, entity) => toast(t("queue.undone", { name: entity.title }), "info"),
+    mutationFn: (item: T) => api.post(`/${path}/${item.id}/undo`),
+    onSuccess: (_, item) => toast(t("queue.undone", { name: item.title }), "info"),
     onError: toastError,
-    onSettled: refresh,
+    onSettled: () => refresh(client, path),
   });
   const decide = useMutation({
-    mutationFn: ({ entity, ...body }: { entity: Entity; action: Action; reason?: string; note?: string }) => api.post<Entity>(`/entities/${entity.id}/feedback`, body),
-    onMutate: ({ entity }) => onDecided?.(entity),
-    onSuccess: (_, { entity, action }) => toast(t(DONE[action], { name: entity.title }), "good", { label: t("common.undo"), run: () => undo.mutate(entity) }),
+    mutationFn: ({ item, ...body }: { item: T; action: Action; reason?: string; note?: string }) => api.post(`/${path}/${item.id}/feedback`, body),
+    onMutate: ({ item }) => onDecided?.(item),
+    onSuccess: (_, { item, action }) => toast(t(DONE[action], { name: item.title }), "good", { label: t("common.undo"), run: () => undo.mutate(item) }),
     onError: toastError,
-    onSettled: refresh,
+    onSettled: () => refresh(client, path),
   });
-  const draft = useMutation({
+  return { decide, undo };
+}
+
+/** Start an email to an approved result. */
+export function useDraft() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  return useMutation({
     mutationFn: (entity: Entity) => api.post<{ creator_id: number }>(`/entities/${entity.id}/draft`),
     onSuccess: ({ creator_id }, entity) => {
       toast(t("entities.drafted", { name: entity.title }));
-      refresh();
+      refresh(client, "entities");
       void navigate(`/outreach?creator=${creator_id}`);
     },
     onError: toastError,
   });
-  return { decide, undo, draft };
 }

@@ -19,7 +19,7 @@ import { onServerEvent } from "../lib/events";
 import { ago, whole } from "../lib/format";
 import { t } from "../lib/i18n";
 import { canRun, isActive, usePlugins, useRuns, useStartRun } from "../lib/plugins";
-import { useEntityReview } from "../lib/review";
+import { useDraft, useReview } from "../lib/review";
 import { useCan } from "../lib/session";
 import type { Entity, EntityKind, MapPin, PluginItem, PluginRun } from "../lib/types";
 
@@ -133,7 +133,8 @@ function Drawer({ pin, onClose }: { pin: MapPin; onClose: () => void }) {
   const canReview = useCan("REVIEWER");
   const checking = pin.status === "scanning";
   const { data: entity, error, refetch } = useQuery({ queryKey: ["entities", "one", String(pin.id)], queryFn: () => api.get<Entity>(`/entities/${pin.id}`), enabled: !checking });
-  const { decide, undo, draft } = useEntityReview();
+  const { decide, undo } = useReview<Entity>("entities");
+  const draft = useDraft();
   const [rejecting, setRejecting] = useState(false);
   const panel = useRef<HTMLElement>(null);
   useSetCurrent(entity?.ref, entity?.title, entity?.entity_type);
@@ -210,7 +211,7 @@ function Drawer({ pin, onClose }: { pin: MapPin; onClose: () => void }) {
         <footer className="flex flex-wrap gap-2 border-t border-line p-3">
           {open ? (
             <>
-              <Button variant="good" className="flex-1" icon={<Check className="size-4" />} disabled={decide.isPending} onClick={() => decide.mutate({ entity, action: "approve" })}>
+              <Button variant="good" className="flex-1" icon={<Check className="size-4" />} disabled={decide.isPending} onClick={() => decide.mutate({ item: entity, action: "approve" })}>
                 {t("queue.approve")}
               </Button>
               <Button variant="danger" className="flex-1" icon={<X className="size-4" />} disabled={decide.isPending} onClick={() => setRejecting(true)}>
@@ -237,7 +238,7 @@ function Drawer({ pin, onClose }: { pin: MapPin; onClose: () => void }) {
           reasons={REASON_CHOICES}
           onClose={() => setRejecting(false)}
           onSubmit={(rejection) => {
-            decide.mutate({ entity, ...rejection });
+            decide.mutate({ item: entity, ...rejection });
             setRejecting(false);
           }}
         />
