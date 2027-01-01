@@ -43,7 +43,7 @@ $entry = @{ url = 'http://127.0.0.1:8777/setup.exe'; signature = (Get-Content "$
 @{ version = '99.0.0'; platforms = @{ 'windows-x86_64' = $entry } } | ConvertTo-Json -Depth 5 | Set-Content "$web\latest.json"
 $server = Start-Process python "-m http.server 8777 --bind 127.0.0.1 --directory `"$web`"" -PassThru -WindowStyle Hidden
 
-if (Test-Path $data) { Remove-Item $data -Recurse -Force } # made by the installer test just before this one
+if (Test-Path $data) { Stop-Test "$data already exists, and this test would change it" }
 Start-Process $setup.FullName '/S' -Wait
 $app = Start-Process (Join-Path $env:LOCALAPPDATA 'ScoutOS\scoutos-desktop.exe') -PassThru
 Wait-Until { (Get-Health) -eq 'ok' } 90 'the server did not answer'
@@ -56,7 +56,13 @@ $key = Get-Content (Join-Path $data '.encryption_key')
 
 Write-Host '== updating'
 Invoke-RestMethod http://127.0.0.1:8088/api/updates/install -Method Post -WebSession $me | Out-Null
-Wait-Until { $app.Refresh(); $app.HasExited } 90 'the old app did not close'
+$shown = ''
+Wait-Until {
+    try { $now = (Invoke-RestMethod http://127.0.0.1:8088/api/updates -WebSession $me -TimeoutSec 2).progress | ConvertTo-Json -Compress } catch { $now = 'stopped' }
+    if ($now -ne $script:shown) { Write-Host (Get-Date -Format HH:mm:ss.f) $now; $script:shown = $now }
+    if ($now -match '"(failed|current)"') { Stop-Test 'the update was not installed' }
+    $app.Refresh(); $app.HasExited
+} 90 'the old app did not close'
 Wait-Until { (Get-Health) -eq 'ok' } 120 'the app did not come back'
 $new = @(Get-Process scoutos-desktop)
 if ($new.Count -ne 1 -or $new[0].Id -eq $app.Id) { Stop-Test "there are $($new.Count) windows" }

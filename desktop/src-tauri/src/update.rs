@@ -1,9 +1,14 @@
 //! Replaces the program with a newer, signed one. The data folder is never involved.
 
+use std::time::Duration;
+
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::{server, splash, Shell};
+
+/// For the whole download. Without one, a connection that goes quiet would block updates until a restart.
+const LIMIT: Duration = Duration::from_secs(30 * 60);
 
 /// Only builds made with a signing key can check that an update is genuine. See docs/RELEASING.md.
 pub fn configured(app: &AppHandle) -> bool {
@@ -33,7 +38,8 @@ pub fn install(app: &AppHandle) {
 }
 
 async fn run(app: &AppHandle) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-    let Some(update) = app.updater()?.check().await? else { return Ok(false) };
+    let updater = app.updater_builder().timeout(LIMIT).build()?;
+    let Some(update) = updater.check().await? else { return Ok(false) };
     let (mut done, mut shown) = (0, 0);
     // The signature is checked here, before anything is stopped or replaced.
     let file = update
