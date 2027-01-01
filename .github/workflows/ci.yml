@@ -28,7 +28,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run playwright install --with-deps --only-shell chromium
-      - run: uv run pytest
+      - run: uv run pytest --durations=10
   frontend:
     runs-on: ubuntu-latest
     defaults:

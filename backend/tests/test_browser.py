@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import http.server
+import os
 import threading
 import time
 
@@ -8,6 +10,7 @@ import pytest
 from conftest import PASSWORD, make_settings
 from fastapi.testclient import TestClient
 from helpers import add_creator
+from playwright.async_api import async_playwright
 from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
 
@@ -50,6 +53,23 @@ def test_url_helpers():
     assert unwrap("https://www.youtube.com/redirect?event=x&q=https%3A%2F%2Fa.example%2F") == "https://a.example/"
     assert profile_url("twitch", "https://twitch.tv/a") == "https://twitch.tv/a/about"
     assert profile_url("youtube", "https://youtube.com/@a/") == "https://youtube.com/@a"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def loaded_browser():
+    """Load Playwright and Chromium from disk once, outside the time limits below.
+
+    Right after they are installed, as on every CI run, the first launch can take longer than a whole session.
+    """
+
+    async def launch() -> None:
+        async with async_playwright() as p:
+            path = os.environ.get("BROWSER_EXECUTABLE_PATH") or None
+            browser = await p.chromium.launch(executable_path=path, timeout=120_000)
+            await (await browser.new_page()).goto("about:blank")
+            await browser.close()
+
+    asyncio.run(launch())
 
 
 @pytest.fixture
