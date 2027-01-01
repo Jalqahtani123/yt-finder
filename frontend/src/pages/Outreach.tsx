@@ -24,7 +24,7 @@ export default function Outreach() {
         onChange={(id) => setParams(id === "pipeline" ? {} : { tab: id })}
         items={(Object.keys(TABS) as Tab[]).map((id) => ({ id, label: t(`outreach.tabs.${id}`) }))}
       />
-      <div className="mt-4 grid gap-4">
+      <div className="mt-4 grid gap-(--card-gap)">
         <Current />
       </div>
     </>

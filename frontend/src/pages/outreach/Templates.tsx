@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import { Badge, Button, Empty, Field, IconButton, Input, LoadError, Modal, PageSkeleton, Panel, Select, Switch } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Empty, LoadError } from "../../components/Empty";
+import { Badge, Bar, Button, Field, IconButton, Input, PageSkeleton, Panel, Select, Switch } from "../../components/ui";
 import { api } from "../../lib/api";
 import { percent } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -30,8 +32,8 @@ function Form({ template, placeholders, onClose }: { template?: PitchTemplate; p
   };
   return (
     <Modal open wide onClose={onClose} title={t(template ? "outreach.templates.edit" : "outreach.templates.new")} footer={<Button type="submit" form="template" variant="primary" busy={change.isPending}>{t("common.save")}</Button>}>
-      <form id="template" onSubmit={submit} className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form id="template" onSubmit={submit} className="grid gap-(--card-gap)">
+        <div className="grid gap-(--card-gap) sm:grid-cols-2">
           <Field label={t("outreach.templates.name")}>{(id) => <Input id={id} required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}</Field>
           <Field label={t("outreach.templates.kind")}>
             {(id) => (
@@ -50,9 +52,9 @@ function Form({ template, placeholders, onClose }: { template?: PitchTemplate; p
           {(id) => <textarea ref={area} id={id} required minLength={10} rows={11} className="control scroll-slim" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />}
         </Field>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13px] text-muted">{t("outreach.templates.placeholders")}</span>
+          <span className="text-sm text-ink-secondary">{t("outreach.templates.placeholders")}</span>
           {placeholders.map((name) => (
-            <button key={name} type="button" onClick={() => insert(name)} className="rounded border border-line bg-sunken px-1.5 py-0.5 font-mono text-xs text-muted hover:border-line-strong hover:text-ink">
+            <button key={name} type="button" onClick={() => insert(name)} className="rounded border border-line bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink-secondary hover:border-line-strong hover:text-ink">
               {name}
             </button>
           ))}
@@ -77,18 +79,18 @@ export function Templates() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-[13px] text-muted">
+        <p className="max-w-2xl text-sm text-ink-secondary">
           {t("outreach.templates.hint")} {verdict}
         </p>
         {canEdit && <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>{t("outreach.templates.new")}</Button>}
       </div>
-      {!data.items.length && <Panel><Empty title={t("outreach.templates.empty")}>{t("outreach.templates.emptyHelp")}</Empty></Panel>}
+      {!data.items.length && <Panel><Empty mark="envelope-fold" title={t("outreach.templates.empty")} action={canEdit && <Button variant="primary" onClick={() => setEditing("new")}>{t("outreach.templates.new")}</Button>}>{t("outreach.templates.emptyHelp")}</Empty></Panel>}
       {KINDS.filter((kind) => data.items.some((item) => item.kind === kind)).map((kind) => (
         <section key={kind}>
-          <h2 className="mb-2 text-sm font-semibold">{t(`outreach.templates.kinds.${kind}`)}</h2>
-          <div className="grid gap-4 md:grid-cols-2">
+          <h2 className="mb-2 text-base font-semibold">{t(`outreach.templates.kinds.${kind}`)}</h2>
+          <div className="grid gap-(--card-gap) md:grid-cols-2">
             {data.items.filter((item) => item.kind === kind).map((item) => (
-              <article key={item.id} className="flex min-w-0 flex-col rounded-lg border border-line bg-surface p-4">
+              <article key={item.id} className="flex min-w-0 flex-col rounded-lg border border-line bg-surface p-(--card-p)">
                 <header className="flex items-center gap-2">
                   <h3 className="min-w-0 flex-1 truncate font-medium">{item.name}</h3>
                   {!item.active && <Badge>{t("outreach.templates.paused")}</Badge>}
@@ -100,27 +102,25 @@ export function Templates() {
                     </>
                   )}
                 </header>
-                <p className="mt-2 text-[13px] font-medium">{item.subject}</p>
-                <p className="mt-1 mb-4 line-clamp-5 flex-1 text-[13px] whitespace-pre-line text-muted">{item.body}</p>
+                <p className="mt-2 text-sm font-medium">{item.subject}</p>
+                <p className="mt-1 mb-4 line-clamp-5 flex-1 text-sm whitespace-pre-line text-ink-secondary">{item.body}</p>
                 {kind === "initial" && (
                   <>
-                    <dl className="flex gap-6 text-[13px]">
+                    <dl className="flex gap-6 text-sm">
                       {([["sends", item.sends], ["replyRate", rate(item.reply_rate)], ["positiveRate", rate(item.positive_rate)]] as const).map(([key, value]) => (
                         <div key={key}>
-                          <dt className="text-muted">{t(`outreach.templates.${key}`)}</dt>
-                          <dd className="font-medium tabular-nums">{value}</dd>
+                          <dt className="text-ink-secondary">{t(`outreach.templates.${key}`)}</dt>
+                          <dd className="font-medium tnum">{value}</dd>
                         </div>
                       ))}
                     </dl>
                     {item.win_chance !== null && (
                       <div className="mt-3">
-                        <div className="flex justify-between text-[13px]">
-                          <span className="text-muted">{t("outreach.templates.win")}</span>
-                          <span className="tabular-nums">{percent(item.win_chance)}</span>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-ink-secondary">{t("outreach.templates.win")}</span>
+                          <span className="tnum">{percent(item.win_chance)}</span>
                         </div>
-                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sunken">
-                          <div className="h-full rounded-full bg-(--series-1)" style={{ width: percent(item.win_chance, 1) }} />
-                        </div>
+                        <Bar className="mt-1.5" share={item.win_chance} />
                       </div>
                     )}
                   </>

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, Ban, Bot, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Eye, Hand, Lock, Mail, MessageCircle, MousePointerClick, Pause, Play, ShieldQuestion, Square } from "lucide-react";
+import { ArrowRight, Ban, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Eye, Hand, Lock, Mail, MessageCircle, MessageCircleReply, MousePointerClick, Pause, Play, ShieldQuestion, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AiCursor, AskBox, Highlight, usePointing, VIEW, YourCursor, type Spot } from "../components/CoBrowse";
 import { PageHeader } from "../components/Shell";
-import { Badge, Button, Empty, IconButton, Input, LoadError, PageSkeleton, Panel, Skeleton } from "../components/ui";
+import { Empty, LoadError } from "../components/Empty";
+import { Badge, Button, Disclosure, IconButton, Input, PageSkeleton, Panel, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
 import { typeName } from "../lib/entities";
 import { ago, clock } from "../lib/format";
@@ -16,21 +17,21 @@ import { toast, toastError } from "../lib/toast";
 import type { BrowserDetail, BrowserStatus, BrowserStep, BrowserSummary, Creator, Entity, Found, PagePoint } from "../lib/types";
 
 const FINISHED: BrowserStatus[] = ["done", "stopped", "failed"];
-const TONE = { starting: "neutral", running: "accent", paused: "warn", human: "accent", needs_human: "warn", listening: "good", done: "good", stopped: "neutral", failed: "bad" } as const;
+const TONE = { starting: "neutral", running: "accent", paused: "warning", human: "accent", needs_human: "warning", listening: "positive", done: "positive", stopped: "neutral", failed: "danger" } as const;
 const ICON: Record<BrowserStep["kind"], ReactNode> = {
   navigate: <ArrowRight className="size-4" />,
   look: <Eye className="size-4" />,
   click: <MousePointerClick className="size-4" />,
-  found: <Mail className="size-4 text-good" />,
-  captcha: <ShieldQuestion className="size-4 text-warn" />,
+  found: <Mail className="size-4 text-positive" />,
+  captcha: <ShieldQuestion className="size-4 text-warning" />,
   human: <Hand className="size-4 text-accent" />,
-  blocked: <Ban className="size-4 text-bad" />,
-  error: <CircleAlert className="size-4 text-bad" />,
+  blocked: <Ban className="size-4 text-danger" />,
+  error: <CircleAlert className="size-4 text-danger" />,
   ask: <MessageCircle className="size-4 text-accent" />,
-  answer: <Bot className="size-4 text-(--series-2)" />,
-  done: <CircleCheck className="size-4 text-good" />,
+  answer: <MessageCircleReply className="size-4 text-warning" />,
+  done: <CircleCheck className="size-4 text-positive" />,
   stopped: <Square className="size-4" />,
-  failed: <CircleAlert className="size-4 text-bad" />,
+  failed: <CircleAlert className="size-4 text-danger" />,
 };
 
 const StatusBadge = ({ status }: { status: BrowserStatus }) => <Badge tone={TONE[status]}>{t(`browser.statuses.${status}`)}</Badge>;
@@ -94,7 +95,7 @@ function Frame({ url, image, box, status, onAct, onPoint, onRest, rest, points =
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-surface">
       <div className="flex h-11 items-center gap-2.5 border-b border-line px-3">
-        <span className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-sunken px-2.5 py-1 font-mono text-xs text-muted">
+        <span className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-sunken px-2.5 py-1 font-mono text-xs text-ink-secondary">
           <Lock className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{url}</span>
         </span>
@@ -147,11 +148,11 @@ function ThoughtLog({ steps, current, onPick }: { steps: BrowserStep[]; current?
             type="button"
             disabled={!onPick}
             onClick={() => onPick?.(step.n)}
-            className={clsx("flex w-full gap-2.5 px-4 py-2.5 text-left text-[13px] disabled:cursor-default", onPick && "hover:bg-sunken", current === step.n && "bg-sunken")}
+            className={clsx("flex w-full gap-2.5 row text-start disabled:cursor-default", onPick && "hover:bg-sunken", current === step.n && "bg-sunken")}
           >
-            <span className="mt-px shrink-0 text-faint">{ICON[step.kind]}</span>
+            <span className="mt-px shrink-0 text-ink-muted">{ICON[step.kind]}</span>
             <span className="min-w-0 flex-1 break-words">{step.text}</span>
-            <time className="shrink-0 font-mono text-xs leading-5 text-faint" dateTime={step.at}>
+            <time className="tnum shrink-0 text-xs leading-5 text-ink-muted" dateTime={step.at}>
               {clock(step.at)}
             </time>
           </button>
@@ -164,9 +165,9 @@ function ThoughtLog({ steps, current, onPick }: { steps: BrowserStep[]; current?
 function Findings({ findings }: { findings: BrowserSummary["findings"] }) {
   const rows = [...(findings.emails ?? []), findings.discord, findings.twitter && `x.com/${findings.twitter}`, findings.instagram && `instagram.com/${findings.instagram}`, findings.phone].filter(Boolean);
   return (
-    <div className="px-4 py-3 text-[13px]">
+    <div className="row">
       <h3 className="font-semibold">{t("browser.findings")}</h3>
-      {rows.length ? rows.map((row) => <p key={row} className="mt-1 break-all">{row}</p>) : <p className="mt-1 text-muted">{t("browser.nothingFound")}</p>}
+      {rows.length ? rows.map((row) => <p key={row} className="mt-1 break-all">{row}</p>) : <p className="mt-1 text-ink-secondary">{t("browser.nothingFound")}</p>}
     </div>
   );
 }
@@ -175,7 +176,7 @@ const subjectOf = (session: Pick<BrowserSummary, "creator" | "entity">) =>
   session.creator ? { title: session.creator.title, to: `/queue?creator=${session.creator.id}` } : session.entity ? { title: session.entity.title, to: `/queue?type=${session.entity.entity_type}&entity=${session.entity.id}` } : null;
 
 const Split = ({ main, side, subject }: { main: ReactNode; side: ReactNode; subject: ReturnType<typeof subjectOf> }) => (
-  <div className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
+  <div className="grid gap-(--card-gap) grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
     <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">{main}</div>
     <div className="relative">
       <Panel
@@ -183,7 +184,7 @@ const Split = ({ main, side, subject }: { main: ReactNode; side: ReactNode; subj
         title={t("browser.log")}
         actions={
           subject && (
-            <Link to={subject.to} className="max-w-36 truncate text-[13px] text-accent hover:underline">
+            <Link to={subject.to} className="max-w-36 truncate text-sm text-accent hover:underline">
               {subject.title}
             </Link>
           )
@@ -235,7 +236,7 @@ function Live({ session }: { session: BrowserSummary }) {
             points={askable ? pointing.points : []}
             cursor={cursor && !person && <AiCursor cursor={cursor} paused={status === "paused"} />}
           >
-            <span className="absolute inset-0 grid place-items-center text-muted" role="status">
+            <span className="absolute inset-0 grid place-items-center text-ink-secondary" role="status">
               {t("browser.connecting")}
             </span>
           </Frame>
@@ -247,14 +248,14 @@ function Live({ session }: { session: BrowserSummary }) {
               {button("stop", t(status === "listening" ? "browser.close" : "browser.stop"), <Square className="size-3.5" />)}
               {hands && (
                 <form
-                  className="ml-auto flex gap-2 max-sm:w-full"
+                  className="ms-auto flex gap-2 max-sm:w-full"
                   onSubmit={(event) => {
                     event.preventDefault();
                     if (text) send({ type: "text", text });
                     setText("");
                   }}
                 >
-                  <Input className="h-8" value={text} placeholder={t("browser.typeHere")} aria-label={t("browser.typeHere")} onChange={(event) => setText(event.target.value)} />
+                  <Input value={text} placeholder={t("browser.typeHere")} aria-label={t("browser.typeHere")} onChange={(event) => setText(event.target.value)} />
                   <Button size="sm" type="submit">
                     {t("browser.send")}
                   </Button>
@@ -265,8 +266,8 @@ function Live({ session }: { session: BrowserSummary }) {
               )}
             </div>
           )}
-          {hands && <p className="text-[13px] text-muted">{t(status === "needs_human" ? "browser.captchaHint" : "browser.humanHint")}</p>}
-          {askable && <p className="text-[13px] text-muted">{t("browser.pointHint")}</p>}
+          {hands && <p className="text-sm text-ink-secondary">{t(status === "needs_human" ? "browser.captchaHint" : "browser.humanHint")}</p>}
+          {askable && <p className="text-sm text-ink-secondary">{t("browser.pointHint")}</p>}
         </>
       }
       side={
@@ -315,7 +316,7 @@ function Replay({ id, onAgain }: { id: number; onAgain: (target: Target) => void
       main={
         <>
           <Frame url={current?.url ?? data.current_url} image={image} box={current?.box} status={<StatusBadge status={data.status} />}>
-            <span className="absolute inset-0 grid place-items-center px-6 text-center text-muted">{data.error || t("browser.noShot")}</span>
+            <span className="absolute inset-0 grid place-items-center px-6 text-center text-ink-secondary">{data.error || t("browser.noShot")}</span>
           </Frame>
           <div className="flex flex-wrap items-center gap-2">
             <IconButton
@@ -335,7 +336,7 @@ function Replay({ id, onAgain }: { id: number; onAgain: (target: Target) => void
             <IconButton label={t("browser.next")} disabled={step >= total} onClick={() => pick(step + 1)}>
               <ChevronRight className="size-4" />
             </IconButton>
-            <span className="text-[13px] text-muted tabular-nums">{t("browser.step", { n: Math.min(step, total), total })}</span>
+            <span className="text-sm text-ink-secondary tnum">{t("browser.step", { n: Math.min(step, total), total })}</span>
             {allowed && (data.creator || data.entity) && (
               <Button size="sm" onClick={() => onAgain(data.creator ? { creator_id: data.creator.id } : { entity_id: data.entity!.id })}>
                 {t("browser.again")}
@@ -375,21 +376,21 @@ function StartForm({ busy, onStart, initial }: { busy: boolean; onStart: (body: 
   return (
     <form onSubmit={submit} className="relative mb-4 flex max-w-2xl gap-2">
       <div className="relative min-w-0 flex-1">
-        <Input value={text} placeholder={initial ? initial.title : `${t("browser.pickPlaceholder")}, ${t("browser.orUrl")}`} aria-label={t("browser.pick")} onChange={(event) => setText(event.target.value)} />
+        <Input id="browser-pick" value={text} placeholder={initial ? initial.title : `${t("browser.pickPlaceholder")}, ${t("browser.orUrl")}`} aria-label={t("browser.pick")} onChange={(event) => setText(event.target.value)} />
         {!!search.data?.length && !isUrl && text.trim().length > 1 && (
-          <ul className="rise absolute inset-x-0 top-10 z-10 rounded-lg border border-line bg-raised p-1 shadow-pop">
+          <ul className="rise absolute inset-x-0 top-10 z-10 rounded-lg border border-line bg-elevated p-1 shadow-pop">
             {search.data.map((item) => (
               <li key={item.ref}>
                 <button
                   type="button"
-                  className="flex w-full justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-sunken"
+                  className="flex w-full justify-between gap-3 rounded-md px-3 py-2 text-start text-base hover:bg-sunken"
                   onClick={() => {
                     setText("");
                     onStart(targetOf(item));
                   }}
                 >
                   <span className="truncate">{item.title}</span>
-                  <span className="truncate text-faint">{item.subtitle || typeName(item.entity_type, undefined, true)}</span>
+                  <span className="truncate text-ink-muted">{item.subtitle || typeName(item.entity_type, undefined, true)}</span>
                 </button>
               </li>
             ))}
@@ -432,7 +433,7 @@ export default function Browser() {
   return (
     <>
       <PageHeader title={t("browser.title")} lead={t("browser.lead")} />
-      {!data.enabled && <p className="mb-4 rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">{t("browser.disabled")}</p>}
+      {!data.enabled && <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">{t("browser.disabled")}</p>}
       {allowed && data.enabled && <StartForm key={creatorId ?? entityId} initial={initial} busy={start.isPending} onStart={(body) => start.mutate(body)} />}
       {session ? (
         FINISHED.includes(session.status) ? (
@@ -442,12 +443,12 @@ export default function Browser() {
         )
       ) : (
         <Panel>
-          <Empty art="browser" title={t("browser.none")}>
+          <Empty mark="viewport-frame" title={t("browser.standby")} action={allowed && data.enabled && <Button variant="primary" onClick={() => document.getElementById("browser-pick")?.focus()}>{t("browser.start")}</Button>}>
             {t("browser.noneHelp")}
           </Empty>
         </Panel>
       )}
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-6 grid items-start gap-(--card-gap) lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel flush title={t("browser.sessions")}>
           {data.sessions.length ? (
             <ul>
@@ -460,24 +461,23 @@ export default function Browser() {
                       setParams({ session: String(item.id) });
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    className={clsx("flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-sunken", item.id === session?.id && "bg-sunken")}
+                    className={clsx("flex w-full items-center gap-3 px-(--row-px) py-(--row-py) text-start text-base hover:bg-sunken", item.id === session?.id && "bg-sunken")}
                   >
                     <span className="min-w-0 flex-1 truncate font-medium">{item.creator?.title ?? item.entity?.title ?? item.start_url}</span>
-                    <span className="text-[13px] text-muted max-sm:hidden">{t("browser.steps", { count: item.step_count })}</span>
+                    <span className="text-sm text-ink-secondary max-sm:hidden">{t("browser.steps", { count: item.step_count })}</span>
                     <StatusBadge status={item.status} />
-                    <span className="w-20 text-right text-[13px] text-faint">{ago(item.started_at)}</span>
+                    <span className="w-20 text-end text-sm text-ink-muted">{ago(item.started_at)}</span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="border-t border-line px-4 py-6 text-center text-[13px] text-muted">{t("browser.none")}</p>
+            <p className="border-t border-line px-4 py-6 text-center text-sm text-ink-secondary">{t("browser.none")}</p>
           )}
         </Panel>
-        <details className="rounded-lg border border-line bg-surface px-4 py-3 text-[13px]">
-          <summary className="font-medium">{t("browser.allowlist", { count: data.allowlist.length })}</summary>
-          <p className="mt-2 leading-relaxed text-muted">{data.allowlist.join(", ")}</p>
-        </details>
+        <Disclosure className="rounded-lg border border-line bg-surface row" label={t("browser.allowlist", { count: data.allowlist.length })}>
+          <p className="pt-2 leading-relaxed text-ink-secondary">{data.allowlist.join(", ")}</p>
+        </Disclosure>
       </div>
     </>
   );

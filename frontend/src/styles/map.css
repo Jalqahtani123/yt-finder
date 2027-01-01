@@ -1,0 +1,43 @@
+/* The world map. Leaflet positions the elements; everything visible is drawn here.
+   Its own stylesheet loads later, so these rules start with #root to win. */
+#root .leaflet-container { background: var(--bg-sunken); font: inherit; outline-offset: -2px; }
+#root .leaflet-container a { color: var(--accent); }
+#root .leaflet-container .leaflet-control-attribution {
+  margin: 0 !important; padding: 2px 8px; border: solid var(--border-subtle); border-width: 1px 1px 0 0; border-radius: 0 6px 0 0;
+  background: var(--bg-elevated); color: var(--ink-secondary); font-size: 11px;
+}
+#root .leaflet-top .leaflet-control-attribution { border-width: 0 0 1px 1px; border-radius: 0 0 0 6px; }
+.leaflet-tile-pane { filter: var(--map-tile-filter); }
+[data-picking="true"].leaflet-grab { cursor: crosshair; }
+
+.map-approved { --pin: var(--positive); }
+.map-pending { --pin: var(--warning); }
+.map-rejected { --pin: var(--danger); }
+.map-shortlisted, .map-scanning { --pin: var(--info); }
+.map-contacted { --pin: var(--accent); }
+
+.map-pin { display: grid; place-items: center; }
+.map-core {
+  position: relative; display: grid; place-items: center; width: 30px; height: 30px; border: 3px solid var(--pin); border-radius: 50%;
+  background: var(--bg-elevated); color: var(--ink-primary); box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform var(--dur-fast) var(--ease-out-quart);
+}
+.map-core svg { width: 15px; height: 15px; }
+.map-rejected .map-core { border-width: 2.5px; opacity: 0.78; }
+.map-scanning .map-core { border-style: dashed; }
+/* A shape for each status too, so it never depends on the colour of the ring alone. */
+.map-mark { position: absolute; top: -6px; right: -7px; display: grid; place-items: center; width: 14px; height: 14px; border: 2px solid var(--bg-elevated); border-radius: 50%; background: var(--pin); }
+.map-mark svg { width: 8px; height: 8px; fill: none; stroke: var(--bg-canvas); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.map-shortlisted .map-mark { top: -8px; right: 7px; width: 10px; height: 10px; background: var(--accent); }
+.map-contacted .map-mark { top: auto; right: -5px; bottom: -4px; width: 11px; height: 11px; background: var(--positive); }
+.map-pin:hover .map-core, .map-pin:focus-visible .map-core { transform: scale(1.1); opacity: 1; }
+.map-lit .map-core, .map-selected .map-core { transform: scale(1.18); opacity: 1; outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+.map-drop .map-core { animation: appear var(--dur-base) var(--ease-out-quart); }
+#root .map-cluster { display: grid; place-items: center; }
+.map-cluster svg { position: absolute; inset: 0; z-index: 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.3)); }
+.map-cluster span { position: relative; z-index: 201; /* Leaflet lifts every svg to 200 */ color: var(--ink-primary); font: 600 12px var(--font-sans); font-variant-numeric: tabular-nums lining-nums; }
+.map-cluster.map-lit svg { outline: 3px solid var(--focus-ring); border-radius: 50%; }
+.map-plate { fill: var(--bg-elevated); }
+.map-arc { fill: none; stroke: var(--pin); stroke-width: 5; }
+.map-area { fill: var(--accent); fill-opacity: 0.1; stroke: var(--accent); stroke-width: 2; }
+.map-scanning-area { stroke-dasharray: 8 7; }
+.map-handle { border: 3px solid var(--bg-elevated); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 1px 4px rgb(0 0 0 / 0.4); cursor: move; }

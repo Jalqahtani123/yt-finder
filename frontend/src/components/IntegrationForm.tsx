@@ -21,7 +21,7 @@ export function IntegrationForm({ item, onTested }: { item: IntegrationItem; onT
       await api.put(`/integrations/${item.id}`, { values });
       if (!item.oauth || item.signed_in_as) {
         const result = await api.post<{ ok: boolean; message: string }>(`/integrations/${item.id}/test`);
-        toast(result.message, result.ok ? "good" : "bad");
+        toast(result.message, result.ok ? "positive" : "danger");
         onTested?.(result.ok);
         if (result.ok && item.category === "ai") {
           setModels(await api.get<string[]>(`/integrations/${item.id}/models`).catch(() => []));
@@ -85,7 +85,7 @@ export function IntegrationForm({ item, onTested }: { item: IntegrationItem; onT
         <Button type="submit" variant="primary" busy={busy}>
           {item.oauth && !item.signed_in_as ? t("common.save") : t("onboarding.test")}
         </Button>
-        <span className="text-[13px] text-muted">{t("onboarding.keyStored")}</span>
+        <span className="text-sm text-ink-secondary">{t("onboarding.keyStored")}</span>
       </div>
     </form>
   );

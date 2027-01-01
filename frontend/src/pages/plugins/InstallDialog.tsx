@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileUp, ShieldAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Permissions } from "../../components/Permissions";
-import { Badge, Button, Field, Input, Modal, Tabs } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Badge, Button, Field, Input, Tabs } from "../../components/ui";
 import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { toast, toastError } from "../../lib/toast";
@@ -36,10 +37,10 @@ function Review({ preview, onBack, onDone }: { preview: PluginPreview; onBack: (
   return (
     <div className="grid gap-5">
       <header>
-        <h3 className="text-base font-semibold">
-          {manifest.name} <span className="font-normal text-faint">{manifest.version}</span>
+        <h3 className="text-lg font-semibold">
+          {manifest.name} <span className="font-normal text-ink-muted">{manifest.version}</span>
         </h3>
-        <p className="text-muted">{manifest.description}</p>
+        <p className="text-ink-secondary">{manifest.description}</p>
         <p className="mt-1.5 flex flex-wrap gap-1.5">
           <Badge>{t(`plugins.categories.${manifest.category}`)}</Badge>
           {manifest.license && <Badge>{manifest.license}</Badge>}
@@ -47,14 +48,14 @@ function Review({ preview, onBack, onDone }: { preview: PluginPreview; onBack: (
         </p>
       </header>
       <section>
-        <h4 className="mb-2.5 text-[13px] font-semibold">{t("plugins.installer.wants")}</h4>
-        {manifest.permissions.length ? <Permissions plugin={manifest} explain fresh={preview.new_permissions} /> : <p className="text-[13px] text-muted">{t("plugins.installer.wantsNothing")}</p>}
+        <h4 className="mb-2.5 text-sm font-semibold">{t("plugins.installer.wants")}</h4>
+        {manifest.permissions.length ? <Permissions plugin={manifest} explain fresh={preview.new_permissions} /> : <p className="text-sm text-ink-secondary">{t("plugins.installer.wantsNothing")}</p>}
       </section>
-      <p className="flex gap-2.5 rounded-md bg-warn-soft px-3 py-2.5 text-[13px]">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+      <p className="flex gap-2.5 rounded-md bg-warning-soft px-3 py-2.5 text-sm">
+        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
         {t("plugins.installer.trust", { author: manifest.author || t("plugins.installer.unknownAuthor") })}
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px] text-muted">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm text-ink-secondary">
         <dt>{t("plugins.source")}</dt>
         <dd className="break-all">{preview.source}</dd>
         <dt>{t("plugins.checksum")}</dt>
@@ -72,7 +73,7 @@ function Review({ preview, onBack, onDone }: { preview: PluginPreview; onBack: (
 
 const Row = ({ children, onSubmit }: { children: ReactNode; onSubmit: () => void }) => (
   <form
-    className="grid gap-4"
+    className="grid gap-(--card-gap)"
     onSubmit={(event) => {
       event.preventDefault();
       onSubmit();
@@ -109,7 +110,7 @@ export function InstallDialog({ onClose }: { onClose: () => void }) {
     ),
     zip: (
       <div className="grid gap-2">
-        <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-muted transition-colors focus-within:outline-2 focus-within:outline-accent hover:border-faint hover:text-ink">
+        <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-ink-secondary transition-colors focus-within:outline-2 focus-within:outline-accent hover:border-ink-muted hover:text-ink">
           <FileUp className="size-5" aria-hidden />
           {check.isPending ? t("plugins.working") : t("plugins.installer.zipFile")}
           <input
@@ -124,11 +125,11 @@ export function InstallDialog({ onClose }: { onClose: () => void }) {
             }}
           />
         </label>
-        <p className="text-[13px] text-muted">{t("plugins.installer.zipHelp")}</p>
+        <p className="text-sm text-ink-secondary">{t("plugins.installer.zipHelp")}</p>
       </div>
     ),
     registry: (
-      <div className="grid gap-4">
+      <div className="grid gap-(--card-gap)">
         <Row onSubmit={() => browse.mutate()}>
           <Field label={t("plugins.installer.registryUrl")} help={t("plugins.installer.registryHelp")}>
             {(id) => <Input id={id} type="url" required value={location} placeholder="https://example.com/registry.json" onChange={(event) => setLocation(event.target.value)} />}
@@ -143,16 +144,16 @@ export function InstallDialog({ onClose }: { onClose: () => void }) {
               <li key={entry.id} className="flex items-center gap-3 border-t border-line px-3 py-2.5">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">
-                    {entry.name} <span className="font-normal text-faint">{entry.version}</span>
+                    {entry.name} <span className="font-normal text-ink-muted">{entry.version}</span>
                   </span>
-                  <span className="block text-[13px] text-muted">{entry.description}</span>
+                  <span className="block text-sm text-ink-secondary">{entry.description}</span>
                 </span>
                 <Button size="sm" disabled={check.isPending || !(entry.git || entry.zip)} onClick={() => inspect(entry.git ? { kind: "git", location: entry.git, ref: entry.ref } : { kind: "zip", location: entry.zip, sha256: entry.sha256 })}>
                   {t("plugins.installer.confirm")}
                 </Button>
               </li>
             ))}
-            {!registry.length && <li className="px-3 py-4 text-center text-[13px] text-muted">{t("plugins.installer.emptyRegistry")}</li>}
+            {!registry.length && <li className="px-3 py-4 text-center text-sm text-ink-secondary">{t("plugins.installer.emptyRegistry")}</li>}
           </ul>
         )}
       </div>

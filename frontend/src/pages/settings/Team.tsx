@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Badge, Button, Field, Input, LoadError, Modal, PageSkeleton, Panel, Select } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { LoadError } from "../../components/Empty";
+import { Badge, Button, Field, Input, PageSkeleton, Panel, Select } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -32,7 +34,7 @@ function AddUser({ onClose }: { onClose: () => void }) {
   };
   return (
     <Modal open onClose={onClose} title={t("settings.team.add")} footer={<Button type="submit" form="user" variant="primary" busy={change.isPending}>{t("settings.team.add")}</Button>}>
-      <form id="user" onSubmit={submit} className="grid gap-4">
+      <form id="user" onSubmit={submit} className="grid gap-(--card-gap)">
         <Field label={t("settings.team.username")}>{(id) => <Input id={id} required autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />}</Field>
         <Field label={t("settings.team.password")} help={t("settings.team.passwordHelp")}>{(id) => <Input id={id} type="password" required minLength={10} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}</Field>
         <Field label={t("settings.team.role")} help={t(`settings.team.roleHelp.${form.role}`)}>{(id) => <RoleSelect id={id} value={form.role} onChange={(role) => setForm({ ...form, role })} />}</Field>
@@ -61,7 +63,7 @@ function Password() {
         <div className="min-w-44 flex-1"><Field label={t("settings.team.new")}>{(id) => <Input id={id} type="password" required minLength={10} autoComplete="new-password" value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} />}</Field></div>
         <Button type="submit" busy={change.isPending}>{t("common.save")}</Button>
       </form>
-      {done && <p role="status" className="mt-2 text-[13px] text-good">{t("settings.team.changed")}</p>}
+      {done && <p role="status" className="mt-2 text-sm text-positive">{t("settings.team.changed")}</p>}
     </Panel>
   );
 }
@@ -77,10 +79,10 @@ function Members({ me }: { me: User }) {
       <Panel flush title={t("settings.team.title")} hint={t("settings.team.hint")} actions={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t("settings.team.add")}</Button>}>
         <ul>
           {data.map((user) => (
-            <li key={user.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line px-4 py-2.5 text-[13px]">
+            <li key={user.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line row">
               <span className="min-w-32 flex-1">
-                <span className="font-medium">{user.username}</span> {user.id === me.id && <Badge>{t("settings.team.you")}</Badge>} {!user.is_active && <Badge tone="warn">{t("settings.team.blocked")}</Badge>}
-                <span className="block text-xs text-faint">{user.last_login_at ? t("settings.team.lastLogin", { when: ago(user.last_login_at) }) : t("settings.team.never")}</span>
+                <span className="font-medium">{user.username}</span> {user.id === me.id && <Badge>{t("settings.team.you")}</Badge>} {!user.is_active && <Badge tone="warning">{t("settings.team.blocked")}</Badge>}
+                <span className="block text-xs text-ink-muted">{user.last_login_at ? t("settings.team.lastLogin", { when: ago(user.last_login_at) }) : t("settings.team.never")}</span>
               </span>
               <span className="w-36"><RoleSelect label={`${t("settings.team.role")}: ${user.username}`} value={user.role} onChange={(role) => change.mutate(() => api.patch(`/auth/users/${user.id}`, { role }))} /></span>
               <Button size="sm" className="w-20" disabled={user.id === me.id} onClick={() => change.mutate(() => api.patch(`/auth/users/${user.id}`, { is_active: !user.is_active }))}>{t(user.is_active ? "settings.team.block" : "settings.team.unblock")}</Button>

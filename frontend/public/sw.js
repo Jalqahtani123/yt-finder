@@ -40,5 +40,6 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   if (["/docs", "/redoc", "/openapi.json"].includes(url.pathname)) return;
   if (request.mode === "navigate") event.respondWith(page(request));
+  else if (url.pathname === "/theme.js") event.respondWith(fetch(request).then((response) => store("/theme.js", response)).catch(() => caches.match("/theme.js")));
   else if (url.pathname.startsWith("/assets/")) event.respondWith(caches.match(request).then((hit) => hit ?? fetch(request).then((response) => store(request, response))));
 });

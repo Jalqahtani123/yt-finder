@@ -1,9 +1,9 @@
 import type { ReplyLabel } from "../../lib/types";
 
-export const REPLY_TONE: Record<ReplyLabel, "good" | "accent" | "bad" | "neutral"> = {
-  INTERESTED: "good",
+export const REPLY_TONE: Record<ReplyLabel, "positive" | "accent" | "danger" | "neutral"> = {
+  INTERESTED: "positive",
   SENT_PRICE: "accent",
   NEEDS_INFO: "accent",
-  DECLINED: "bad",
+  DECLINED: "danger",
   AUTO_REPLY: "neutral",
 };

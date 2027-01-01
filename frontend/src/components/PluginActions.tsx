@@ -1,10 +1,11 @@
-import { Sparkles } from "lucide-react";
+import { ListPlus } from "lucide-react";
 import { useState } from "react";
 import { t } from "../lib/i18n";
 import { actionName, usePluginAction, usePlugins } from "../lib/plugins";
 import { useCan } from "../lib/session";
 import type { EntityKind, PluginAction } from "../lib/types";
-import { Button, Modal, Select } from "./ui";
+import { Modal } from "./Dialog";
+import { Button, Select } from "./ui";
 
 export const actionsFor = (actions: PluginAction[], type: string) => actions.filter((action) => !action.entity_type || action.entity_type === type);
 
@@ -20,13 +21,13 @@ export function PluginActions({ subject, type }: { subject: string; type: Entity
   return (
     <>
       {actions.length === 1 ? (
-        <Button variant="ghost" icon={<Sparkles className="size-4" />} busy={run.isPending} title={actionName(actions[0])} onClick={() => choose(actions[0])}>
+        <Button variant="ghost" icon={<ListPlus className="size-4" />} busy={run.isPending} title={actionName(actions[0])} onClick={() => choose(actions[0])}>
           {actions[0].label || t("plugins.enrich")}
         </Button>
       ) : (
         <Select
           aria-label={t("plugins.actions")}
-          className="w-37 border-transparent! bg-transparent! text-muted"
+          className="w-37 border-transparent! bg-transparent! text-ink-secondary"
           disabled={run.isPending}
           value=""
           onChange={(event) => {

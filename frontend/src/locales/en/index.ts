@@ -1,3 +1,4 @@
+import appearance from "./appearance.json";
 import browser from "./browser.json";
 import common from "./common.json";
 import dashboard from "./dashboard.json";
@@ -12,4 +13,4 @@ import plugins from "./plugins.json";
 import queue from "./queue.json";
 import settings from "./settings.json";
 
-export default { browser, common, dashboard, entities, integrations, learning, map, mcp, onboarding, outreach, plugins, queue, settings };
+export default { appearance, browser, common, dashboard, entities, integrations, learning, map, mcp, onboarding, outreach, plugins, queue, settings };

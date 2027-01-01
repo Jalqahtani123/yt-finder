@@ -4,12 +4,13 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ..core.activity import activity_out
 from ..core.deps import Reviewer, Viewer
-from ..db.models import ActivityLog, Creator, Entity
+from ..db.models import ActivityLog, BrowserSession, Creator, Entity, OutreachMessage
 from ..discovery.engine import EngineError
+from ..entities import directory
 from ..entities import metrics as entity_metrics
 from ..entities.schemas import EntityType
 from ..learning import metrics
@@ -56,6 +57,21 @@ def dashboard(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
     c.db.rollback()
     result["quota"] = c.ctx.quota(c.ws).snapshot()
     return result
+
+
+@router.get("/badges")
+def badges(c: Viewer) -> dict[str, Any]:
+    """The few numbers the menu shows. Cheap enough to ask for after every change."""
+    pending = sum(by_status.get("pending", 0) for by_status in directory.counts(c.db, c.ws).values())
+    drafts = select(func.count(OutreachMessage.id)).filter_by(workspace_id=c.ws, direction="out", status="draft")
+    working = ("starting", "running", "paused", "human", "needs_human")
+    live = set(
+        c.db.scalars(
+            select(BrowserSession.status).filter_by(workspace_id=c.ws).filter(BrowserSession.status.in_(working))
+        )
+    )
+    browser = "needs_human" if "needs_human" in live else "running" if live else None
+    return {"pending": pending, "drafts": c.db.scalar(drafts) or 0, "browser": browser}
 
 
 @router.post("/engine/{action}")

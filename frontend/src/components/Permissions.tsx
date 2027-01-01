@@ -25,15 +25,15 @@ export function Permissions({ plugin, explain, fresh = [] }: { plugin: PluginIte
       </ul>
     );
   return (
-    <ul className="grid gap-3 text-[13px]">
+    <ul className="grid gap-3 text-sm">
       {plugin.permissions.map((permission) => {
         const Icon = PERMISSION[permission];
         return (
           <li key={permission} className="flex gap-2.5">
-            <Icon className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
+            <Icon className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
             <span className="min-w-0">
-              <span className="font-medium">{t(`plugins.permissions.${permission}`)}</span> {fresh.includes(permission) && <Badge tone="warn">{t("plugins.installer.isNew")}</Badge>}
-              <span className="block break-words text-muted">{permissionHelp(plugin, permission)}</span>
+              <span className="font-medium">{t(`plugins.permissions.${permission}`)}</span> {fresh.includes(permission) && <Badge tone="warning">{t("plugins.installer.isNew")}</Badge>}
+              <span className="block break-words text-ink-secondary">{permissionHelp(plugin, permission)}</span>
             </span>
           </li>
         );

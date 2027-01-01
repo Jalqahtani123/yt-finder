@@ -17,14 +17,14 @@ function RadarArt() {
   return (
     <svg viewBox="0 0 400 380" className="w-full max-w-md" fill="none" aria-hidden>
       {[50, 95, 140, 185].map((r) => (
-        <circle key={r} cx="200" cy="190" r={r} stroke="var(--line-strong)" strokeOpacity={1.1 - r / 210} />
+        <circle key={r} cx="200" cy="190" r={r} stroke="var(--border-strong)" strokeOpacity={1.1 - r / 210} />
       ))}
-      <path d="M200 190 L200 5 A185 185 0 0 1 331 59 Z" fill="var(--series-1)" fillOpacity="0.1" />
-      <path d="M200 190 L331 59" stroke="var(--series-1)" strokeWidth="1.5" />
+      <path d="M200 190 L200 5 A185 185 0 0 1 331 59 Z" fill="var(--accent)" fillOpacity="0.1" />
+      <path d="M200 190 L331 59" stroke="var(--accent)" strokeWidth="1.5" />
       {hits.map(([x, y, r]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={r > 4 ? "var(--series-1)" : "var(--faint)"} />
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={r > 4 ? "var(--accent)" : "var(--ink-muted)"} />
       ))}
-      <circle cx="200" cy="190" r="3" fill="var(--ink)" />
+      <circle cx="200" cy="190" r="3" fill="var(--ink-primary)" />
     </svg>
   );
 }
@@ -32,7 +32,7 @@ function RadarArt() {
 function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(26rem,34rem)]">
-      <div className="hidden flex-col justify-between border-r border-line bg-sunken p-10 lg:flex">
+      <div className="hidden flex-col justify-between border-e border-line bg-sunken p-10 lg:flex">
         <div className="flex items-center gap-2.5 font-semibold">
           <Mark /> {t("common.app")}
         </div>
@@ -41,7 +41,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="max-w-lg">
           <h1 className="text-3xl font-semibold tracking-tight">{t("onboarding.setupTitle")}</h1>
-          <p className="mt-2 text-muted">{t("onboarding.setupLead")}</p>
+          <p className="mt-2 text-ink-secondary">{t("onboarding.setupLead")}</p>
         </div>
       </div>
       <main className="flex items-center justify-center p-6">
@@ -90,9 +90,9 @@ function ResetForm({ where, username, onBack, onDone }: { where: ResetFile; user
   };
   return (
     <>
-      <h2 className="text-xl font-semibold tracking-tight">{t("onboarding.forgot.title")}</h2>
-      <p className="mt-1 text-muted">{t("onboarding.forgot.lead", { file: where.file, minutes: where.minutes })}</p>
-      <p className="mt-3 rounded-md bg-sunken px-3 py-2.5 text-[13px]">
+      <h2 className="text-2xl font-semibold tracking-tight">{t("onboarding.forgot.title")}</h2>
+      <p className="mt-1 text-ink-secondary">{t("onboarding.forgot.lead", { file: where.file, minutes: where.minutes })}</p>
+      <p className="mt-3 rounded-md bg-sunken px-3 py-2.5 text-sm">
         {where.folder ? (
           <>
             {t("onboarding.forgot.folder")} <code className="font-mono text-xs break-all">{where.folder}</code>. {t(where.folder === "/data" ? "onboarding.forgot.docker" : "onboarding.forgot.desktop")}
@@ -101,7 +101,7 @@ function ResetForm({ where, username, onBack, onDone }: { where: ResetFile; user
           t("onboarding.forgot.other")
         )}
       </p>
-      <form className="mt-5 grid gap-4" onSubmit={(event) => void submit(event)}>
+      <form className="mt-5 grid gap-(--card-gap)" onSubmit={(event) => void submit(event)}>
         <Field label={t("onboarding.forgot.code")}>
           {(id) => <Input id={id} required autoFocus autoComplete="one-time-code" spellCheck={false} className="font-mono uppercase" value={code} onChange={(event) => setCode(event.target.value)} />}
         </Field>
@@ -115,7 +115,7 @@ function ResetForm({ where, username, onBack, onDone }: { where: ResetFile; user
           {t("onboarding.forgot.submit")}
         </Button>
       </form>
-      <div className="mt-4 flex justify-between gap-3 text-[13px]">
+      <div className="mt-4 flex justify-between gap-3 text-sm">
         <button type="button" className="text-accent hover:underline" onClick={onBack}>
           {t("onboarding.forgot.back")}
         </button>
@@ -185,10 +185,10 @@ export default function Login({ setup }: { setup: boolean }) {
   }
   return (
     <AuthLayout>
-      <h2 className="text-xl font-semibold tracking-tight">{t(setup ? "onboarding.createOwner" : "onboarding.signIn")}</h2>
-      {setup && <p className="mt-1 text-muted">{t("onboarding.createOwnerHelp")}</p>}
+      <h2 className="text-2xl font-semibold tracking-tight">{t(setup ? "onboarding.createOwner" : "onboarding.signIn")}</h2>
+      {setup && <p className="mt-1 text-ink-secondary">{t("onboarding.createOwnerHelp")}</p>}
       <form
-        className="mt-6 grid gap-4"
+        className="mt-6 grid gap-(--card-gap)"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -207,19 +207,19 @@ export default function Login({ setup }: { setup: boolean }) {
         </Button>
       </form>
       {!setup && (
-        <button type="button" className="mt-4 text-[13px] text-accent hover:underline" disabled={!!busy} onClick={() => void forgot()}>
+        <button type="button" className="mt-4 text-sm text-accent hover:underline" disabled={!!busy} onClick={() => void forgot()}>
           {t("onboarding.forgot.link")}
         </button>
       )}
       {setup && (
         <>
-          <div className="my-5 flex items-center gap-3 text-[13px] text-faint before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+          <div className="my-5 flex items-center gap-3 text-sm text-ink-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
             {t("onboarding.or")}
           </div>
           <Button className="w-full" busy={busy === "demo"} onClick={() => void demo()}>
             {t("onboarding.tryDemo")}
           </Button>
-          <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-muted">
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-ink-secondary">
             <ShieldCheck className="size-3.5" aria-hidden />
             {t("onboarding.tryDemoHelp")}
           </p>

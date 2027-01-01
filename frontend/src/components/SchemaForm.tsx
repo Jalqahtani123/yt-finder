@@ -26,7 +26,7 @@ function typed(schema: FormSchema, values: Values): Values {
 function FileField({ id, field, required, onText }: { id: string; field: FormField; required: boolean; onText: (text: string) => void }) {
   const [name, setName] = useState("");
   return (
-    <label htmlFor={id} className="flex h-20 cursor-pointer items-center justify-center gap-2.5 rounded-md border border-dashed border-line-strong bg-surface px-3 text-[13px] text-muted transition-colors focus-within:outline-2 focus-within:outline-accent hover:border-faint hover:text-ink">
+    <label htmlFor={id} className="flex h-20 cursor-pointer items-center justify-center gap-2.5 rounded-md border border-dashed border-line-strong bg-surface px-3 text-sm text-ink-secondary transition-colors focus-within:outline-2 focus-within:outline-accent hover:border-ink-muted hover:text-ink">
       <FileUp className="size-4 shrink-0" aria-hidden />
       <span className="truncate">{name || t("plugins.form.chooseFile")}</span>
       <input
@@ -38,7 +38,7 @@ function FileField({ id, field, required, onText }: { id: string; field: FormFie
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) return;
-          if (file.size > MAX_FILE) return toast(t("plugins.form.tooLarge"), "bad");
+          if (file.size > MAX_FILE) return toast(t("plugins.form.tooLarge"), "danger");
           setName(file.name);
           void file.text().then(onText);
         }}
@@ -98,7 +98,7 @@ export function SchemaForm({ id, schema, initial = {}, saved = {}, hidden = [], 
   return (
     <form
       id={id}
-      className="grid gap-4"
+      className="grid gap-(--card-gap)"
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -111,9 +111,9 @@ export function SchemaForm({ id, schema, initial = {}, saved = {}, hidden = [], 
           return (
             <div key={key} className="flex items-start gap-3">
               <Switch checked={!!values[key]} label={label} onChange={(on) => set(key, on)} />
-              <div className="text-[13px]">
+              <div className="text-sm">
                 <div className="font-medium">{label}</div>
-                {field.description && <div className="text-muted">{field.description}</div>}
+                {field.description && <div className="text-ink-secondary">{field.description}</div>}
               </div>
             </div>
           );

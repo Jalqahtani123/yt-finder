@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, CircleAlert, Download, Save } from "lucide-react";
-import { Badge, Button, Empty, LoadError, PageSkeleton, Panel } from "../../components/ui";
+import { Empty, LoadError } from "../../components/Empty";
+import { Badge, Button, PageSkeleton, Panel } from "../../components/ui";
 import { ExportButton, ImportButton } from "../../components/Transfer";
 import { UpdatesPanel } from "../../components/Updates";
 import { api } from "../../lib/api";
@@ -25,17 +26,17 @@ export function Backups() {
         </div>
       </Panel>
       <Panel flush title={t("settings.backups.title")} hint={t("settings.backups.hint", { days: data.retention_days })} actions={<Button size="sm" icon={<Save className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post("/backups"))}>{t("settings.backups.now")}</Button>}>
-        <p className="border-t border-line bg-warn-soft px-4 py-2.5 text-[13px]">{t("settings.backups.key")}</p>
+        <p className="border-t border-line bg-warning-soft row">{t("settings.backups.key")}</p>
         <ul>
           {data.items.map((item) => (
-            <li key={item.name} className="flex items-center gap-3 border-t border-line py-1.5 pr-2 pl-4 text-[13px]">
+            <li key={item.name} className="flex items-center gap-3 border-t border-line py-1.5 pe-2 ps-4 text-sm">
               <span className="flex-1">{dateTime(item.created_at)}</span>
-              <span className="text-muted tabular-nums">{megabytes(item.size)}</span>
-              <a href={`/api/backups/${item.name}`} download aria-label={`${t("settings.backups.download")} ${item.name}`} className="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-sunken hover:text-ink"><Download className="size-4" /></a>
+              <span className="text-ink-secondary tnum">{megabytes(item.size)}</span>
+              <a href={`/api/backups/${item.name}`} download aria-label={`${t("settings.backups.download")} ${item.name}`} className="inline-flex size-(--control-h) items-center justify-center rounded-md text-ink-secondary hover:bg-sunken hover:text-ink"><Download className="size-4" /></a>
             </li>
           ))}
         </ul>
-        {!data.items.length && <Empty title={t("settings.backups.empty")}>{t("settings.backups.emptyHelp")}</Empty>}
+        {!data.items.length && <Empty mark="bookmark-tab" title={t("settings.backups.empty")} action={<Button busy={change.isPending} onClick={() => change.mutate(() => api.post("/backups"))}>{t("settings.backups.now")}</Button>}>{t("settings.backups.emptyHelp")}</Empty>}
       </Panel>
     </>
   );
@@ -53,43 +54,43 @@ export function Health() {
   ];
   return (
     <>
-      <Panel title={t("settings.health.title")} hint={t("settings.health.hint")} actions={<Badge tone={data.status === "ok" ? "good" : "bad"}>{t(`settings.health.statuses.${data.status}`)}</Badge>}>
-        <ul className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">
+      <Panel title={t("settings.health.title")} hint={t("settings.health.hint")} actions={<Badge tone={data.status === "ok" ? "positive" : "danger"}>{t(`settings.health.statuses.${data.status}`)}</Badge>}>
+        <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           {Object.entries(data.checks).map(([name, value]) => (
             <li key={name} className="flex items-center gap-2">
-              {value === "ok" ? <Check className="size-4 text-good" aria-hidden /> : <CircleAlert className="size-4 text-bad" aria-hidden />}
-              {tCode("settings.health.checks", name)} <span className="text-muted">{value === "ok" ? t("settings.health.fine") : value}</span>
+              {value === "ok" ? <Check className="size-4 text-positive" aria-hidden /> : <CircleAlert className="size-4 text-danger" aria-hidden />}
+              {tCode("settings.health.checks", name)} <span className="text-ink-secondary">{value === "ok" ? t("settings.health.fine") : value}</span>
             </li>
           ))}
         </ul>
-        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[13px] sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm sm:grid-cols-4">
           {facts.map(([label, value]) => (
             <div key={label}>
-              <dt className="text-muted">{label}</dt>
+              <dt className="text-ink-secondary">{label}</dt>
               <dd className="font-medium">{value}</dd>
             </div>
           ))}
         </dl>
       </Panel>
       <UpdatesPanel />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-(--card-gap) md:grid-cols-2">
         <Panel title={t("settings.health.jobs")}>
-          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px]">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
             {Object.entries(data.jobs).map(([name, at]) => (
               <div key={name} className="contents">
                 <dt>{tCode("settings.health.jobNames", name)}</dt>
-                <dd className="text-muted">{ago(at)}</dd>
+                <dd className="text-ink-secondary">{ago(at)}</dd>
               </div>
             ))}
           </dl>
-          {!Object.keys(data.jobs).length && <p className="text-[13px] text-muted">{t("settings.health.noJobs")}</p>}
+          {!Object.keys(data.jobs).length && <p className="text-sm text-ink-secondary">{t("settings.health.noJobs")}</p>}
         </Panel>
         <Panel title={t("settings.health.switches")}>
-          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px]">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
             {Object.entries(data.switches).map(([name, on]) => (
               <div key={name} className="contents">
                 <dt className="font-mono text-xs leading-5">{name.toUpperCase()}</dt>
-                <dd className={on ? "font-medium" : "text-muted"}>{t(on ? "settings.health.on" : "settings.health.off")}</dd>
+                <dd className={on ? "font-medium" : "text-ink-secondary"}>{t(on ? "settings.health.on" : "settings.health.off")}</dd>
               </div>
             ))}
           </dl>
@@ -114,15 +115,15 @@ export function Audit() {
     <Panel flush title={t("settings.audit.title")} hint={t("settings.audit.hint")}>
       <ul>
         {data.pages.flatMap((page) => page.items).map((entry) => (
-          <li key={entry.id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-line px-4 py-2 text-[13px] sm:grid-cols-[7rem_8rem_12rem_1fr]">
+          <li key={entry.id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-line row sm:grid-cols-[7rem_8rem_12rem_1fr]">
             <span className="truncate font-medium sm:order-2">{entry.actor}</span>
-            <time dateTime={entry.created_at} title={dateTime(entry.created_at)} className="text-muted sm:order-1">{ago(entry.created_at)}</time>
+            <time dateTime={entry.created_at} title={dateTime(entry.created_at)} className="text-ink-secondary sm:order-1">{ago(entry.created_at)}</time>
             <span className="col-span-2 font-mono text-xs leading-5 sm:order-3 sm:col-span-1">{entry.action}</span>
-            <span className="col-span-2 text-muted [overflow-wrap:anywhere] sm:order-4 sm:col-span-1">{detail(entry)}</span>
+            <span className="col-span-2 text-ink-secondary [overflow-wrap:anywhere] sm:order-4 sm:col-span-1">{detail(entry)}</span>
           </li>
         ))}
       </ul>
-      {!data.pages[0]?.items.length && <Empty title={t("settings.audit.empty")} />}
+      {!data.pages[0]?.items.length && <Empty title={t("settings.audit.empty")}>{t("settings.audit.emptyHelp")}</Empty>}
       {hasNextPage && <div className="border-t border-line p-2 text-center"><Button size="sm" variant="ghost" busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>{t("settings.audit.more")}</Button></div>}
     </Panel>
   );

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Badge, Button, Field, Input, LoadError, PageSkeleton, Panel, Switch, Textarea } from "../../components/ui";
+import { LoadError } from "../../components/Empty";
+import { Badge, Button, Field, Input, PageSkeleton, Panel, Switch, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -43,9 +44,9 @@ function ProfileForm({ data }: { data: SettingsData }) {
   );
   return (
     <form onSubmit={submit}>
-      <fieldset disabled={!canEdit} className="grid gap-4">
+      <fieldset disabled={!canEdit} className="grid gap-(--card-gap)">
         <Panel title={t("settings.profile.offer")} hint={t("settings.profile.offerHint")}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-(--card-gap) sm:grid-cols-2">
             {field("name", (id) => <Input id={id} required maxLength={120} {...bind("name")} />)}
             {field("product_name", (id) => <Input id={id} maxLength={160} {...bind("product_name")} />)}
             {field("product_url", (id) => <Input id={id} type="url" placeholder="https://" {...bind("product_url")} />)}
@@ -54,7 +55,7 @@ function ProfileForm({ data }: { data: SettingsData }) {
           </div>
         </Panel>
         <Panel title={t("settings.profile.audience")} hint={t("settings.profile.audienceHint")}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-(--card-gap) sm:grid-cols-2">
             <div className="sm:col-span-2">{field("niche_description", (id) => <Textarea id={id} rows={2} maxLength={2000} {...bind("niche_description")} />)}</div>
             {field("target_languages", (id) => <Input id={id} placeholder="en, es" {...bind("target_languages")} />, t("settings.profile.codes"))}
             {field("target_regions", (id) => <Input id={id} placeholder="US, GB" {...bind("target_regions")} />, t("settings.profile.codes"))}
@@ -81,12 +82,12 @@ export const WorkspaceProfile = () => <WithSettings>{(data) => <ProfileForm data
 
 function Toggle({ title, help, checked, onChange, disabled, note }: { title: string; help: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; note?: ReactNode }) {
   return (
-    <li className="flex items-start gap-4 border-t border-line px-4 py-3.5 first:border-0">
+    <li className="flex items-start gap-(--card-gap) border-t border-line row first:border-0">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 font-medium">
           {title} {note}
         </p>
-        <p className="mt-0.5 text-[13px] text-muted">{help}</p>
+        <p className="mt-0.5 text-sm text-ink-secondary">{help}</p>
       </div>
       <Switch checked={checked} onChange={onChange} label={title} disabled={disabled} />
     </li>
@@ -96,10 +97,10 @@ function Toggle({ title, help, checked, onChange, disabled, note }: { title: str
 function Threshold({ label, help, value, save, disabled }: { label: string; help: string; value: number; save: (value: number) => void; disabled: boolean }) {
   const [draft, setDraft] = useState(value);
   return (
-    <div className="grid gap-2 px-4 py-3.5">
-      <div className="flex items-baseline justify-between gap-4">
+    <div className="grid gap-2 row">
+      <div className="flex items-baseline justify-between gap-(--card-gap)">
         <span className="font-medium">{label}</span>
-        <span className="font-mono tabular-nums">{draft}</span>
+        <span className="tnum">{draft}</span>
       </div>
       <input
         type="range"
@@ -113,7 +114,7 @@ function Threshold({ label, help, value, save, disabled }: { label: string; help
         onKeyUp={() => draft !== value && save(draft)}
         className="accent-(--accent)"
       />
-      <p className="text-[13px] text-muted">{help}</p>
+      <p className="text-sm text-ink-secondary">{help}</p>
     </div>
   );
 }
@@ -138,7 +139,7 @@ export function Features() {
               <Toggle
                 title={t("settings.features.outreach")}
                 help={t("settings.features.outreachHelp")}
-                note={data.environment.dry_run && <Badge tone="warn">{t("common.dryRun")}</Badge>}
+                note={data.environment.dry_run && <Badge tone="warning">{t("common.dryRun")}</Badge>}
                 checked={data.outreach_enabled}
                 disabled={!canEdit}
                 onChange={(on) => patch({ outreach_enabled: on })}

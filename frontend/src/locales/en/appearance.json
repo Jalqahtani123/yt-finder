@@ -1,0 +1,29 @@
+{
+  "title": "Appearance",
+  "hint": "Saved in this browser only, so everyone can have their own.",
+  "theme": "Theme",
+  "system": "Follow system",
+  "systemOn": "Following your system. Pick a theme to keep it.",
+  "systemHelp": "Uses Paper when your system is light and Graphite when it is dark.",
+  "themes": {
+    "graphite": "Graphite",
+    "graphiteHelp": "Neutral dark, for long sessions",
+    "paper": "Paper",
+    "paperHelp": "Warm ivory, for bright rooms",
+    "forest": "Forest",
+    "forestHelp": "Muted pine, easy on the eyes",
+    "midnight": "Midnight Ink",
+    "midnightHelp": "Near black, for OLED screens"
+  },
+  "density": "Density",
+  "densityHelp": "How much fits on the screen. On a phone, everything you tap stays large either way.",
+  "comfortable": "Comfortable",
+  "compact": "Compact",
+  "specimen": "Preview",
+  "example": {
+    "one": "Quiet Harbour",
+    "oneNote": "48K subscribers, English",
+    "two": "Lantern Café",
+    "twoNote": "Café in Lisbon"
+  }
+}

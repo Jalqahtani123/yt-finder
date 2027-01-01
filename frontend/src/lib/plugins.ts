@@ -30,7 +30,7 @@ export function usePluginAction() {
   return useMutation({
     mutationFn: ({ action, ref }: { action: PluginAction; ref: string }) => api.post<{ message: string; changed: boolean }>(`/plugins/${action.plugin_id}/actions/${action.id}`, { ref }),
     onSuccess: ({ message, changed }) => {
-      toast(message, changed ? "good" : "info");
+      toast(message, changed ? "positive" : "info");
       for (const key of ["entities", "creators"]) void client.invalidateQueries({ queryKey: [key] });
     },
     onError: toastError,

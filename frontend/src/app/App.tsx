@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { Shell } from "../components/Shell";
 import { announceImport } from "../components/Transfer";
-import { Empty, LoadError, PageSkeleton, Toaster } from "../components/ui";
+import { Empty, LoadError } from "../components/Empty";
+import { Toaster } from "../components/Toaster";
+import { LinkButton, PageSkeleton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { t } from "../lib/i18n";
 import { useAuth } from "../lib/session";
+import { ThemeProvider } from "../lib/theme";
 import Login from "../pages/Login";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
@@ -62,7 +65,7 @@ function Pages() {
           <Route
             path="*"
             element={
-              <Empty art="radar" title={t("common.notFound")} action={<Link className="text-accent hover:underline" to="/">{t("common.goHome")}</Link>}>
+              <Empty mark="compass-ring" title={t("common.notFound")} action={<LinkButton variant="primary" to="/">{t("common.goHome")}</LinkButton>}>
                 {t("common.notFoundHelp")}
               </Empty>
             }
@@ -76,16 +79,18 @@ function Pages() {
 export function App() {
   useEffect(announceImport, []);
   return (
-    <QueryClientProvider client={client}>
-      <BrowserRouter>
-        <Suspense fallback={null}>
-          <Routes>
-            <Route path="/b/:token" element={<PublicBrief />} />
-            <Route path="*" element={<Pages />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-      <Toaster />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <BrowserRouter>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/b/:token" element={<PublicBrief />} />
+              <Route path="*" element={<Pages />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+        <Toaster />
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

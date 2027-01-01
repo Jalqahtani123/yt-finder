@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../lib/api";
@@ -35,7 +35,7 @@ export function Discover() {
   const running = finders.find((plugin) => plugin.id === opened);
   return (
     <section aria-label={t("mcp.discover.title")} className="rounded-lg border border-line bg-surface">
-      <div className="grid gap-3 p-4">
+      <div className="grid gap-3 p-(--card-p)">
         {state.ready ? (
           <form
             className="flex gap-2"
@@ -45,13 +45,13 @@ export function Discover() {
             }}
           >
             <Input value={goal} minLength={3} maxLength={500} required aria-label={t("mcp.discover.label")} placeholder={t("mcp.discover.placeholder")} onChange={(event) => setGoal(event.target.value)} />
-            <Button type="submit" variant="primary" icon={<Sparkles className="size-4" />} busy={start.isPending}>
+            <Button type="submit" variant="primary" icon={<Search className="size-4" />} busy={start.isPending}>
               {t("mcp.discover.go")}
             </Button>
           </form>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className="text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-secondary">
             {state.ready ? (
               t("mcp.discover.orRun")
             ) : demo ? (

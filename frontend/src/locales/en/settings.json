@@ -4,7 +4,7 @@
   "sections": {
     "workspace": "Workspace", "campaigns": "Campaigns", "competitors": "Competitors", "network": "Creator network",
     "blacklist": "Fraud shield", "budget": "Budget", "tracking": "Tracking", "dnc": "Do not contact",
-    "features": "Features", "alerts": "Alerts", "team": "People", "backups": "Backups", "health": "Health and updates", "audit": "Audit log"
+    "appearance": "Appearance", "features": "Features", "alerts": "Alerts", "team": "People", "backups": "Backups", "health": "Health and updates", "audit": "Audit log"
   },
   "profile": {
     "offer": "What you promote", "offerHint": "Used in every pitch and brief.",
@@ -25,7 +25,7 @@
     "pacing": "Campaign pacing", "pacingHint": "Booked prices against an even spend over each campaign's dates.",
     "states": { "over_budget": "Over budget", "ahead": "Spending fast", "behind": "Spending slowly", "on_pace": "On pace", "no_dates": "No dates set" },
     "expected": "An even pace would be {amount} by today (the marker).", "daysLeft": "{count} days left",
-    "noCampaigns": "No campaign has a budget", "noCampaignsHelp": "Set one under Campaigns to track its pace."
+    "noCampaigns": "No campaign has a budget", "noCampaignsHelp": "Set one under Campaigns to track its pace.", "openCampaigns": "Open Campaigns"
   },
   "tracking": {
     "title": "Tracking webhook", "address": "Address", "key": "Key", "show": "Show key", "hide": "Hide key",
@@ -84,7 +84,7 @@
     "banner": "ScoutOS {version} is available.", "see": "See how to update", "hide": "Hide until the next version",
     "progress": { "backing_up": "Making a backup", "checking": "Checking the update", "downloading": "Downloading", "installing": "Installing. ScoutOS opens again by itself", "current": "You already have the newest version" }
   },
-  "audit": { "title": "Audit log", "hint": "Who changed what, newest first.", "empty": "Nothing recorded yet", "more": "Show older" },
+  "audit": { "title": "Audit log", "hint": "Who changed what, newest first.", "empty": "Nothing recorded yet", "emptyHelp": "Sign-ins, decisions and changed settings appear here.", "more": "Show older" },
   "features": {
     "title": "Features",
     "vision": "Thumbnail scoring", "visionHelp": "Shows recent thumbnails to the Scout, which rates them from 1 to 10. Uses more AI tokens.",

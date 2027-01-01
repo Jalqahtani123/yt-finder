@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Copy, Plus, Trash2, Wrench } from "lucide-react";
+import { Cable, Copy, Plus, Trash2, Wrench } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Field, IconButton, Input, LoadError, Modal, Panel, Skeleton, Switch } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { LoadError } from "../../components/Empty";
+import { Badge, Button, Disclosure, Field, IconButton, Input, Panel, Skeleton, Switch } from "../../components/ui";
 import { api } from "../../lib/api";
 import { copyText } from "../../lib/copy";
 import { ago } from "../../lib/format";
@@ -27,11 +29,11 @@ function CopyField({ label, value }: { label: string; value: string }) {
 
 function Option({ on, set, label, help }: { on: boolean; set: (next: boolean) => void; label: string; help: string }) {
   return (
-    <div className="flex items-start gap-3 text-[13px]">
+    <div className="flex items-start gap-3 text-sm">
       <Switch checked={on} onChange={set} label={label} />
       <div>
         <div className="font-medium">{label}</div>
-        <div className="text-muted">{help}</div>
+        <div className="text-ink-secondary">{help}</div>
       </div>
     </div>
   );
@@ -51,14 +53,14 @@ function TokenDialog({ url, onClose }: { url: string; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title={t("mcp.share.create")}>
       {token ? (
-        <div className="grid gap-4">
-          <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px]">{t("mcp.share.made")}</p>
+        <div className="grid gap-(--card-gap)">
+          <p className="rounded-md bg-warning-soft px-3 py-2 text-sm">{t("mcp.share.made")}</p>
           <CopyField label={t("mcp.servers.token")} value={token} />
           <CopyField label={t("mcp.share.connect")} value={`claude mcp add --transport http scoutos ${url} --header "Authorization: Bearer ${token}"`} />
         </div>
       ) : (
         <form
-          className="grid gap-4"
+          className="grid gap-(--card-gap)"
           onSubmit={(event) => {
             event.preventDefault();
             create.mutate();
@@ -81,7 +83,7 @@ const ToolList = ({ tools }: { tools: MCPTool[] }) => (
     {tools.map((tool) => (
       <li key={tool.name}>
         <span className="font-mono text-xs">{tool.name}</span>
-        <span className="block text-muted">{tool.description}</span>
+        <span className="block text-ink-secondary">{tool.description}</span>
       </li>
     ))}
   </ul>
@@ -101,28 +103,27 @@ function Share({ data }: { data: MCPOverview }) {
         </Button>
       }
     >
-      <div className="border-t border-line p-4">
+      <div className="border-t border-line p-(--card-p)">
         <CopyField label={t("mcp.share.endpoint")} value={data.url} />
       </div>
       <ul>
         {data.tokens.map((token) => (
-          <li key={token.id} className="flex items-center gap-3 border-t border-line py-1.5 pr-2 pl-4 text-[13px]">
+          <li key={token.id} className="flex items-center gap-3 border-t border-line py-1.5 pe-2 ps-4 text-sm">
             <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium">{token.name}</span> <span className="font-mono text-xs text-faint">…{token.hint}</span>
+              <span className="font-medium">{token.name}</span> <span className="font-mono text-xs text-ink-muted">…{token.hint}</span>
             </span>
-            <Badge tone={token.can_act ? "warn" : "neutral"}>{t(token.can_act ? "mcp.share.acts" : token.can_run ? "mcp.share.runs" : "mcp.share.readOnly")}</Badge>
-            <span className="text-faint max-sm:hidden">{token.last_used_at ? t("mcp.share.used", { when: ago(token.last_used_at) }) : t("mcp.share.never")}</span>
+            <Badge tone={token.can_act ? "warning" : "neutral"}>{t(token.can_act ? "mcp.share.acts" : token.can_run ? "mcp.share.runs" : "mcp.share.readOnly")}</Badge>
+            <span className="text-ink-muted max-sm:hidden">{token.last_used_at ? t("mcp.share.used", { when: ago(token.last_used_at) }) : t("mcp.share.never")}</span>
             <IconButton label={`${t("mcp.share.revoke")} ${token.name}`} disabled={change.isPending} onClick={() => change.mutate(() => api.delete(`/mcp/tokens/${token.id}`))}>
               <Trash2 className="size-4" />
             </IconButton>
           </li>
         ))}
-        {!data.tokens.length && <li className="border-t border-line px-4 py-3 text-[13px] text-muted">{t("mcp.share.none")}</li>}
+        {!data.tokens.length && <li className="border-t border-line row text-ink-secondary">{t("mcp.share.none")}</li>}
       </ul>
-      <details className="border-t border-line px-4 py-3 text-[13px]">
-        <summary className="font-medium">{t("mcp.share.tools", { count: data.tools.length })}</summary>
+      <Disclosure className="border-t border-line row" label={t("mcp.share.tools", { count: data.tools.length })}>
         <ToolList tools={data.tools} />
-      </details>
+      </Disclosure>
       {creating && <TokenDialog url={data.url} onClose={() => setCreating(false)} />}
     </Panel>
   );
@@ -137,7 +138,7 @@ function ServerDialog({ server, onClose }: { server?: MCPServerItem; onClose: ()
       return api.post<{ ok: boolean; message: string }>(`/mcp/servers/${saved.id}/test`);
     },
     onSuccess: (result) => {
-      toast(result.message, result.ok ? "good" : "bad");
+      toast(result.message, result.ok ? "positive" : "danger");
       onClose();
     },
     onError: toastError,
@@ -157,7 +158,7 @@ function ServerDialog({ server, onClose }: { server?: MCPServerItem; onClose: ()
     >
       <form
         id="mcp-server"
-        className="grid gap-4"
+        className="grid gap-(--card-gap)"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -167,7 +168,7 @@ function ServerDialog({ server, onClose }: { server?: MCPServerItem; onClose: ()
         <Field label={t("mcp.servers.url")} help={t("mcp.servers.urlHelp")}>
           {(id) => <Input id={id} type="url" required value={form.url} placeholder="https://example.com/mcp" onChange={set("url")} />}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <div className="grid gap-(--card-gap) sm:grid-cols-[2fr_1fr]">
           <Field label={`${t("mcp.servers.token")} (${t("common.optional")})`} help={t("onboarding.keyStored")}>
             {(id) => <Input id={id} type="password" autoComplete="off" value={form.token} placeholder={server?.token} onChange={set("token")} />}
           </Field>
@@ -185,17 +186,17 @@ function ServerRow({ server, onEdit }: { server: MCPServerItem; onEdit: () => vo
   const test = () =>
     change.mutate(async () => {
       const result = await api.post<{ ok: boolean; message: string }>(`/mcp/servers/${server.id}/test`);
-      toast(result.message, result.ok ? "good" : "bad");
+      toast(result.message, result.ok ? "positive" : "danger");
     });
   return (
-    <li className="grid gap-2 border-t border-line px-4 py-3 text-[13px]">
+    <li className="grid gap-2 border-t border-line row">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Switch checked={server.enabled} disabled={change.isPending} label={server.name} onChange={(enabled) => patch({ enabled })} />
         <span className="min-w-0 flex-1 basis-40">
           <span className="block font-medium">{server.name}</span>
-          <span className="block truncate text-faint">{server.url}</span>
+          <span className="block truncate text-ink-muted">{server.url}</span>
         </span>
-        <Badge tone={{ connected: "good", error: "bad", untested: "warn" }[server.status] as "good"}>{t(`integrations.status.${server.status}`)}</Badge>
+        <Badge tone={{ connected: "positive", error: "danger", untested: "warning" }[server.status] as "positive"}>{t(`integrations.status.${server.status}`)}</Badge>
         <span className="flex">
           <Button size="sm" variant="ghost" busy={change.isPending} onClick={test}>
             {t("mcp.servers.test")}
@@ -203,26 +204,26 @@ function ServerRow({ server, onEdit }: { server: MCPServerItem; onEdit: () => vo
           <Button size="sm" variant="ghost" onClick={onEdit}>
             {t("common.edit")}
           </Button>
-          <IconButton label={`${t("common.remove")} ${server.name}`} className="size-8" disabled={change.isPending} onClick={() => change.mutate(() => api.delete(`/mcp/servers/${server.id}`))}>
+          <IconButton label={`${t("common.remove")} ${server.name}`} disabled={change.isPending} onClick={() => change.mutate(() => api.delete(`/mcp/servers/${server.id}`))}>
             <Trash2 className="size-4" />
           </IconButton>
         </span>
       </div>
-      {server.status === "error" && <p className="text-bad">{server.status_message}</p>}
+      {server.status === "error" && <p className="text-danger">{server.status_message}</p>}
       {server.tools.length ? (
         <ul className="grid gap-2 rounded-md bg-sunken/60 p-3">
           {server.tools.map((tool) => (
             <li key={tool.name} className="flex items-start gap-3">
               <Switch checked={server.allowed_tools.includes(tool.name)} disabled={change.isPending} label={t("mcp.servers.allow", { name: tool.title })} onChange={(on) => allow(tool.name, on)} />
               <span className="min-w-0 flex-1">
-                <span className="font-medium">{tool.title}</span> <Badge tone={tool.read_only ? "neutral" : "warn"}>{t(tool.read_only ? "mcp.servers.readOnly" : "mcp.servers.mayChange")}</Badge>
-                <span className="line-clamp-2 text-muted">{tool.description}</span>
+                <span className="font-medium">{tool.title}</span> <Badge tone={tool.read_only ? "neutral" : "warning"}>{t(tool.read_only ? "mcp.servers.readOnly" : "mcp.servers.mayChange")}</Badge>
+                <span className="line-clamp-2 text-ink-secondary">{tool.description}</span>
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        server.status === "untested" && <p className="text-muted">{t("mcp.servers.untested")}</p>
+        server.status === "untested" && <p className="text-ink-secondary">{t("mcp.servers.untested")}</p>
       )}
     </li>
   );
@@ -246,12 +247,12 @@ function Servers({ data }: { data: MCPOverview }) {
           <ServerRow key={server.id} server={server} onEdit={() => setEditing(server)} />
         ))}
         {!data.servers.length && (
-          <li className="flex items-center gap-2 border-t border-line px-4 py-3 text-[13px] text-muted">
+          <li className="flex items-center gap-2 border-t border-line row text-ink-secondary">
             <Wrench className="size-4" aria-hidden /> {t("mcp.servers.none")}
           </li>
         )}
       </ul>
-      {data.dry_run && data.servers.some((server) => server.tools.some((tool) => !tool.read_only)) && <p className="border-t border-line px-4 py-2.5 text-[13px] text-warn">{t("mcp.servers.dryRun")}</p>}
+      {data.dry_run && data.servers.some((server) => server.tools.some((tool) => !tool.read_only)) && <p className="border-t border-line row text-warning">{t("mcp.servers.dryRun")}</p>}
       {editing && <ServerDialog server={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </Panel>
   );
@@ -262,18 +263,18 @@ export function AgentAccess() {
   return (
     <section id="agents" aria-labelledby="category-agents">
       <header className="mb-3 flex items-center gap-2.5">
-        <Bot className="size-4 text-faint" aria-hidden />
+        <Cable className="size-4 text-ink-muted" aria-hidden />
         <h2 id="category-agents" className="font-semibold">
           {t("mcp.title")}
         </h2>
-        <span className="text-[13px] text-muted max-sm:hidden">{t("mcp.hint")}</span>
+        <span className="text-sm text-ink-secondary max-sm:hidden">{t("mcp.hint")}</span>
       </header>
       {error && !data ? (
         <LoadError error={error} retry={() => void refetch()} />
       ) : !data ? (
         <Skeleton className="h-48" />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-(--card-gap) lg:grid-cols-2">
           <Share data={data} />
           <Servers data={data} />
         </div>

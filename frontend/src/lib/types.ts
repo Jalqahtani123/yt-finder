@@ -244,6 +244,9 @@ export interface Entity {
 
 export interface MapPin extends Pick<Entity, "ref" | "entity_type" | "title" | "subtitle"> {
   id?: number;
+  city?: string;
+  /** How far outreach has got, if it has started. */
+  stage?: string;
   lat: number;
   lng: number;
   status: string;

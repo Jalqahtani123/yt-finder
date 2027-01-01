@@ -9,9 +9,9 @@ import type { Creator } from "../lib/types";
 import { Avatar, Badge } from "./ui";
 
 const INTEGRITY = {
-  verified: { tone: "good", icon: <ShieldCheck className="size-3.5" /> },
-  needs_review: { tone: "warn", icon: <ShieldQuestion className="size-3.5" /> },
-  suspected: { tone: "bad", icon: <ShieldAlert className="size-3.5" /> },
+  verified: { tone: "positive", icon: <ShieldCheck className="size-3.5" /> },
+  needs_review: { tone: "warning", icon: <ShieldQuestion className="size-3.5" /> },
+  suspected: { tone: "danger", icon: <ShieldAlert className="size-3.5" /> },
 } as const;
 
 const IntegrityBadge = ({ creator }: { creator: Creator }) => (
@@ -21,16 +21,16 @@ const IntegrityBadge = ({ creator }: { creator: Creator }) => (
 );
 
 export function Score({ value, large }: { value: number; large?: boolean }) {
-  const tone = value >= 80 ? "text-good" : value >= 55 ? "text-ink" : "text-bad";
-  return <span className={clsx("font-semibold tabular-nums", large ? "text-4xl tracking-tight" : "text-sm", tone)}>{value}</span>;
+  const tone = value >= 80 ? "text-positive" : value >= 55 ? "text-ink" : "text-danger";
+  return <span className={clsx("font-semibold tnum", large ? "text-3xl tracking-tight" : "text-base", tone)}>{value}</span>;
 }
 
 function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
     <div className="min-w-0 bg-surface px-4 py-2.5">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="truncate font-medium tabular-nums">
-        {value} {note && <span className="text-xs font-normal text-faint">{note}</span>}
+      <dt className="text-xs text-ink-secondary">{label}</dt>
+      <dd className="truncate font-medium tnum">
+        {value} {note && <span className="text-xs font-normal text-ink-muted">{note}</span>}
       </dd>
     </div>
   );
@@ -39,10 +39,10 @@ function Stat({ label, value, note }: { label: string; value: ReactNode; note?: 
 export function CopyLine({ icon, value }: { icon: ReactNode; value: string }) {
   const copy = () => void copyText(value);
   return (
-    <button type="button" onClick={copy} aria-label={`${t("common.copy")} ${value}`} className="group flex max-w-full items-center gap-2 rounded text-left text-[13px] hover:text-accent">
-      <span className="shrink-0 text-faint">{icon}</span>
+    <button type="button" onClick={copy} aria-label={`${t("common.copy")} ${value}`} className="group tap flex max-w-full items-center gap-2 rounded text-start text-sm hover:text-accent">
+      <span className="shrink-0 text-ink-muted">{icon}</span>
       <span className="min-w-0 truncate">{value}</span>
-      <Copy className="size-3 shrink-0 text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+      <Copy className="size-3 shrink-0 text-ink-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
     </button>
   );
 }
@@ -50,11 +50,11 @@ export function CopyLine({ icon, value }: { icon: ReactNode; value: string }) {
 function Gauge({ label, value, max = 100, bad }: { label: string; value: number; max?: number; bad?: boolean }) {
   return (
     <div className="grid grid-cols-[4.75rem_1fr_1.75rem] items-center gap-2 text-xs">
-      <span className="text-muted">{label}</span>
+      <span className="text-ink-secondary">{label}</span>
       <span className="h-1.5 overflow-hidden rounded-full bg-sunken">
-        <span className={clsx("block h-full rounded-full", bad ? (value >= 60 ? "bg-bad" : "bg-warn") : "bg-(--series-1)")} style={{ width: `${(100 * value) / max}%` }} />
+        <span className={clsx("block h-full rounded-full", bad ? (value >= 60 ? "bg-danger" : "bg-warning") : "bg-(--series-1)")} style={{ width: `${(100 * value) / max}%` }} />
       </span>
-      <span className="text-right font-mono tabular-nums">{value}</span>
+      <span className="text-end tnum">{value}</span>
     </div>
   );
 }
@@ -62,11 +62,11 @@ function Gauge({ label, value, max = 100, bad }: { label: string; value: number;
 function Agent({ name, summary, points, children }: { name: string; summary: string; points?: string[]; children: ReactNode }) {
   return (
     <section className="min-w-0 bg-surface p-4">
-      <h3 className="mb-2.5 text-[13px] font-semibold">{name}</h3>
+      <h3 className="mb-2.5 text-sm font-semibold">{name}</h3>
       <div className="grid gap-1.5">{children}</div>
-      <p className="mt-3 text-[13px] text-muted">{summary}</p>
+      <p className="mt-3 text-sm text-ink-secondary">{summary}</p>
       {!!points?.length && (
-        <ul className="mt-2 grid list-disc gap-1 pl-4 text-[13px] marker:text-faint">
+        <ul className="mt-2 grid list-disc gap-1 ps-4 text-sm marker:text-ink-muted">
           {points.map((point) => (
             <li key={point}>{point}</li>
           ))}
@@ -90,8 +90,8 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
       <header className="flex items-start gap-3.5 p-4">
         <Avatar name={creator.title} src={creator.avatar_url} size={52} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg leading-tight font-semibold">{creator.title}</h2>
-          <a href={creator.url} target="_blank" rel="noreferrer" className="block truncate text-[13px] text-muted hover:text-accent hover:underline">
+          <h2 className="truncate text-xl leading-tight font-semibold">{creator.title}</h2>
+          <a href={creator.url} target="_blank" rel="noreferrer" className="tap block max-w-full truncate text-sm text-ink-secondary hover:text-accent hover:underline">
             {creator.handle || creator.url}
           </a>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -99,16 +99,16 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
             {creator.platform !== "youtube" && <Badge>{creator.platform.charAt(0).toUpperCase() + creator.platform.slice(1)}</Badge>}
             {creator.source_type !== "search" && creator.source_type !== creator.platform && <Badge tone="accent">{creator.competitor ? t("queue.promotes", { name: creator.competitor }) : tCode("queue.sources", creator.source_type)}</Badge>}
             {creator.brand_safety.map((flag) => (
-              <Badge key={flag} tone="bad">
+              <Badge key={flag} tone="danger">
                 {tCode("queue.flags", flag)}
               </Badge>
             ))}
           </div>
         </div>
-        <div className="shrink-0 text-right" title={t("queue.sort.score")}>
+        <div className="shrink-0 text-end" title={t("queue.sort.score")}>
           <Score value={creator.ai_score} large />
           {creator.committee.mode && (
-            <p className="text-xs text-faint">
+            <p className="text-xs text-ink-muted">
               {creator.committee.mode === "llm" ? t("queue.committee.llm", { model: creator.committee.model ?? "" }) : t("queue.committee.heuristic")}
             </p>
           )}
@@ -130,11 +130,11 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
         <Stat label={t("queue.fairPrice")} value={`${price(creator.cpm_low)}–${price(creator.cpm_high)}`} note={tCode("queue.formats", creator.recommended_format)} />
       </dl>
 
-      {creator.filtered_reason && <p className="border-b border-line bg-warn-soft px-4 py-2 text-[13px] text-warn">{creator.filtered_reason}</p>}
+      {creator.filtered_reason && <p className="border-b border-line bg-warning-soft px-4 py-2 text-sm text-warning">{creator.filtered_reason}</p>}
 
       {creator.pitch_hook && (
         <div className="border-b border-line px-4 py-3.5">
-          <h3 className="mb-1 text-[13px] font-semibold">{t("queue.hook")}</h3>
+          <h3 className="mb-1 text-sm font-semibold">{t("queue.hook")}</h3>
           <p className="max-w-prose">{creator.pitch_hook}</p>
         </div>
       )}
@@ -163,15 +163,15 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
 
       <div className="grid gap-5 p-4 md:grid-cols-[1fr_2fr]">
         <section className="min-w-0">
-          <h3 className="mb-2 text-[13px] font-semibold">{t("queue.contact")}</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("queue.contact")}</h3>
           <div className="grid justify-items-start gap-1.5">
             {creator.email && <CopyLine icon={<Mail className="size-3.5" />} value={creator.email} />}
             {creator.discord && <CopyLine icon={<MessageCircle className="size-3.5" />} value={creator.discord} />}
             {creator.twitter && <CopyLine icon={<AtSign className="size-3.5" />} value={`x.com/${creator.twitter}`} />}
             {creator.instagram && <CopyLine icon={<AtSign className="size-3.5" />} value={`instagram.com/${creator.instagram}`} />}
-            {!creator.email && !creator.discord && !creator.twitter && !creator.instagram && <p className="text-[13px] text-muted">{t("queue.noContact")}</p>}
+            {!creator.email && !creator.discord && !creator.twitter && !creator.instagram && <p className="text-sm text-ink-secondary">{t("queue.noContact")}</p>}
           </div>
-          <div className="mt-3 grid gap-1 text-[13px] text-muted">
+          <div className="mt-3 grid gap-1 text-sm text-ink-secondary">
             {energy && energy !== "unknown" && <span>{tCode("queue.energy", energy)}{creator.speech.words_per_minute ? `, ${creator.speech.words_per_minute} wpm` : ""}</span>}
             {!!creator.speech.sponsors?.length && <span>{creator.speech.sponsors.join(", ")}</span>}
             {creator.linked.map((profile) => (
@@ -183,7 +183,7 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
           </div>
         </section>
         <section className="min-w-0">
-          <h3 className="mb-2 text-[13px] font-semibold">{t("queue.recent")}</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("queue.recent")}</h3>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {creator.videos.slice(0, 4).map((video) => (
               <li key={video.video_id} className="min-w-0">
@@ -193,10 +193,10 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
                   ) : (
                     <Film className="absolute inset-0 m-auto size-5 text-line-strong" aria-hidden />
                   )}
-                  <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 font-mono text-[10px] text-white">{time(video.duration_seconds)}</span>
+                  <span className="absolute end-1 bottom-1 rounded bg-black/75 px-1 tnum text-xs text-white">{time(video.duration_seconds)}</span>
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs">{video.title}</p>
-                <p className="text-xs text-faint">{compact(video.views)}</p>
+                <p className="text-xs text-ink-muted">{compact(video.views)}</p>
               </li>
             ))}
           </ul>

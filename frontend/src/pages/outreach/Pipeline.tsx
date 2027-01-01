@@ -3,7 +3,8 @@ import clsx from "clsx";
 import { Clock, Columns3, Download, MailWarning, Table2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Avatar, Badge, Empty, IconButton, Input, LoadError, PageSkeleton, Panel, Select } from "../../components/ui";
+import { Empty, LoadError } from "../../components/Empty";
+import { Avatar, Badge, buttonClass, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago, compact, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -26,7 +27,7 @@ function Notice({ board }: { board: OutreachBoard }) {
         : [];
   if (!text) return null;
   return (
-    <p className="rounded-lg border border-line bg-sunken px-3.5 py-2.5 text-[13px] text-muted">
+    <p className="rounded-lg border border-line bg-sunken px-3.5 py-2.5 text-sm text-ink-secondary">
       {text} {to && <Link to={to} className={LINK}>{action}</Link>}
     </p>
   );
@@ -52,13 +53,13 @@ function Card({ item, currency, draggable, onOpen }: { item: OutreachItem; curre
       draggable={draggable}
       onDragStart={(event) => event.dataTransfer.setData("text/creator", String(item.id))}
       onClick={onOpen}
-      className="rise grid w-full gap-2 rounded-md border border-line bg-surface p-2.5 text-left transition hover:border-line-strong"
+      className="rise grid w-full gap-2 rounded-md border border-line bg-surface p-2.5 text-start transition hover:border-line-strong"
     >
       <span className="flex min-w-0 items-center gap-2.5">
         <Avatar name={item.title} src={item.avatar_url} size={28} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-medium">{item.title}</span>
-          <span className="block truncate text-xs text-muted">
+          <span className="block truncate text-sm font-medium">{item.title}</span>
+          <span className="block truncate text-xs text-ink-secondary">
             {item.platform !== "entity" && `${t("outreach.views", { count: compact(item.avg_views) })} · `}
             {t("outreach.score", { score: item.ai_score })}
           </span>
@@ -67,12 +68,12 @@ function Card({ item, currency, draggable, onOpen }: { item: OutreachItem; curre
       {(item.reply || price) && (
         <span className="flex flex-wrap items-center gap-1.5 text-xs">
           {item.reply && <Badge tone={REPLY_TONE[item.reply]}>{t(`outreach.replies.${item.reply}`)}</Badge>}
-          {price && <span className="text-muted">{price}</span>}
+          {price && <span className="text-ink-secondary">{price}</span>}
         </span>
       )}
       {(time || !item.email || item.problem) && (
-        <span className="flex items-center gap-1.5 text-xs text-faint">
-          {!item.email || item.problem ? <MailWarning className="size-3.5 shrink-0 text-warn" aria-hidden /> : <Clock className="size-3.5 shrink-0" aria-hidden />}
+        <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+          {!item.email || item.problem ? <MailWarning className="size-3.5 shrink-0 text-warning" aria-hidden /> : <Clock className="size-3.5 shrink-0" aria-hidden />}
           <span className="truncate">{item.problem || (item.email ? time : t("outreach.noEmail"))}</span>
         </span>
       )}
@@ -96,7 +97,7 @@ export function Pipeline() {
   if (!data.items.length)
     return (
       <Panel>
-        <Empty art="inbox" title={t("outreach.empty")} action={<Link to="/queue" className={LINK}>{t("outreach.openQueue")}</Link>}>
+        <Empty mark="envelope-fold" title={t("outreach.empty")} action={<LinkButton variant="primary" to="/queue">{t("outreach.openQueue")}</LinkButton>}>
           {t("outreach.emptyHelp")}
         </Empty>
       </Panel>
@@ -125,12 +126,12 @@ export function Pipeline() {
             </option>
           ))}
         </Select>
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ms-auto flex items-center gap-1">
           <IconButton label={t(view === "board" ? "outreach.table" : "outreach.board")} onClick={() => setView(view === "board" ? "table" : "board")}>
             {view === "board" ? <Table2 className="size-4" /> : <Columns3 className="size-4" />}
           </IconButton>
           {(["csv", "json"] as const).map((format) => (
-            <a key={format} href={`/api/outreach/export?format=${format}`} download aria-label={`${t("outreach.export")} ${format.toUpperCase()}`} className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted transition hover:bg-sunken hover:text-ink">
+            <a key={format} href={`/api/outreach/export?format=${format}`} download aria-label={`${t("outreach.export")} ${format.toUpperCase()}`} className={buttonClass("ghost", "sm")}>
               <Download className="size-3.5" aria-hidden /> {format.toUpperCase()}
             </a>
           ))}
@@ -158,13 +159,13 @@ export function Pipeline() {
                 }}
                 className={clsx("content-start gap-2 rounded-lg p-2 transition-colors md:grid md:min-h-72", over === stage ? "bg-accent-soft" : "bg-sunken/60", stage === mobileStage ? "grid" : "hidden")}
               >
-                <h2 className="flex items-center justify-between px-1 pt-0.5 text-[13px] font-medium max-md:hidden">
-                  {t(`outreach.stages.${stage}`)} <span className="font-mono text-xs font-normal text-faint">{column.length}</span>
+                <h2 className="flex items-center justify-between px-1 pt-0.5 text-sm font-medium max-md:hidden">
+                  {t(`outreach.stages.${stage}`)} <span className="tnum text-xs font-normal text-ink-muted">{column.length}</span>
                 </h2>
                 {column.map((item) => (
                   <Card key={item.id} item={item} currency={currency} draggable={canEdit} onOpen={() => open(item.id)} />
                 ))}
-                {!column.length && <p className="px-1 py-6 text-center text-xs text-faint">{canEdit ? t("outreach.emptyColumn") : "–"}</p>}
+                {!column.length && <p className="px-1 py-6 text-center text-xs text-ink-muted">{canEdit ? t("outreach.emptyColumn") : "–"}</p>}
               </section>
             );
           })}
@@ -172,11 +173,11 @@ export function Pipeline() {
       ) : (
         <Panel flush className="overflow-hidden">
           <div className="scroll-slim overflow-x-auto">
-            <table className="w-full min-w-2xl text-[13px]">
-              <thead className="text-left text-muted">
+            <table className="w-full min-w-2xl text-sm">
+              <thead className="text-start text-ink-secondary">
                 <tr>
                   {(["creator", "stage", "reply", "price", "lastContact"] as const).map((key) => (
-                    <th key={key} className="px-4 py-2.5 font-medium">
+                    <th key={key} className="row font-medium">
                       {t(`outreach.${key}`)}
                     </th>
                   ))}
@@ -185,15 +186,15 @@ export function Pipeline() {
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id} className="border-t border-line hover:bg-sunken/60">
-                    <td className="px-4 py-2">
-                      <button type="button" onClick={() => open(item.id)} className="flex items-center gap-2.5 text-left font-medium hover:text-accent">
+                    <td className="row">
+                      <button type="button" onClick={() => open(item.id)} className="flex items-center gap-2.5 text-start font-medium hover:text-accent">
                         <Avatar name={item.title} src={item.avatar_url} size={24} /> {item.title}
                       </button>
                     </td>
-                    <td className="px-4 py-2">{t(`outreach.stages.${item.stage}`)}</td>
-                    <td className="px-4 py-2">{item.reply && <Badge tone={REPLY_TONE[item.reply]}>{t(`outreach.replies.${item.reply}`)}</Badge>}</td>
-                    <td className="px-4 py-2 text-muted">{priceText(item, currency)}</td>
-                    <td className="px-4 py-2 text-muted">{ago(item.last_contact_at)}</td>
+                    <td className="row">{t(`outreach.stages.${item.stage}`)}</td>
+                    <td className="row">{item.reply && <Badge tone={REPLY_TONE[item.reply]}>{t(`outreach.replies.${item.reply}`)}</Badge>}</td>
+                    <td className="row text-ink-secondary">{priceText(item, currency)}</td>
+                    <td className="row text-ink-secondary">{ago(item.last_contact_at)}</td>
                   </tr>
                 ))}
               </tbody>

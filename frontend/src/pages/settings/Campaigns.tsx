@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Badge, Button, Empty, Field, IconButton, Input, LoadError, Modal, PageSkeleton, Panel, Select, Textarea } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Empty, LoadError } from "../../components/Empty";
+import { Badge, Bar, Button, Field, IconButton, Input, PageSkeleton, Panel, Select, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { money, shortDay, whole } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -9,7 +11,7 @@ import { useCan, useWorkspace } from "../../lib/session";
 import type { Campaign } from "../../lib/types";
 import { splitList, useChange } from "../../lib/useChange";
 
-const TONE = { active: "good", paused: "warn", ended: "neutral" } as const;
+const TONE = { active: "positive", paused: "warning", ended: "neutral" } as const;
 
 function Form({ campaign, onClose }: { campaign?: Campaign; onClose: () => void }) {
   const change = useChange("campaigns", "learning");
@@ -50,7 +52,7 @@ function Form({ campaign, onClose }: { campaign?: Campaign; onClose: () => void 
         </Button>
       }
     >
-      <form id="campaign" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="campaign" onSubmit={submit} className="grid gap-(--card-gap) sm:grid-cols-2">
         <Field label={t("settings.campaigns.name")}>{(id) => <Input id={id} required maxLength={120} {...bind("name")} />}</Field>
         <Field label={t("settings.campaigns.budget")}>{(id) => <Input id={id} type="number" min={0} step="any" {...bind("budget")} />}</Field>
         <div className="sm:col-span-2">
@@ -104,13 +106,13 @@ export function Campaigns() {
         {data.length ? (
           <ul>
             {data.map((item) => (
-              <li key={item.id} className="border-t border-line px-4 py-3.5">
+              <li key={item.id} className="border-t border-line row">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       {item.name} <Badge tone={TONE[item.status]}>{t(`settings.campaigns.statuses.${item.status}`)}</Badge>
                     </p>
-                    <p className="mt-0.5 text-[13px] text-muted">
+                    <p className="mt-0.5 text-sm text-ink-secondary">
                       {t("settings.campaigns.summary", { searches: whole(item.searches), found: whole(item.found), approved: whole(item.approved), booked: whole(item.booked) })}
                       {item.starts_on && ` · ${shortDay(item.starts_on)}${item.ends_on ? ` to ${shortDay(item.ends_on)}` : ""}`}
                     </p>
@@ -127,18 +129,16 @@ export function Campaigns() {
                   )}
                 </div>
                 {item.budget > 0 && (
-                  <div className="mt-2.5 flex items-center gap-3 text-[13px]">
-                    <span className="h-1.5 max-w-xs flex-1 overflow-hidden rounded-full bg-sunken">
-                      <span className="block h-full rounded-full bg-(--series-1)" style={{ width: `${Math.min(100, (100 * item.spent) / item.budget)}%` }} />
-                    </span>
-                    <span className="text-muted">{t("settings.campaigns.spent", { spent: money(item.spent, currency), budget: money(item.budget, currency) })}</span>
+                  <div className="mt-2.5 flex items-center gap-3 text-sm">
+                    <Bar className="max-w-xs flex-1" share={item.spent / item.budget} />
+                    <span className="text-ink-secondary">{t("settings.campaigns.spent", { spent: money(item.spent, currency), budget: money(item.budget, currency) })}</span>
                   </div>
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          <Empty title={t("settings.campaigns.empty")}>{t("settings.campaigns.emptyHelp")}</Empty>
+          <Empty mark="list-lines" title={t("settings.campaigns.empty")} action={canEdit && <Button onClick={() => setEditing("new")}>{t("settings.campaigns.new")}</Button>}>{t("settings.campaigns.emptyHelp")}</Empty>
         )}
       </Panel>
       {editing && <Form campaign={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

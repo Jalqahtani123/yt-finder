@@ -34,13 +34,13 @@ export default function Settings() {
         <nav aria-label={t("settings.title")} className="hidden content-start gap-5 lg:grid">
           {GROUPS.filter((group) => visible.some((item) => item.group === group)).map((group) => (
             <div key={group} className="grid gap-0.5">
-              <span className="px-2.5 pb-1 text-xs font-medium text-faint">{t(`settings.groups.${group}`)}</span>
+              <span className="px-2.5 pb-1 text-xs font-medium text-ink-muted">{t(`settings.groups.${group}`)}</span>
               {visible.filter((item) => item.group === group).map((item) => (
                 <NavLink
                   key={item.id}
                   to={`/settings/${item.id}`}
                   aria-current={item.id === current.id ? "page" : undefined}
-                  className={clsx("rounded-md px-2.5 py-1.5 text-sm transition-colors", item.id === current.id ? "bg-sunken font-medium" : "text-muted hover:bg-sunken hover:text-ink")}
+                  className={clsx("rounded-md px-2.5 py-1.5 text-base transition-colors", item.id === current.id ? "bg-sunken font-medium" : "text-ink-secondary hover:bg-sunken hover:text-ink")}
                 >
                   {label(item.id)}
                 </NavLink>
@@ -48,7 +48,7 @@ export default function Settings() {
             </div>
           ))}
         </nav>
-        <div className="grid min-w-0 content-start gap-4">
+        <div className="grid min-w-0 content-start gap-(--card-gap)">
           <current.component />
         </div>
       </div>

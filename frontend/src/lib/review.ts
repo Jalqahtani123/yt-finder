@@ -27,7 +27,7 @@ export function useReview<T extends Reviewable>(path: "creators" | "entities", o
   const decide = useMutation({
     mutationFn: ({ item, ...body }: { item: T; action: Action; reason?: string; note?: string }) => api.post(`/${path}/${item.id}/feedback`, body),
     onMutate: ({ item }) => onDecided?.(item),
-    onSuccess: (_, { item, action }) => toast(t(DONE[action], { name: item.title }), "good", { label: t("common.undo"), run: () => undo.mutate(item) }),
+    onSuccess: (_, { item, action }) => toast(t(DONE[action], { name: item.title }), "positive", { label: t("common.undo"), run: () => undo.mutate(item) }),
     onError: toastError,
     onSettled: () => refresh(client, path),
   });

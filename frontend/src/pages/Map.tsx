@@ -6,12 +6,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { EntityContacts, EntityFacts, KindTile, placeLine } from "../components/EntityCard";
 import { Score } from "../components/CreatorCard";
-import { MapCanvas, toneOf, type Area, type PinTone } from "../components/MapCanvas";
+import { lookOf, MapCanvas, type Area, type PinLook } from "../components/MapCanvas";
+import { MapControls } from "../components/MapControls";
 import { PluginActions } from "../components/PluginActions";
 import { RejectModal } from "../components/review";
 import { ServiceNotice } from "../components/RunDialog";
 import { SchemaForm } from "../components/SchemaForm";
-import { Badge, Button, IconButton, Input, LoadError, PageSkeleton, Select, Skeleton } from "../components/ui";
+import { LoadError } from "../components/Empty";
+import { Badge, Button, IconButton, Input, PageSkeleton, Select, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
 import { useSetCurrent } from "../lib/current";
 import { humanize, REASON_CHOICES, typeName, useEntityTypes } from "../lib/entities";
@@ -23,7 +25,8 @@ import { useDraft, useReview } from "../lib/review";
 import { useCan } from "../lib/session";
 import type { Entity, EntityKind, MapPin, PluginItem, PluginRun } from "../lib/types";
 
-const LEGEND: PinTone[] = ["pending", "approved", "rejected"];
+const LEGEND: PinLook[] = ["pending", "shortlisted", "approved", "contacted", "rejected"];
+const PIN_TONE = { pending: "warning", shortlisted: "info", approved: "positive", contacted: "accent", rejected: "danger", scanning: "info" } as const;
 const GEO = ["lat", "lng", "radius_m", "location"];
 const NO_PINS: MapPin[] = [];
 const NO_AREAS: Area[] = [];
@@ -70,18 +73,18 @@ function AreaPanel({ finders, area, onRadius, onFit, onClose }: { finders: Plugi
   const largest = limits?.maximum ?? 25_000;
   const radius = area?.radius_m ?? limits?.default ?? 1500;
   return (
-    <section aria-label={t("map.area")} className="rise scroll-slim absolute z-[1100] flex max-h-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-pop max-sm:inset-x-2 max-sm:bottom-2 max-sm:max-h-[62%] sm:top-3 sm:left-3 sm:w-80">
+    <section aria-label={t("map.area")} className="rise scroll-slim absolute z-[1100] flex max-h-[calc(100%-1.5rem)] flex-col gap-(--card-gap) overflow-y-auto rounded-lg border border-line bg-elevated p-(--card-p) shadow-pop max-sm:inset-x-2 max-sm:bottom-2 max-sm:max-h-[62%] sm:top-3 sm:start-3 sm:w-80">
       <header className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold">{t("map.area")}</h2>
-          <p className="text-[13px] text-muted">{t(area ? "map.areaMoved" : "map.areaHelp")}</p>
+          <p className="text-sm text-ink-secondary">{t(area ? "map.areaMoved" : "map.areaHelp")}</p>
         </div>
-        <IconButton label={t("common.close")} className="-mt-1.5 -mr-1.5" onClick={onClose}>
+        <IconButton label={t("common.close")} className="-mt-1.5 -me-1.5" onClick={onClose}>
           <X className="size-4" />
         </IconButton>
       </header>
       {!finder ? (
-        <p className="text-[13px]">
+        <p className="text-sm">
           {t("map.noFinder")}{" "}
           <Link to="/plugins" className="text-accent hover:underline">
             {t("map.openPlugins")}
@@ -89,9 +92,9 @@ function AreaPanel({ finders, area, onRadius, onFit, onClose }: { finders: Plugi
         </p>
       ) : (
         <>
-          <label className="grid gap-1.5 text-[13px] font-medium">
+          <label className="grid gap-1.5 text-sm font-medium">
             <span className="flex justify-between">
-              {t("map.radius")} <span className="font-mono font-normal tabular-nums">{distance(Number(radius))}</span>
+              {t("map.radius")} <span className="tnum font-normal">{distance(Number(radius))}</span>
             </span>
             {/* Squared, so small distances get as much of the slider as large ones. */}
             <input
@@ -146,48 +149,48 @@ function Drawer({ pin, onClose }: { pin: MapPin; onClose: () => void }) {
       tabIndex={-1}
       aria-label={pin.title}
       onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className="map-drawer absolute z-[1200] flex flex-col overflow-hidden border-line bg-raised shadow-pop outline-none max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[72%] max-sm:rounded-t-xl max-sm:border-t sm:inset-y-0 sm:right-0 sm:w-96 sm:border-l"
+      className="map-drawer absolute z-[1200] flex flex-col overflow-hidden border-line bg-elevated shadow-pop outline-none max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[72%] max-sm:rounded-t-xl max-sm:border-t sm:inset-y-0 sm:end-0 sm:w-96 sm:border-s"
     >
-      <header className="flex items-start gap-3 border-b border-line p-4">
+      <header className="flex items-start gap-3 border-b border-line p-(--card-p)">
         <KindTile type={pin.entity_type} size={40} />
         <div className="min-w-0 flex-1">
           <h2 className="leading-tight font-semibold break-words">{pin.title}</h2>
-          <p className="text-[13px] text-muted">{entity ? [entity.subtitle, placeLine(entity)].filter(Boolean).join(" · ") : pin.subtitle}</p>
+          <p className="text-sm text-ink-secondary">{entity ? [entity.subtitle, placeLine(entity)].filter(Boolean).join(" · ") : pin.subtitle}</p>
           <p className="mt-1.5 flex flex-wrap gap-1.5">
-            <Badge tone={{ approved: "good", pending: "warn", rejected: "bad", scanning: "accent" }[toneOf(pin.status)] as "good"}>{t(`map.status.${toneOf(entity?.status ?? pin.status)}`)}</Badge>
+            <Badge tone={PIN_TONE[lookOf(pin)]}>{t(`map.status.${lookOf(pin)}`)}</Badge>
           </p>
         </div>
         {entity && <Score value={entity.ai_score} large />}
-        <IconButton label={t("map.close")} className="-mt-2 -mr-2" onClick={onClose}>
+        <IconButton label={t("map.close")} className="-mt-2 -me-2" onClick={onClose}>
           <X className="size-4" />
         </IconButton>
       </header>
       <div className="scroll-slim @container min-h-0 flex-1 overflow-y-auto">
         {checking ? (
-          <p className="flex items-center gap-2.5 p-4 text-muted">
+          <p className="flex items-center gap-2.5 p-(--card-p) text-ink-secondary">
             <LoaderCircle className="size-4 animate-spin text-accent" aria-hidden /> {t("map.checking")}
           </p>
         ) : error ? (
           <LoadError error={error} retry={() => void refetch()} />
         ) : !entity ? (
-          <div className="grid gap-3 p-4">
+          <div className="grid gap-3 p-(--card-p)">
             <Skeleton className="h-16" />
             <Skeleton className="h-32" />
           </div>
         ) : (
           <>
             {entity.ai_reason && (
-              <div className="border-b border-line px-4 py-3">
-                <h3 className="mb-0.5 text-[13px] font-semibold">{t("entities.why")}</h3>
+              <div className="border-b border-line row">
+                <h3 className="mb-0.5 text-sm font-semibold">{t("entities.why")}</h3>
                 <p>{entity.ai_reason}</p>
               </div>
             )}
             <EntityFacts entity={entity} />
-            <div className="p-4">
-              <h3 className="mb-2 text-[13px] font-semibold">{t("queue.contact")}</h3>
+            <div className="p-(--card-p)">
+              <h3 className="mb-2 text-sm font-semibold">{t("queue.contact")}</h3>
               <EntityContacts entity={entity} />
-              <p className="mt-3 text-[13px] text-faint">{t("entities.foundBy", { source: humanize(entity.source_plugin), when: ago(entity.discovered_at) })}</p>
-              <div className="mt-3 -ml-2.5 flex flex-wrap gap-1">
+              <p className="mt-3 text-sm text-ink-muted">{t("entities.foundBy", { source: humanize(entity.source_plugin), when: ago(entity.discovered_at) })}</p>
+              <div className="mt-3 -ms-2.5 flex flex-wrap gap-1">
                 {entity.url && canReview && (
                   <Button size="sm" variant="ghost" icon={<AppWindow className="size-4" />} onClick={() => void navigate(`/browser?entity=${entity.id}`)}>
                     {t("queue.check")}
@@ -211,7 +214,7 @@ function Drawer({ pin, onClose }: { pin: MapPin; onClose: () => void }) {
         <footer className="flex flex-wrap gap-2 border-t border-line p-3">
           {open ? (
             <>
-              <Button variant="good" className="flex-1" icon={<Check className="size-4" />} disabled={decide.isPending} onClick={() => decide.mutate({ item: entity, action: "approve" })}>
+              <Button variant="positive" className="flex-1" icon={<Check className="size-4" />} disabled={decide.isPending} onClick={() => decide.mutate({ item: entity, action: "approve" })}>
                 {t("queue.approve")}
               </Button>
               <Button variant="danger" className="flex-1" icon={<X className="size-4" />} disabled={decide.isPending} onClick={() => setRejecting(true)}>
@@ -252,7 +255,7 @@ export default function WorldMap() {
   const [params, setParams] = useSearchParams();
   const [type, setType] = useState<EntityKind | "">("");
   const [search, setSearch] = useState("");
-  const [hidden, setHidden] = useState<ReadonlySet<PinTone>>(new Set());
+  const [hidden, setHidden] = useState<ReadonlySet<PinLook>>(new Set());
   const [picking, setPicking] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
   const [selected, setSelected] = useState<MapPin | null>(null);
@@ -267,10 +270,10 @@ export default function WorldMap() {
   const items = data?.items ?? NO_PINS;
   const focus = items.find((pin) => pin.id === focusId);
 
-  const pins = useMemo(() => [...items, ...checking.values()].filter((pin) => !hidden.has(toneOf(pin.status))), [items, checking, hidden]);
+  const pins = useMemo(() => [...items, ...checking.values()].filter((pin) => !hidden.has(lookOf(pin))), [items, checking, hidden]);
   const counts = useMemo(() => {
-    const result: Record<PinTone, number> = { approved: 0, pending: 0, rejected: 0, scanning: checking.size };
-    for (const pin of items) result[toneOf(pin.status)] += 1;
+    const result: Record<PinLook, number> = { pending: 0, shortlisted: 0, approved: 0, contacted: 0, rejected: 0, scanning: checking.size };
+    for (const pin of items) result[lookOf(pin)] += 1;
     return result;
   }, [items, checking]);
   const active = useMemo(() => (runs ?? []).filter((run) => isActive(run) && run.area), [runs]);
@@ -309,7 +312,7 @@ export default function WorldMap() {
   return (
     <div className="flex h-[calc(100dvh-3.25rem-1.25rem-6rem)] min-h-96 flex-col gap-3 lg:h-[calc(100dvh-3.25rem-1.25rem-1.25rem)] lg:-mb-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-xl font-semibold tracking-tight max-sm:sr-only">{t("map.title")}</h1>
+        <h1 className="me-2 text-2xl font-semibold tracking-tight max-sm:sr-only">{t("map.title")}</h1>
         {mapped.length > 1 && (
           <Select aria-label={t("entities.switch")} className="w-36 max-sm:min-w-0 max-sm:flex-1" value={type} onChange={(event) => setType(event.target.value as EntityKind | "")}>
             <option value="">{t("map.types")}</option>
@@ -322,7 +325,7 @@ export default function WorldMap() {
         )}
         <Input type="search" className="w-44 max-sm:min-w-0 max-sm:flex-1" value={search} placeholder={t("map.search")} aria-label={t("map.search")} onChange={(event) => setSearch(event.target.value)} />
         {canReview && (
-          <Button variant={picking ? "secondary" : "primary"} className="sm:order-last sm:ml-auto" aria-pressed={picking} icon={<Crosshair className="size-4" />} onClick={() => (picking ? (setPicking(false), setArea(null)) : (setPicking(true), close()))}>
+          <Button variant={picking ? "secondary" : "primary"} className="sm:order-last sm:ms-auto" aria-pressed={picking} icon={<Crosshair className="size-4" />} onClick={() => (picking ? (setPicking(false), setArea(null)) : (setPicking(true), close()))}>
             {t("map.area")}
           </Button>
         )}
@@ -333,14 +336,14 @@ export default function WorldMap() {
               type="button"
               aria-pressed={!hidden.has(tone)}
               onClick={() => setHidden((old) => new Set(old.has(tone) ? [...old].filter((item) => item !== tone) : [...old, tone]))}
-              className={clsx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] transition", hidden.has(tone) ? "text-faint line-through opacity-70" : "hover:border-line-strong")}
+              className={clsx("press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm max-md:h-11", hidden.has(tone) ? "text-ink-muted line-through opacity-70" : "hover:border-line-strong")}
             >
               <span className={`map-${tone} size-2.5 rounded-full bg-(--pin)`} aria-hidden />
-              {t(`map.status.${tone}`)} <span className="font-mono text-xs text-faint">{counts[tone]}</span>
+              {t(`map.status.${tone}`)} <span className="tnum text-xs text-ink-muted">{counts[tone]}</span>
             </button>
           ))}
           {counts.scanning > 0 && (
-            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 px-2 text-[13px] text-accent" role="status">
+            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 px-2 text-sm text-accent" role="status">
               <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> {t("map.status.scanning")} {counts.scanning}
             </span>
           )}
@@ -348,25 +351,26 @@ export default function WorldMap() {
       </div>
       <div className="relative isolate min-h-0 flex-1 overflow-hidden rounded-lg border border-line">
         <MapCanvas pins={pins} fresh={fresh} selected={current?.ref} onSelect={(pin) => { setPicking(false); setArea(null); setSelected(pin); }} picking={picking} area={area} onArea={place} scanning={scanning} tiles={tiles} focus={focus} onReady={setView} />
+        {view && !current && <MapControls map={view} className="bottom-3" />}
         {picking && <AreaPanel finders={finders} area={area} onRadius={(metres) => setArea((old) => old && { ...old, radius_m: metres })} onFit={fit} onClose={() => { setPicking(false); setArea(null); }} />}
         {!items.length && !checking.size && !picking && (
-          <div className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center p-4">
-            <div className="rounded-lg border border-line bg-raised px-5 py-4 text-center shadow-pop">
-              <p className="font-medium">{t(search ? "entities.noMatches" : "map.empty")}</p>
-              {!search && <p className="text-[13px] text-muted">{t("map.emptyHelp")}</p>}
+          <div className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center p-(--card-p)">
+            <div className="rounded-lg border border-line bg-elevated px-5 py-4 text-center shadow-pop">
+              <p className="font-medium">{t(search ? "queue.noMatches" : "map.empty")}</p>
+              {!search && <p className="text-sm text-ink-secondary">{t("map.emptyHelp")}</p>}
             </div>
           </div>
         )}
         {active.length > 0 && !picking && (
-          <div className="absolute top-3 left-3 z-[1000] grid max-w-[calc(100%-1.5rem)] gap-2 max-sm:top-8">
+          <div className="absolute top-3 start-3 z-[1000] grid max-w-[calc(100%-1.5rem)] gap-2 max-sm:top-8">
             {active.map((run) => (
-              <p key={run.id} role="status" className="flex items-center gap-2 truncate rounded-md border border-line bg-raised px-3 py-1.5 text-[13px] shadow-pop">
+              <p key={run.id} role="status" className="flex items-center gap-2 truncate rounded-md border border-line bg-elevated px-3 py-1.5 text-sm shadow-pop">
                 <LoaderCircle className="size-3.5 shrink-0 animate-spin text-accent" aria-hidden /> <span className="truncate">{run.message || t("map.running", { radius: distance(run.area!.radius_m) })}</span>
               </p>
             ))}
           </div>
         )}
-        {data.total > items.length && <p className="absolute bottom-6 left-3 z-[900] rounded-md border border-line bg-raised px-2.5 py-1 text-xs text-muted">{t("map.limited", { count: whole(items.length), total: whole(data.total) })}</p>}
+        {data.total > items.length && <p className="absolute bottom-6 start-3 z-[900] rounded-md border border-line bg-elevated px-2.5 py-1 text-xs text-ink-secondary">{t("map.limited", { count: whole(items.length), total: whole(data.total) })}</p>}
         {current && <Drawer key={current.ref} pin={current} onClose={close} />}
       </div>
     </div>

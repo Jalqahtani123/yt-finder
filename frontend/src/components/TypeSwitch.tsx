@@ -20,12 +20,12 @@ export function TypeSwitch({ counts = "pending" }: { counts?: "pending" | "none"
           aria-checked={item.type === type}
           onClick={() => setType(item.type as EntityKind)}
           className={clsx(
-            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors",
-            item.type === type ? "border-ink bg-ink font-medium text-bg" : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink",
+            "press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm max-md:h-11 max-md:px-4",
+            item.type === type ? "border-accent bg-accent-soft font-medium text-accent" : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
           )}
         >
           {typeName(item.type, item)}
-          {counts === "pending" && !!item.counts.pending && <span className="font-mono text-xs opacity-70">{item.counts.pending}</span>}
+          {counts === "pending" && !!item.counts.pending && <span className="tnum text-xs opacity-70">{item.counts.pending}</span>}
         </button>
       ))}
     </div>

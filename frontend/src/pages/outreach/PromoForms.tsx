@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Button, Field, Input, Modal, Select, Textarea } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Button, Field, Input, Select, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { fromLocalInput, toLocalInput } from "../../lib/copy";
 import { t } from "../../lib/i18n";
@@ -29,7 +30,7 @@ function PromoForm({ title, initial, notes, busy, onSave, onClose }: { title: st
   };
   return (
     <Modal open wide onClose={onClose} title={title} footer={<Button type="submit" form="promo" variant="primary" busy={busy}>{t("outreach.promos.save")}</Button>}>
-      <form id="promo" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="promo" onSubmit={submit} className="grid gap-(--card-gap) sm:grid-cols-2">
         <Field label={t("outreach.promos.price")}>{(id) => <Input id={id} type="number" min={0} step="any" {...bind("price")} />}</Field>
         <Field label={t("outreach.promos.format")}>
           {(id) => (

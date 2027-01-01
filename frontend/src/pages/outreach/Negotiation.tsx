@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState, type FormEvent } from "react";
-import { Badge, Button, Field, Input, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Disclosure, Field, Input, Select, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { compact, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -11,7 +11,7 @@ import type { Advice, Conversation, PriceEstimate, RateRow, VideoFormat } from "
 import { useChange } from "../../lib/useChange";
 import { FORMATS } from "./formats";
 
-const VERDICT_TONE = { good: "good", fair: "good", high: "warn", too_high: "bad", unknown: "neutral" } as const;
+const VERDICT_TONE = { good: "positive", fair: "positive", high: "warning", too_high: "danger", unknown: "neutral" } as const;
 
 /** Where a quote falls against the fair range, on one shared scale. */
 function PriceScale({ fair, quote, currency }: { fair: PriceEstimate; quote: number | null; currency: string }) {
@@ -20,8 +20,8 @@ function PriceScale({ fair, quote, currency }: { fair: PriceEstimate; quote: num
   return (
     <div className="pt-1 pb-5" aria-hidden>
       <div className="relative h-2 rounded-full bg-sunken">
-        <span className="absolute inset-y-0 rounded-full bg-(--series-1)" style={{ left: at(fair.price_low), width: at(fair.price_high - fair.price_low) }} />
-        {quote !== null && <span className="absolute -inset-y-1 w-0.5 rounded bg-ink ring-2 ring-raised" style={{ left: at(quote) }} />}
+        <span className="absolute inset-y-0 rounded-full bg-accent" style={{ left: at(fair.price_low), width: at(fair.price_high - fair.price_low) }} />
+        {quote !== null && <span className="absolute -inset-y-1 w-0.5 rounded bg-ink ring-2 ring-elevated" style={{ left: at(quote) }} />}
         {quote !== null && (
           <span className="absolute top-3.5 -translate-x-1/2 text-xs font-medium whitespace-nowrap" style={{ left: `clamp(2.5rem, ${at(quote)}, calc(100% - 2.5rem))` }}>
             {money(quote, currency)}
@@ -36,30 +36,29 @@ function Options({ advice, creatorId, currency }: { advice: Advice; creatorId: n
   const canEdit = useCan("REVIEWER");
   const change = useChange("outreach");
   if (advice.verdict === "unknown")
-    return <p className="text-[13px] text-muted">{advice.reason === "currency" ? t("outreach.negotiation.currency", { currency: advice.currency, ours: currency }) : t("outreach.negotiation.noViews")}</p>;
+    return <p className="text-sm text-ink-secondary">{advice.reason === "currency" ? t("outreach.negotiation.currency", { currency: advice.currency, ours: currency }) : t("outreach.negotiation.noViews")}</p>;
   return (
     <ul className="grid gap-2">
       {advice.options.map((option) => (
         <li key={option.id} className={clsx("rounded-md border p-3", option.id === advice.recommended ? "border-accent" : "border-line")}>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
             <span className="flex items-center gap-1.5 font-medium">
               {t(`outreach.negotiation.${option.id}`)} {option.id === advice.recommended && <Badge tone="accent">{t("outreach.negotiation.suggested")}</Badge>}
             </span>
-            <span className="tabular-nums">
+            <span className="tnum">
               {option.id === "hybrid"
                 ? t("outreach.negotiation.hybridPrice", { base: money(option.price, currency), bonus: money(option.bonus ?? 0, currency, 2), cap: money(option.cap ?? 0, currency) })
                 : money(option.price, currency)}
             </span>
           </div>
-          <details className="mt-1.5 text-[13px]">
-            <summary className="text-muted hover:text-ink">{t("outreach.conversation.message")}</summary>
-            <p className="mt-1.5 whitespace-pre-wrap text-muted">{option.message}</p>
+          <Disclosure className="mt-1.5 text-sm" label={t("outreach.conversation.message")}>
+            <p className="mt-1.5 whitespace-pre-wrap text-ink-secondary">{option.message}</p>
             {canEdit && (
               <Button size="sm" className="mt-2" busy={change.isPending} onClick={() => change.mutate(() => api.post(`/outreach/${creatorId}/messages`, { text: option.message }), { onSuccess: () => toast(t("outreach.negotiation.used")) })}>
                 {t("outreach.negotiation.use")}
               </Button>
             )}
-          </details>
+          </Disclosure>
         </li>
       ))}
     </ul>
@@ -82,18 +81,18 @@ export function Negotiation({ data, currency }: { data: Conversation; currency: 
   const fair = data.fair[format];
   const shown = advice?.format === format ? advice : null;
   return (
-    <aside className="grid min-w-0 content-start gap-4 border-line max-lg:border-t max-lg:pt-4 lg:border-l lg:pl-6">
+    <aside className="grid min-w-0 content-start gap-(--card-gap) border-line max-lg:border-t max-lg:pt-4 lg:border-s lg:ps-6">
       <section>
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-[13px] font-medium text-muted">{t("outreach.negotiation.fair")}</h3>
-            <p className="text-lg font-semibold tabular-nums">
+            <h3 className="text-sm font-medium text-ink-secondary">{t("outreach.negotiation.fair")}</h3>
+            <p className="text-xl font-semibold tnum">
               {money(fair.price_low, currency)} – {money(fair.price_high, currency)}
             </p>
           </div>
           <Select
             aria-label={t("outreach.negotiation.format")}
-            className="h-8 max-w-42 text-[13px]"
+            className="max-w-42 text-sm"
             value={format}
             onChange={(e) => {
               const next = e.target.value as VideoFormat;
@@ -109,20 +108,19 @@ export function Negotiation({ data, currency }: { data: Conversation; currency: 
           </Select>
         </div>
         <PriceScale fair={fair} quote={shown?.currency === currency ? shown.quote : null} currency={currency} />
-        <p className="text-[13px] text-muted">
+        <p className="text-sm text-ink-secondary">
           {t("outreach.negotiation.for", { views: compact(fair.expected_views) })}, {t("outreach.negotiation.cpm", { low: money(fair.cpm_low, currency, 2), high: money(fair.cpm_high, currency, 2) })}
         </p>
-        <details className="mt-1 text-[13px]">
-          <summary className="text-muted hover:text-ink">{t("outreach.negotiation.why")}</summary>
+        <Disclosure className="mt-1 text-sm" label={t("outreach.negotiation.why")}>
           <dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
             {fair.factors.map((factor) => (
               <div key={factor.label} className="contents">
-                <dt className="text-muted">{factor.label}</dt>
-                <dd className="text-right font-mono text-xs leading-5">{factor.value}</dd>
+                <dt className="text-ink-secondary">{factor.label}</dt>
+                <dd className="tnum text-end">{factor.value}</dd>
               </div>
             ))}
           </dl>
-        </details>
+        </Disclosure>
       </section>
       <form
         className="flex items-end gap-2"
@@ -140,18 +138,17 @@ export function Negotiation({ data, currency }: { data: Conversation; currency: 
       </form>
       {shown && (
         <section className="grid gap-2.5">
-          <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
             <Badge tone={VERDICT_TONE[shown.verdict]}>{t(`outreach.negotiation.verdicts.${shown.verdict}`)}</Badge>
             {shown.quote_cpm !== null && shown.verdict !== "unknown" && t("outreach.negotiation.theirCpm", { cpm: money(shown.quote_cpm, currency, 2) })}
           </p>
           <Options advice={shown} creatorId={id} currency={currency} />
         </section>
       )}
-      <details className="text-[13px]">
-        <summary className="font-medium">{t("outreach.negotiation.rateCard")}</summary>
+      <Disclosure className="text-sm" label={t("outreach.negotiation.rateCard")}>
         <div className="mt-2 grid gap-2">
           <Textarea aria-label={t("outreach.negotiation.rateCard")} placeholder={"Integration $400\nDedicated $1,200"} value={card} onChange={(e) => setCard(e.target.value)} />
-          <p className="text-muted">{t("outreach.negotiation.rateCardHelp")}</p>
+          <p className="text-ink-secondary">{t("outreach.negotiation.rateCardHelp")}</p>
           <Button size="sm" className="justify-self-start" disabled={!card.trim()} busy={read.isPending} onClick={() => read.mutate()}>
             {t("outreach.negotiation.readCard")}
           </Button>
@@ -161,14 +158,14 @@ export function Negotiation({ data, currency }: { data: Conversation; currency: 
                 <span className="min-w-0 truncate" title={row.line}>{row.line}</span>
                 <Badge tone={VERDICT_TONE[row.verdict]}>{t(`outreach.negotiation.verdicts.${row.verdict}`)}</Badge>
               </p>
-              <p className="text-muted">
+              <p className="text-ink-secondary">
                 {t("outreach.negotiation.fair")}: {money(row.fair.price_low, currency)} – {money(row.fair.price_high, currency)}
                 {!row.format_found && ` (${t("outreach.negotiation.unknownFormat", { format: t(`outreach.formats.${row.format}`) })})`}
               </p>
             </div>
           ))}
         </div>
-      </details>
+      </Disclosure>
     </aside>
   );
 }

@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, CircleDashed, Copy, Download, FileText, Pencil, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2, TriangleAlert, Video } from "lucide-react";
+import { Check, CircleDashed, Copy, Download, FileText, Pencil, RefreshCw, ShieldAlert, ShieldCheck, RotateCw, Trash2, TriangleAlert, Video } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { BriefView } from "../../components/BriefView";
 import { ChartPanel, RankedBars } from "../../components/charts";
-import { Avatar, Badge, Button, Empty, IconButton, LoadError, Modal, PageSkeleton, Panel } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Empty, LoadError } from "../../components/Empty";
+import { Avatar, Badge, Button, IconButton, LinkButton, PageSkeleton, Panel } from "../../components/ui";
 import { api } from "../../lib/api";
 import { copyText } from "../../lib/copy";
 import { ago, compact, dateTime, money, whole } from "../../lib/format";
@@ -15,13 +17,13 @@ import type { Brief, Promo, PromoResult, Snapshot } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
 import { EditPromo, LiveDialog } from "./PromoForms";
 
-const STATUS_TONE = { booked: "accent", live: "good", completed: "neutral", cancelled: "neutral" } as const;
+const STATUS_TONE = { booked: "accent", live: "positive", completed: "neutral", cancelled: "neutral" } as const;
 const SHOT = {
-  pending: [CircleDashed, "text-faint"],
-  ok: [Check, "text-good"],
-  missing_link: [TriangleAlert, "text-bad"],
-  gone: [TriangleAlert, "text-bad"],
-  missed: [CircleDashed, "text-faint"],
+  pending: [CircleDashed, "text-ink-muted"],
+  ok: [Check, "text-positive"],
+  missing_link: [TriangleAlert, "text-danger"],
+  gone: [TriangleAlert, "text-danger"],
+  missed: [CircleDashed, "text-ink-muted"],
 } as const;
 
 function Shot({ shot }: { shot: Snapshot }) {
@@ -32,7 +34,7 @@ function Shot({ shot }: { shot: Snapshot }) {
       <span className="flex items-center gap-1 font-medium">
         <Icon className={clsx("size-3.5", color)} aria-hidden /> {shot.label}
       </span>
-      <span className="block text-muted">{shot.status === "ok" && shot.views !== null ? t("outreach.promos.views", { count: compact(shot.views) }) : text}</span>
+      <span className="block text-ink-secondary">{shot.status === "ok" && shot.views !== null ? t("outreach.promos.views", { count: compact(shot.views) }) : text}</span>
       {shot.status === "ok" && <span className="sr-only">{text}</span>}
     </li>
   );
@@ -43,7 +45,7 @@ function BriefDialog({ promo, onClose }: { promo: Promo; onClose: () => void }) 
   const change = useChange("promos");
   const { data, error, refetch } = useQuery({ queryKey: ["promos", promo.id, "brief"], queryFn: () => api.get<Brief>(`/promos/${promo.id}/brief`) });
   const file = `/api/briefs/${promo.share_token}/download?format=`;
-  const link = "inline-flex h-9 items-center gap-2 rounded-md border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-sunken";
+  const link = "inline-flex h-9 items-center gap-2 rounded-md border border-line-strong bg-surface px-3.5 text-base font-medium hover:bg-sunken";
   return (
     <Modal
       open
@@ -52,8 +54,8 @@ function BriefDialog({ promo, onClose }: { promo: Promo; onClose: () => void }) 
       title={t("outreach.brief.title", { name: promo.title })}
       footer={
         <>
-          <p className="mr-auto self-center text-[13px] text-muted">{t("outreach.brief.linkHelp")}</p>
-          {canEdit && <Button variant="ghost" icon={<Sparkles className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post(`/promos/${promo.id}/hooks`))}>{t("outreach.brief.newHooks")}</Button>}
+          <p className="me-auto self-center text-sm text-ink-secondary">{t("outreach.brief.linkHelp")}</p>
+          {canEdit && <Button variant="ghost" icon={<RotateCw className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post(`/promos/${promo.id}/hooks`))}>{t("outreach.brief.newHooks")}</Button>}
           <a className={link} href={`${file}md`} download><Download className="size-4" aria-hidden />{t("outreach.brief.markdown")}</a>
           <a className={link} href={`${file}pdf`} download><Download className="size-4" aria-hidden />{t("outreach.brief.pdf")}</a>
           <Button variant="primary" icon={<Copy className="size-4" />} onClick={() => void copyText(`${location.origin}/b/${promo.share_token}`)}>{t("outreach.brief.copyLink")}</Button>
@@ -79,19 +81,19 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
       ]
     : [];
   return (
-    <li className={clsx("grid gap-3 border-t border-line px-4 py-3.5", promo.status === "cancelled" && "opacity-60")}>
+    <li className={clsx("grid gap-3 border-t border-line row", promo.status === "cancelled" && "opacity-60")}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Avatar name={promo.title} src={promo.avatar_url} size={32} />
         <div className="min-w-0 flex-1 basis-48">
           <p className="flex flex-wrap items-center gap-2 font-medium">
             {promo.title} <Badge tone={STATUS_TONE[promo.status]}>{t(`outreach.promos.statuses.${promo.status}`)}</Badge>
             {promo.video_url && (
-              <Badge tone={promo.guard_status === "alert" ? "bad" : promo.guard_status === "ok" ? "good" : "neutral"} icon={promo.guard_status === "alert" ? <ShieldAlert className="size-3" /> : <ShieldCheck className="size-3" />}>
+              <Badge tone={promo.guard_status === "alert" ? "danger" : promo.guard_status === "ok" ? "positive" : "neutral"} icon={promo.guard_status === "alert" ? <ShieldAlert className="size-3" /> : <ShieldCheck className="size-3" />}>
                 {t(`outreach.promos.guard.${promo.guard_status}`)}
               </Badge>
             )}
           </p>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm text-ink-secondary">
             {promo.price ? money(promo.price, promo.currency) : t("outreach.promos.unset")} · {t(`outreach.formats.${promo.format}`)} · <span className="font-mono text-xs">{promo.tracking_code}</span>
             {promo.drop_at && ` · ${dateTime(promo.drop_at)}`}
           </p>
@@ -105,14 +107,14 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
         </div>
       </div>
       {(promo.snapshots.length > 0 || numbers.length > 0) && (
-        <div className="flex flex-wrap justify-between gap-x-8 gap-y-3 sm:pl-11">
+        <div className="flex flex-wrap justify-between gap-x-8 gap-y-3 sm:ps-11">
           {promo.snapshots.length > 0 && <ul aria-label={t("outreach.promos.checks")} className="flex flex-wrap gap-x-5 gap-y-2">{promo.snapshots.map((shot) => <Shot key={shot.label} shot={shot} />)}</ul>}
           {numbers.length > 0 && (
             <dl className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
               {numbers.map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-muted">{label}</dt>
-                  <dd className="font-medium tabular-nums">{value}</dd>
+                  <dt className="text-ink-secondary">{label}</dt>
+                  <dd className="font-medium tnum">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -132,7 +134,7 @@ export function Promos() {
   if (!data.items.length)
     return (
       <Panel>
-        <Empty title={t("outreach.promos.empty")}>{t("outreach.promos.emptyHelp")}</Empty>
+        <Empty mark="bookmark-tab" title={t("outreach.promos.empty")} action={<LinkButton variant="primary" to="/outreach">{t("outreach.promos.openPipeline")}</LinkButton>}>{t("outreach.promos.emptyHelp")}</Empty>
       </Panel>
     );
   const currency = workspace?.currency ?? "USD";
@@ -150,7 +152,7 @@ export function Promos() {
   const close = () => setOpen(null);
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-(--card-gap) lg:grid-cols-[minmax(0,1fr)_20rem]">
         <ChartPanel
           title={t("outreach.promos.results", { kpi })}
           hint={t("outreach.promos.resultsHint")}
@@ -164,12 +166,12 @@ export function Promos() {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             {totals.map(([key, value]) => (
               <div key={key}>
-                <dt className="text-[13px] text-muted">{t(`outreach.promos.totals.${key}`)}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                <dt className="text-sm text-ink-secondary">{t(`outreach.promos.totals.${key}`)}</dt>
+                <dd className="text-xl font-semibold tnum">{value}</dd>
               </div>
             ))}
           </dl>
-          <Link to="/settings/tracking" className="mt-4 inline-block text-[13px] font-medium text-accent hover:underline">
+          <Link to="/settings/tracking" className="tap mt-4 inline-block text-sm font-medium text-accent hover:underline">
             {t("outreach.promos.setup")}
           </Link>
         </Panel>

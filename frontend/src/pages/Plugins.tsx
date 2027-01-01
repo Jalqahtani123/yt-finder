@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Database, FileDown, Gauge, Map as MapIcon, Play, Plus, Settings2, ShieldCheck, ShieldAlert, Sparkles, Zap, type LucideIcon } from "lucide-react";
+import { Database, FileDown, Gauge, Map as MapIcon, Play, Plus, Settings2, ShieldCheck, ShieldAlert, ListPlus, SquareMousePointer, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Permissions } from "../components/Permissions";
 import { RunDialog, RunRow, ServiceNotice } from "../components/RunDialog";
 import { SchemaForm } from "../components/SchemaForm";
 import { PageHeader } from "../components/Shell";
-import { Badge, Button, Empty, LoadError, Modal, PageSkeleton, Panel, Switch } from "../components/ui";
+import { Modal } from "../components/Dialog";
+import { Empty, LoadError } from "../components/Empty";
+import { Badge, Button, PageSkeleton, Panel, Switch } from "../components/ui";
 import { api } from "../lib/api";
 import { ago } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -20,12 +22,12 @@ import { InstallDialog } from "./plugins/InstallDialog";
 const CATEGORIES: { id: PluginItem["category"]; icon: LucideIcon }[] = [
   { id: "map_layer", icon: MapIcon },
   { id: "source", icon: Database },
-  { id: "enricher", icon: Sparkles },
+  { id: "enricher", icon: ListPlus },
   { id: "scorer", icon: Gauge },
-  { id: "action", icon: Zap },
+  { id: "action", icon: SquareMousePointer },
   { id: "exporter", icon: FileDown },
 ];
-const HEALTH = { ready: "good", needs_setup: "warn", error: "bad", broken: "bad", off: "neutral" } as const;
+const HEALTH = { ready: "positive", needs_setup: "warning", error: "danger", broken: "danger", off: "neutral" } as const;
 function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () => void }) {
   const client = useQueryClient();
   const change = useChange("plugins", "entities");
@@ -38,7 +40,7 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
     try {
       if (values) await api.put(`/plugins/${plugin.id}/config`, { values });
       const result = await api.post<{ ok: boolean; message: string }>(`/plugins/${plugin.id}/test`);
-      toast(result.message, result.ok ? "good" : "bad");
+      toast(result.message, result.ok ? "positive" : "danger");
     } catch (error) {
       toastError(error);
     } finally {
@@ -51,10 +53,10 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
       <div className="grid gap-6 md:grid-cols-[2fr_3fr]">
         <section className="grid content-start gap-5">
           {!!plugin.guide?.length && (
-            <ol className="grid gap-3 text-[13px]">
+            <ol className="grid gap-3 text-sm">
               {plugin.guide.map((step, index) => (
                 <li key={step} className="flex gap-2.5">
-                  <span className="mt-px font-mono text-xs text-faint">{index + 1}</span>
+                  <span className="mt-px tnum text-xs text-ink-muted">{index + 1}</span>
                   <span className="min-w-0 break-words">{step}</span>
                 </li>
               ))}
@@ -62,16 +64,16 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
           )}
           {plugin.permissions.length > 0 && (
             <div>
-              <h3 className="mb-2.5 text-[13px] font-semibold">{t("plugins.installer.wants")}</h3>
+              <h3 className="mb-2.5 text-sm font-semibold">{t("plugins.installer.wants")}</h3>
               <Permissions plugin={plugin} explain />
             </div>
           )}
         </section>
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-(--card-gap)">
           <ServiceNotice plugin={plugin} />
           {plugin.connection && (
-            <p className="text-[13px]">
-              {plugin.connection !== "youtube" && <span className="text-muted">{t("plugins.sharedSwitch")} </span>}
+            <p className="text-sm">
+              {plugin.connection !== "youtube" && <span className="text-ink-secondary">{t("plugins.sharedSwitch")} </span>}
               <Link to={`/integrations?open=${plugin.connection}`} className="text-accent hover:underline">
                 {t("plugins.openIntegration")}
               </Link>
@@ -83,7 +85,7 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
                 <Button type="submit" variant="primary" busy={busy}>
                   {t("plugins.saveAndTest")}
                 </Button>
-                {plugin.permissions.includes("secrets") && <span className="text-[13px] text-muted">{t("onboarding.keyStored")}</span>}
+                {plugin.permissions.includes("secrets") && <span className="text-sm text-ink-secondary">{t("onboarding.keyStored")}</span>}
               </div>
             </SchemaForm>
           ) : (
@@ -91,13 +93,13 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
               <Button busy={busy} onClick={() => void test()}>
                 {t("plugins.test")}
               </Button>
-              {!plugin.connection && <span className="text-[13px] text-muted">{t("plugins.noSettings")}</span>}
+              {!plugin.connection && <span className="text-sm text-ink-secondary">{t("plugins.noSettings")}</span>}
             </div>
           )}
-          {plugin.message && <p className={plugin.health === "error" ? "text-[13px] text-bad" : "text-[13px] text-muted"}>{plugin.message}</p>}
+          {plugin.message && <p className={plugin.health === "error" ? "text-sm text-danger" : "text-sm text-ink-secondary"}>{plugin.message}</p>}
           {!plugin.builtin && (
-            <div className="grid gap-3 border-t border-line pt-4 text-[13px]">
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted">
+            <div className="grid gap-3 border-t border-line pt-4 text-sm">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-ink-secondary">
                 <dt>{t("plugins.source")}</dt>
                 <dd className="break-all">{plugin.source}</dd>
                 <dt>{t("plugins.checksum")}</dt>
@@ -133,11 +135,11 @@ function PluginRow({ plugin, onOpen, onRun }: { plugin: PluginItem; onOpen: () =
   const canReview = useCan("REVIEWER");
   const change = useChange("plugins", "entities", "settings");
   return (
-    <li className="flex flex-col gap-3 bg-surface p-4">
+    <li className="flex flex-col gap-3 bg-surface p-(--card-p)">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-medium">{plugin.name}</h3>
-          <p className="text-xs text-faint">{plugin.builtin ? t("plugins.builtin") : t("plugins.by", { version: plugin.version, author: plugin.author || t("common.unknown") })}</p>
+          <p className="text-xs text-ink-muted">{plugin.builtin ? t("plugins.builtin") : t("plugins.by", { version: plugin.version, author: plugin.author || t("common.unknown") })}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <Badge tone={HEALTH[plugin.health]}>{t(`plugins.health.${plugin.health}`)}</Badge>
@@ -146,8 +148,8 @@ function PluginRow({ plugin, onOpen, onRun }: { plugin: PluginItem; onOpen: () =
           )}
         </div>
       </div>
-      <p className="text-[13px] text-muted">{plugin.description}</p>
-      {["needs_setup", "error", "broken"].includes(plugin.health) && <p className={plugin.health === "needs_setup" ? "text-[13px] text-warn" : "text-[13px] text-bad"}>{plugin.message}</p>}
+      <p className="text-sm text-ink-secondary">{plugin.description}</p>
+      {["needs_setup", "error", "broken"].includes(plugin.health) && <p className={plugin.health === "needs_setup" ? "text-sm text-warning" : "text-sm text-danger"}>{plugin.message}</p>}
       <Permissions plugin={plugin} />
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {canReview && canRun(plugin) && (
@@ -160,8 +162,8 @@ function PluginRow({ plugin, onOpen, onRun }: { plugin: PluginItem; onOpen: () =
             {t("plugins.configure")}
           </Button>
         )}
-        {!!plugin.latency_ms && plugin.tested && <span className="ml-auto font-mono text-xs text-faint">{plugin.latency_ms} ms</span>}
-        {!plugin.tested && plugin.last_checked_at && <span className="ml-auto text-xs text-faint">{ago(plugin.last_checked_at)}</span>}
+        {!!plugin.latency_ms && plugin.tested && <span className="ms-auto tnum text-xs text-ink-muted">{plugin.latency_ms} ms</span>}
+        {!plugin.tested && plugin.last_checked_at && <span className="ms-auto text-xs text-ink-muted">{ago(plugin.last_checked_at)}</span>}
       </div>
     </li>
   );
@@ -178,6 +180,7 @@ export default function Plugins() {
   const find = (id: string | null) => data.items.find((item) => item.id === id);
   const opened = find(params.get("open"));
   const running = find(params.get("run"));
+  const first = data.items.find((item) => canRun(item) && item.health !== "needs_setup");
   return (
     <>
       <PageHeader
@@ -199,7 +202,7 @@ export default function Plugins() {
             return (
               <section key={id} aria-labelledby={`plugins-${id}`}>
                 <h2 id={`plugins-${id}`} className="mb-3 flex items-center gap-2.5 font-semibold">
-                  <Icon className="size-4 text-faint" aria-hidden /> {t(`plugins.categories.${id}`)}
+                  <Icon className="size-4 text-ink-muted" aria-hidden /> {t(`plugins.categories.${id}`)}
                 </h2>
                 <ul className="grid gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-2">
                   {items.map((item) => (
@@ -210,8 +213,8 @@ export default function Plugins() {
               </section>
             );
           })}
-          <p className="flex gap-2.5 text-[13px] text-muted">
-            {data.isolated ? <ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" aria-hidden /> : <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />}
+          <p className="flex gap-2.5 text-sm text-ink-secondary">
+            {data.isolated ? <ShieldCheck className="mt-0.5 size-4 shrink-0 text-positive" aria-hidden /> : <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />}
             {t(data.isolated ? "plugins.isolated" : "plugins.notIsolated")}
           </p>
         </div>
@@ -223,7 +226,7 @@ export default function Plugins() {
               ))}
             </ul>
           ) : (
-            <Empty art="radar" title={t("plugins.noRuns")}>
+            <Empty mark="compass-ring" title={t("plugins.noRuns")} action={first && <Button onClick={() => setParams({ run: first.id })}>{t("queue.runFinder")}</Button>}>
               {t("plugins.noRunsHelp")}
             </Empty>
           )}

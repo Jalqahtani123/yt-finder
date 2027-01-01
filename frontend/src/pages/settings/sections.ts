@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { Appearance } from "./Appearance";
 import { Blacklist } from "./Blacklist";
 import { Budget } from "./Budget";
 import { Campaigns } from "./Campaigns";
@@ -20,6 +21,7 @@ export const SECTIONS: { id: string; group: "scouting" | "promotion" | "system";
   { id: "budget", group: "promotion", component: Budget },
   { id: "tracking", group: "promotion", component: Tracking, admin: true },
   { id: "dnc", group: "promotion", component: DoNotContact },
+  { id: "appearance", group: "system", component: Appearance },
   { id: "features", group: "system", component: Features },
   { id: "alerts", group: "system", component: Alerts },
   { id: "team", group: "system", component: Team },

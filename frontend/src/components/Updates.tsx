@@ -8,7 +8,7 @@ import { t } from "../lib/i18n";
 import { useCan } from "../lib/session";
 import { toastError } from "../lib/toast";
 import type { UpdateStatus } from "../lib/types";
-import { Button, IconButton, Panel } from "./ui";
+import { Bar, Button, IconButton, Panel } from "./ui";
 
 const PAGE = "/settings/health";
 const HIDDEN = "scoutos-update-hidden";
@@ -30,7 +30,7 @@ export function UpdateBanner() {
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN));
   if (!data?.available || hidden === data.latest || pathname === PAGE) return null;
   return (
-    <div role="status" className="flex items-center gap-2 border-b border-line bg-accent-soft py-1 pr-2 pl-3 text-[13px] sm:pl-5">
+    <div role="status" className="flex items-center gap-2 border-b border-line bg-accent-soft py-1 pe-2 ps-3 text-sm sm:ps-5">
       <ArrowUpCircle className="size-4 shrink-0 text-accent" aria-hidden />
       <span className="min-w-0">
         {t("settings.updates.banner", { version: data.latest })}{" "}
@@ -39,7 +39,7 @@ export function UpdateBanner() {
         </Link>
       </span>
       <IconButton
-        className="ml-auto"
+        className="ms-auto"
         label={t("settings.updates.hide")}
         onClick={() => {
           localStorage.setItem(HIDDEN, data.latest);
@@ -73,16 +73,16 @@ export function UpdatesPanel() {
         </Button>
       }
     >
-      <div className="grid gap-3 text-[13px]" aria-live="polite">
+      <div className="grid gap-3 text-sm" aria-live="polite">
         <p>
-          {data && t("settings.updates.version", { version: data.current })} {line && <span className={data?.available ? "font-medium" : "text-muted"}>{line}</span>}{" "}
+          {data && t("settings.updates.version", { version: data.current })} {line && <span className={data?.available ? "font-medium" : "text-ink-secondary"}>{line}</span>}{" "}
           {data?.available && data.url && (
             <a href={data.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
               {t("settings.updates.notes")} <ExternalLink className="size-3.5" aria-hidden />
             </a>
           )}
         </p>
-        {data?.error && <p className="text-warn">{data.error}</p>}
+        {data?.error && <p className="text-warning">{data.error}</p>}
         {data?.available && data.method !== "desktop" && (
           <div className="grid gap-2">
             <p>{t(data.commands.length > 1 ? "settings.updates.commandImage" : "settings.updates.command")}</p>
@@ -91,7 +91,7 @@ export function UpdatesPanel() {
                 {command}
               </code>
             ))}
-            {data.commands.some((command) => command.endsWith(".sh")) && <p className="text-muted">{t("settings.updates.windows")}</p>}
+            {data.commands.some((command) => command.endsWith(".sh")) && <p className="text-ink-secondary">{t("settings.updates.windows")}</p>}
           </div>
         )}
         {data?.available && data.method === "desktop" && !busy && (
@@ -112,14 +112,12 @@ export function UpdatesPanel() {
             {t(`settings.updates.progress.${state as "checking"}`)}
             {data.progress.percent !== null && ` ${data.progress.percent}%`}
             {state === "downloading" && (
-              <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-sunken">
-                <span className="block h-full rounded-full bg-accent transition-[width]" style={{ width: `${data.progress.percent ?? 0}%` }} />
-              </span>
+              <Bar className="mt-2" share={(data.progress.percent ?? 0) / 100} />
             )}
           </div>
         )}
-        {state === "failed" && <p className="text-bad">{data?.progress.message}</p>}
-        {data?.available && <p className="text-muted">{t("settings.updates.safe")}</p>}
+        {state === "failed" && <p className="text-danger">{data?.progress.message}</p>}
+        {data?.available && <p className="text-ink-secondary">{t("settings.updates.safe")}</p>}
       </div>
     </Panel>
   );

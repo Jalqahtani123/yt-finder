@@ -28,7 +28,6 @@
   "dryRun": "Dry run",
   "dryRunHelp": "Nothing leaves this server. Set DRY_RUN=false to send for real.",
   "demo": "Demo data",
-  "theme": "Switch theme",
   "signOut": "Sign out",
   "menu": "Menu",
   "newWorkspace": "New workspace",
@@ -38,13 +37,26 @@
     "home": "Command center",
     "queue": "Review queue",
     "map": "Map",
-    "short": { "home": "Home", "queue": "Queue", "learning": "Learning" },
+    "short": {
+      "home": "Home",
+      "queue": "Queue",
+      "learning": "Learning"
+    },
     "browser": "Live browser",
     "outreach": "Outreach",
     "learning": "Learning Lab",
     "plugins": "Plugins",
     "integrations": "Integrations",
-    "settings": "Settings"
+    "settings": "Settings & Backups",
+    "groups": {
+      "discover": "Discover",
+      "act": "Act",
+      "extend": "Extend"
+    },
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
+    "running": "A browser session is running",
+    "needs_human": "The browser needs a person"
   },
   "palette": {
     "open": "Search or jump to…",
@@ -59,5 +71,13 @@
   },
   "notFound": "There is no page here",
   "notFoundHelp": "The address may be mistyped, or the page was removed.",
-  "goHome": "Go to Command center"
+  "goHome": "Go to Command center",
+  "closeDialog": "Close dialog",
+  "more": "More",
+  "skip": "Skip to main content",
+  "toLight": "Switch to the light theme",
+  "toDark": "Switch to the dark theme",
+  "hints": {
+    "dismiss": "Hide this tip"
+  }
 }

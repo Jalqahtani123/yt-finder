@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Button, Empty, IconButton, Input, LoadError, PageSkeleton, Panel, Select } from "../../components/ui";
+import { Empty, LoadError } from "../../components/Empty";
+import { Button, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -27,7 +28,7 @@ export function Blacklist() {
   return (
     <Panel flush title={t("settings.blacklist.title")} hint={t("settings.blacklist.hint")}>
       {canAdd && (
-        <form onSubmit={add} className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
+        <form onSubmit={add} className="flex flex-wrap gap-2 border-t border-line row">
           <Select aria-label={t("settings.blacklist.kind")} className="max-w-36" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             {KINDS.map((item) => (
               <option key={item} value={item}>
@@ -44,11 +45,11 @@ export function Blacklist() {
       {data.length ? (
         <ul>
           {data.map((entry) => (
-            <li key={entry.id} className="flex items-center gap-3 border-t border-line py-1.5 pr-2 pl-4 text-[13px]">
-              <span className="w-16 shrink-0 text-muted">{t(`settings.blacklist.kinds.${entry.kind}`)}</span>
+            <li key={entry.id} className="flex items-center gap-3 border-t border-line py-1.5 pe-2 ps-4 text-sm">
+              <span className="w-16 shrink-0 text-ink-secondary">{t(`settings.blacklist.kinds.${entry.kind}`)}</span>
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{entry.value}</span>
-              <span className="min-w-0 flex-1 truncate text-muted max-sm:hidden">{entry.reason}</span>
-              <span className="text-xs text-faint max-sm:hidden">{ago(entry.created_at)}</span>
+              <span className="min-w-0 flex-1 truncate text-ink-secondary max-sm:hidden">{entry.reason}</span>
+              <span className="text-xs text-ink-muted max-sm:hidden">{ago(entry.created_at)}</span>
               {canDelete && (
                 <IconButton label={`${t("common.remove")} ${entry.value}`} onClick={() => change.mutate(() => api.delete(`/fraud/${entry.id}`))}>
                   <Trash2 className="size-4" />
@@ -58,7 +59,7 @@ export function Blacklist() {
           ))}
         </ul>
       ) : (
-        <Empty title={t("settings.blacklist.empty")}>{t("settings.blacklist.emptyHelp")}</Empty>
+        <Empty mark="filter-slit" title={t("settings.blacklist.empty")} action={<LinkButton to="/queue">{t("learning.review")}</LinkButton>}>{t("settings.blacklist.emptyHelp")}</Empty>
       )}
     </Panel>
   );

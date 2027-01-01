@@ -10,7 +10,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 
 from ..core.clock import iso
 from ..core.deps import Reviewer, Viewer
-from ..db.models import Entity
+from ..db.models import Creator, Entity
 from ..entities import directory
 from ..entities.contact import contact_for
 from ..entities.review import EntityReason, grade, undo
@@ -134,13 +134,14 @@ def pins(
     where = [*_filters(c, type, search, "", "", "", "", ""), Entity.lat.is_not(None), Entity.status.in_(status)]
     e = Entity
     rows = c.db.execute(
-        select(e.id, e.entity_type, e.title, e.subtitle, e.lat, e.lng, e.status, e.ai_score)
+        select(e.id, e.entity_type, e.title, e.subtitle, e.city, e.lat, e.lng, e.status, e.ai_score, Creator.stage)
+        .outerjoin(Creator, Creator.id == e.contact_id)
         .where(*where)
         .order_by(e.ai_score.desc())
         .limit(MAX_PINS)
     )
-    keys = ("id", "entity_type", "title", "subtitle", "lat", "lng", "status", "score")
-    items = [dict(zip(keys, row, strict=True)) | {"ref": f"entity:{row[0]}"} for row in rows]
+    keys = ("id", "entity_type", "title", "subtitle", "city", "lat", "lng", "status", "score", "stage")
+    items = [dict(zip(keys, row, strict=True)) | {"ref": f"entity:{row[0]}", "stage": row[-1] or ""} for row in rows]
     total = c.db.scalar(select(func.count(e.id)).where(*where)) if len(items) == MAX_PINS else len(items)
     return {"items": items, "total": total}
 

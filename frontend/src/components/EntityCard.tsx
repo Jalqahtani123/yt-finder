@@ -8,7 +8,7 @@ import type { Entity, EntityField, EntityKind } from "../lib/types";
 import { CopyLine, Score } from "./CreatorCard";
 import { Badge } from "./ui";
 
-const KIND_ICON: Record<EntityKind, LucideIcon> = { creator: UserRound, business: Building2, place: MapPin, domain: Globe, product: Package, person: User, job: Briefcase, event: CalendarDays, custom: Shapes };
+export const KIND_ICON: Record<EntityKind, LucideIcon> = { creator: UserRound, business: Building2, place: MapPin, domain: Globe, product: Package, person: User, job: Briefcase, event: CalendarDays, custom: Shapes };
 
 export function KindTile({ type, size = 32 }: { type: EntityKind; size?: number }) {
   const Icon = KIND_ICON[type];
@@ -60,8 +60,8 @@ export function EntityFacts({ entity }: { entity: Entity }) {
   return (
     <dl className="grid gap-px border-b border-line bg-line sm:grid-cols-2 @max-md:grid-cols-1">
       {rows.map(({ key, label, field }) => (
-        <div key={key} className="min-w-0 bg-surface px-4 py-2.5 last:odd:sm:col-span-2 @max-md:col-span-1">
-          <dt className="text-xs text-muted">{label}</dt>
+        <div key={key} className="min-w-0 bg-surface row last:odd:sm:col-span-2 @max-md:col-span-1">
+          <dt className="text-xs text-ink-secondary">{label}</dt>
           <dd className="break-words">
             <Value value={entity.attributes[key]} field={field} />
           </dd>
@@ -74,7 +74,7 @@ export function EntityFacts({ entity }: { entity: Entity }) {
 export function EntityContacts({ entity }: { entity: Entity }) {
   const { email, phone, discord, socials = {} } = entity.contacts;
   const icon = "size-3.5";
-  if (!email && !phone && !discord && !Object.keys(socials).length) return <p className="text-[13px] text-muted">{t("entities.noContact")}</p>;
+  if (!email && !phone && !discord && !Object.keys(socials).length) return <p className="text-sm text-ink-secondary">{t("entities.noContact")}</p>;
   return (
     <div className="grid justify-items-start gap-1.5">
       {email && <CopyLine icon={<Mail className={icon} />} value={email} />}
@@ -94,12 +94,12 @@ export function EntityCard({ entity, actions, extra }: { entity: Entity; actions
   const where = placeLine(entity);
   return (
     <article className="@container overflow-clip rounded-lg border border-line bg-surface">
-      <header className="flex items-start gap-3.5 p-4">
+      <header className="flex items-start gap-3.5 p-(--card-p)">
         <KindTile type={entity.entity_type} size={48} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-semibold break-words">{entity.title}</h2>
-          {entity.subtitle && <p className="text-[13px] text-muted">{entity.subtitle}</p>}
-          {entity.url && <p className="truncate text-[13px]"><External href={entity.url} /></p>}
+          <h2 className="text-xl leading-tight font-semibold break-words">{entity.title}</h2>
+          {entity.subtitle && <p className="text-sm text-ink-secondary">{entity.subtitle}</p>}
+          {entity.url && <p className="truncate text-sm"><External href={entity.url} /></p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge tone="accent">{typeName(entity.entity_type, undefined, true)}</Badge>
             {badges.map((field) => (
@@ -107,31 +107,31 @@ export function EntityCard({ entity, actions, extra }: { entity: Entity; actions
             ))}
           </div>
         </div>
-        <div className="shrink-0 text-right" title={t("queue.sort.score")}>
+        <div className="shrink-0 text-end" title={t("queue.sort.score")}>
           <Score value={entity.ai_score} large />
-          <p className="text-xs text-faint">{entity.scored_by === "rules" ? t("queue.committee.heuristic") : t("queue.committee.llm", { model: entity.scored_by })}</p>
+          <p className="text-xs text-ink-muted">{entity.scored_by === "rules" ? t("queue.committee.heuristic") : t("queue.committee.llm", { model: entity.scored_by })}</p>
         </div>
       </header>
-      {entity.filtered_reason && <p className="border-t border-line bg-warn-soft px-4 py-2 text-[13px] text-warn">{entity.filtered_reason}</p>}
+      {entity.filtered_reason && <p className="border-t border-line bg-warning-soft row text-warning">{entity.filtered_reason}</p>}
       {entity.ai_reason && (
-        <div className="border-t border-line px-4 py-3">
-          <h3 className="mb-0.5 text-[13px] font-semibold">{t("entities.why")}</h3>
+        <div className="border-t border-line row">
+          <h3 className="mb-0.5 text-sm font-semibold">{t("entities.why")}</h3>
           <p className="max-w-prose">{entity.ai_reason}</p>
         </div>
       )}
       <div className="border-t border-line" />
       <EntityFacts entity={entity} />
-      <div className="grid gap-5 p-4 sm:grid-cols-2 @max-md:grid-cols-1">
+      <div className="grid gap-5 p-(--card-p) sm:grid-cols-2 @max-md:grid-cols-1">
         <section className="min-w-0">
-          <h3 className="mb-2 text-[13px] font-semibold">{t("queue.contact")}</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("queue.contact")}</h3>
           <EntityContacts entity={entity} />
         </section>
-        <section className="min-w-0 text-[13px]">
+        <section className="min-w-0 text-sm">
           <h3 className="mb-2 font-semibold">{t("entities.origin")}</h3>
-          <div className="grid gap-1 text-muted">
+          <div className="grid gap-1 text-ink-secondary">
             {where && <span>{where}</span>}
             {entity.lat !== null && (
-              <Link to={`/map?focus=${entity.id}`} className="justify-self-start text-accent hover:underline">
+              <Link to={`/map?focus=${entity.id}`} className="tap justify-self-start text-accent hover:underline">
                 {t("map.showOnMap")}
               </Link>
             )}

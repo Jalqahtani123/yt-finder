@@ -9,14 +9,15 @@ import { useCan } from "../lib/session";
 import { toastError } from "../lib/toast";
 import type { PluginItem, PluginRun } from "../lib/types";
 import { SchemaForm } from "./SchemaForm";
-import { Button, Modal } from "./ui";
+import { Modal } from "./Dialog";
+import { Button } from "./ui";
 
 /** Terms of a service the plugin uses. Shown wherever it can be started. */
 export function ServiceNotice({ plugin }: { plugin: PluginItem }) {
   if (!plugin.notice) return null;
   return (
-    <div className="flex gap-2.5 rounded-md bg-warn-soft px-3 py-2.5 text-[13px]">
-      <Info className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+    <div className="flex gap-2.5 rounded-md bg-warning-soft px-3 py-2.5 text-sm">
+      <Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
       <p>
         {plugin.notice}{" "}
         {plugin.notice_url && (
@@ -52,7 +53,7 @@ export function RunDialog({ plugin, onClose, onStarted }: { plugin: PluginItem; 
       }
     >
       <SchemaForm id="plugin-run" schema={schema} hidden={hidden} onSubmit={(values) => start.mutate({ id: plugin.id, values })}>
-        {!Object.keys(schema.properties).length && <p className="text-muted">{t("plugins.noInput")}</p>}
+        {!Object.keys(schema.properties).length && <p className="text-ink-secondary">{t("plugins.noInput")}</p>}
         <ServiceNotice plugin={plugin} />
       </SchemaForm>
     </Modal>
@@ -60,11 +61,11 @@ export function RunDialog({ plugin, onClose, onStarted }: { plugin: PluginItem; 
 }
 
 const ICON = {
-  queued: <LoaderCircle className="size-4 text-faint" />,
+  queued: <LoaderCircle className="size-4 text-ink-muted" />,
   running: <LoaderCircle className="size-4 animate-spin text-accent" />,
-  done: <CircleCheck className="size-4 text-good" />,
-  failed: <CircleAlert className="size-4 text-bad" />,
-  stopped: <CircleSlash className="size-4 text-faint" />,
+  done: <CircleCheck className="size-4 text-positive" />,
+  failed: <CircleAlert className="size-4 text-danger" />,
+  stopped: <CircleSlash className="size-4 text-ink-muted" />,
 };
 
 export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem }) {
@@ -72,16 +73,16 @@ export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem })
   const type = run.entity_type ?? plugin?.entity_schema?.entity_type ?? "custom";
   const reviewed = (run.approved ?? 0) + (run.rejected ?? 0);
   return (
-    <li className="flex items-start gap-2.5 border-t border-line px-4 py-2.5 text-[13px]">
+    <li className="flex items-start gap-2.5 border-t border-line row">
       <span className="mt-0.5 shrink-0" title={t(`plugins.runStatus.${run.status}`)}>
         {ICON[run.status]}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate">
           <span className="font-medium">{plugin?.name ?? humanize(run.plugin_id)}</span>
-          {run.goal && <span className="text-muted"> · {run.goal.replace(/_/g, " ")}</span>}
+          {run.goal && <span className="text-ink-secondary"> · {run.goal.replace(/_/g, " ")}</span>}
         </p>
-        <p className="break-words text-muted" aria-live="polite">
+        <p className="break-words text-ink-secondary" aria-live="polite">
           {run.message || t(`plugins.runStatus.${run.status}`)}
           {reviewed > 0 && ` · ${t("plugins.winRate", { percent: Math.round((100 * (run.approved ?? 0)) / reviewed), count: reviewed })}`}
         </p>
@@ -92,7 +93,7 @@ export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem })
         </Button>
       ) : (
         <span className="flex shrink-0 flex-col items-end">
-          <span className="text-faint">{ago(run.created_at)}</span>
+          <span className="text-ink-muted">{ago(run.created_at)}</span>
           {run.queued > 0 && (
             <Link to={type === "creator" ? "/queue" : `/queue?type=${type}`} className="text-accent hover:underline">
               {t("plugins.review")}

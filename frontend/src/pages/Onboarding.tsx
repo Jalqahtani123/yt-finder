@@ -73,12 +73,12 @@ function NicheStep({ onDone }: { onDone: (workspace: Workspace) => void }) {
                 setPreset(item.id);
                 setFocus([]);
               }}
-              className={clsx("flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left transition last:border-0", active ? "bg-accent-soft" : "hover:bg-sunken")}
+              className={clsx("flex w-full items-center gap-3 border-b border-line row text-start transition last:border-0", active ? "bg-accent-soft" : "hover:bg-sunken")}
             >
-              <Icon className={clsx("size-5 shrink-0", active ? "text-accent" : "text-faint")} aria-hidden />
+              <Icon className={clsx("size-5 shrink-0", active ? "text-accent" : "text-ink-muted")} aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{item.name}</span>
-                <span className="block text-[13px] text-muted">{item.description}</span>
+                <span className="block text-sm text-ink-secondary">{item.description}</span>
               </span>
               {active && <Check className="size-4 shrink-0 text-accent" aria-hidden />}
             </button>
@@ -87,7 +87,7 @@ function NicheStep({ onDone }: { onDone: (workspace: Workspace) => void }) {
       </div>
       {!!chosen?.focus_options.length && (
         <fieldset>
-          <legend className="mb-2 text-[13px] font-medium">{t("onboarding.niche.focus")}</legend>
+          <legend className="mb-2 text-sm font-medium">{t("onboarding.niche.focus")}</legend>
           <div className="flex flex-wrap gap-2">
             {chosen.focus_options.map((option) => {
               const on = focus.includes(option.id);
@@ -97,7 +97,7 @@ function NicheStep({ onDone }: { onDone: (workspace: Workspace) => void }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setFocus(on ? focus.filter((id) => id !== option.id) : [...focus, option.id])}
-                  className={clsx("rounded-full border px-3 py-1 text-[13px] transition", on ? "border-accent bg-accent-soft text-accent" : "border-line-strong text-muted hover:text-ink")}
+                  className={clsx("rounded-full border px-3 py-1 text-sm transition", on ? "border-accent bg-accent-soft text-accent" : "border-line-strong text-ink-secondary hover:text-ink")}
                 >
                   {option.label}
                 </button>
@@ -106,7 +106,7 @@ function NicheStep({ onDone }: { onDone: (workspace: Workspace) => void }) {
           </div>
         </fieldset>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-(--card-gap) sm:grid-cols-2">
         <Field label={t("onboarding.niche.product")}>{(id) => <Input id={id} required value={form.product_name} onChange={set("product_name")} />}</Field>
         <Field label={`${t("onboarding.niche.url")} (${t("common.optional")})`}>{(id) => <Input id={id} type="url" placeholder="https://" value={form.product_url} onChange={set("product_url")} />}</Field>
         <div className="sm:col-span-2">
@@ -143,7 +143,7 @@ function AiStep({ items }: { items: IntegrationItem[] }) {
             role="radio"
             aria-checked={item.id === picked}
             onClick={() => setPicked(item.id)}
-            className={clsx("flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition", item.id === picked ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface hover:bg-sunken")}
+            className={clsx("flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-base transition", item.id === picked ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface hover:bg-sunken")}
           >
             {item.status === "connected" && <Check className="size-3.5" aria-hidden />}
             {item.name}
@@ -159,10 +159,10 @@ function ConnectCard({ item }: { item: IntegrationItem }) {
   return (
     <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 md:grid-cols-[3fr_2fr]">
       <IntegrationForm item={item} />
-      <ol className="grid content-start gap-2 text-[13px] text-muted md:border-l md:border-line md:pl-6">
+      <ol className="grid content-start gap-2 text-sm text-ink-secondary md:border-s md:border-line md:ps-6">
         {item.guide.map((step, index) => (
           <li key={step} className="flex gap-2.5">
-            <span className="font-mono text-faint">{index + 1}</span>
+            <span className="tnum text-ink-muted">{index + 1}</span>
             <span className="min-w-0 break-words">{step}</span>
           </li>
         ))}
@@ -178,8 +178,8 @@ function ConnectCard({ item }: { item: IntegrationItem }) {
 
 function Fact({ ok, children }: { ok: boolean; children: string }) {
   return (
-    <li className="flex items-center gap-2.5 px-4 py-3">
-      {ok ? <Check className="size-4 text-good" aria-hidden /> : <CircleDashed className="size-4 text-warn" aria-hidden />}
+    <li className="flex items-center gap-2.5 row">
+      {ok ? <Check className="size-4 text-positive" aria-hidden /> : <CircleDashed className="size-4 text-warning" aria-hidden />}
       {children}
     </li>
   );
@@ -231,7 +231,7 @@ export default function Onboarding() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-3xl px-5 py-8">
-      <header className="mb-10 flex items-center justify-between gap-4">
+      <header className="mb-10 flex items-center justify-between gap-(--card-gap)">
         <span className="flex items-center gap-2.5 font-semibold">
           <Mark /> {t("common.app")}
         </span>
@@ -245,12 +245,12 @@ export default function Onboarding() {
         {STEPS.map((id, index) => (
           <li key={id} aria-current={index === step ? "step" : undefined}>
             <span className={clsx("block h-1 rounded-full transition-colors", index <= step ? "bg-ink" : "bg-line-strong")} />
-            <span className={clsx("mt-1.5 block text-[13px]", index === step ? "font-medium" : "text-faint")}>{t(`onboarding.steps.${id}`)}</span>
+            <span className={clsx("mt-1.5 block text-sm", index === step ? "font-medium" : "text-ink-muted")}>{t(`onboarding.steps.${id}`)}</span>
           </li>
         ))}
       </ol>
       <h1 className="text-2xl font-semibold tracking-tight">{t(`onboarding.${name}.title`)}</h1>
-      <p className="mt-1 mb-6 max-w-xl text-muted">{t(`onboarding.${name}.lead`)}</p>
+      <p className="mt-1 mb-6 max-w-xl text-ink-secondary">{t(`onboarding.${name}.lead`)}</p>
       {step === 0 && (
         <NicheStep
           onDone={(made) => {
@@ -267,7 +267,7 @@ export default function Onboarding() {
           <ConnectCard item={youtube} />
           <div>
             <h2 className="font-medium">{t("onboarding.data.email")}</h2>
-            <p className="text-[13px] text-muted">{t("onboarding.data.emailHelp")}</p>
+            <p className="text-sm text-ink-secondary">{t("onboarding.data.emailHelp")}</p>
           </div>
         </div>
       )}
@@ -278,7 +278,7 @@ export default function Onboarding() {
             <Fact ok={!!ai}>{ai ? t("onboarding.launch.aiReady", { provider: ai.name }) : t("onboarding.launch.aiMissing")}</Fact>
             <Fact ok>{t("onboarding.launch.searches", { count: (workspace?.keywords.length ?? 0) * Math.max(1, Math.min(3, workspace?.target_regions.length ?? 0)) })}</Fact>
           </ul>
-          {!youtube?.configured && <p className="text-[13px] text-muted">{t("onboarding.launch.missingHelp")}</p>}
+          {!youtube?.configured && <p className="text-sm text-ink-secondary">{t("onboarding.launch.missingHelp")}</p>}
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={!youtube?.configured} busy={busy === "run"} onClick={() => void finish(true)}>
               {t("onboarding.launch.run")}

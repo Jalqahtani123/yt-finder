@@ -1,5 +1,6 @@
 {
   "title": "Learning Lab",
+  "review": "Open Review queue",
   "lead": "What your reviews have taught the AI, and what it will do differently next time.",
   "summary": { "precision": "AI precision", "punishments": "Total punishments", "avoided": "Mistakes avoided" },
   "charts": {
@@ -10,7 +11,7 @@
   "filters": {
     "title": "Hard filters", "hint": "Matching channels never reach your queue.", "hintAny": "Anything that matches never reaches your queue.",
     "auto": "Apply learned filters without asking",
-    "add": "Add filter", "empty": "No filters yet", "emptyHelp": "After three rejections share a pattern, a filter is suggested here.",
+    "add": "Add filter", "empty": "Still learning your taste", "emptyHelp": "After three similar skips, ScoutOS proposes a filter here for your review.",
     "suggested": "Suggested", "apply": "Apply", "ignore": "Ignore",
     "learned": "Learned from {count} rejections", "manual": "Added by hand", "hits": "{count} caught",
     "toggle": "Filter on"
@@ -28,7 +29,7 @@
   "searches": {
     "title": "Search leaderboard", "hint": "Winning searches run more often. Poor ones retire on their own.",
     "add": "Add search", "placeholder": "cozy farming game review", "search": "Search", "found": "Found", "approved": "Approved", "rejected": "Rejected",
-    "precision": "Win rate", "runs": "Runs", "status": "Status", "pause": "Pause", "resume": "Resume", "empty": "No searches yet",
+    "precision": "Win rate", "runs": "Runs", "status": "Status", "pause": "Pause", "resume": "Resume", "empty": "No searches yet", "emptyHelp": "Add a phrase these creators would use in a title. The next cycle tries it.",
     "statuses": { "active": "Active", "boosted": "Boosted", "retired": "Retired", "paused": "Paused" }
   },
   "runs": { "title": "Searches", "hint": "Finder runs, the ones you approved most from first." },

@@ -1,160 +1,98 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist/index.css";
 @import "@fontsource-variable/geist-mono/index.css";
-
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
-
-:root {
-  color-scheme: light;
-  --bg: #f6f7f7;
-  --surface: #ffffff;
-  --raised: #ffffff;
-  --sunken: #eef0f0;
-  --line: #e1e4e5;
-  --line-strong: #cbd0d2;
-  --ink: #14181a;
-  --muted: #565f64;
-  --faint: #7b858a;
-  --accent: #1b64be;
-  --accent-soft: #e3eefb;
-  --good: #08752a;
-  --good-soft: #e0f3e6;
-  --warn: #8a5a00;
-  --warn-soft: #fbf0d6;
-  --bad: #c22f33;
-  --bad-soft: #fce6e6;
-  --shadow: 0 1px 2px rgb(20 24 26 / 0.05), 0 12px 32px -12px rgb(20 24 26 / 0.18);
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0f1112;
-  --surface: #151819;
-  --raised: #1c2022;
-  --sunken: #0a0c0d;
-  --line: #262b2d;
-  --line-strong: #3a4145;
-  --ink: #eceff0;
-  --muted: #a0a9ae;
-  --faint: #7d878c;
-  --accent: #6aabf1;
-  --accent-soft: #14273c;
-  --good: #4cc970;
-  --good-soft: #112a19;
-  --warn: #e0a63a;
-  --warn-soft: #2e2410;
-  --bad: #f08384;
-  --bad-soft: #351b1c;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -12px rgb(0 0 0 / 0.7);
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-}
-
-@theme inline {
-  --font-sans: "Geist Variable", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-raised: var(--raised);
-  --color-sunken: var(--sunken);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-faint: var(--faint);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-good: var(--good);
-  --color-good-soft: var(--good-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-bad: var(--bad);
-  --color-bad-soft: var(--bad-soft);
-  --shadow-pop: var(--shadow);
-}
+@import "./styles/tokens.css";
+@import "./styles/map.css";
 
 @layer base {
-  * { border-color: var(--line); }
-  html { -webkit-text-size-adjust: 100%; }
+  * { border-color: var(--border-subtle); }
+  html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--border-strong) transparent; }
+  html, body { background-color: var(--bg-canvas); color: var(--ink-primary); }
   body {
-    background: var(--bg);
-    color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    letter-spacing: var(--text-base--letter-spacing);
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   button, [role="button"], select, summary { cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  ::selection { background: var(--accent-soft); }
+  button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  /* Nothing that gets the focus may end up under a bar that is fixed to an edge (WCAG 2.4.11). */
+  :where(a, button, input, select, textarea, [tabindex]) { scroll-margin-block: 72px 96px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, var(--bg-surface)); }
+  mark { border-radius: 2px; background: var(--badge-warning-bg); color: var(--ink-primary); }
   dialog { color: inherit; }
-  dialog::backdrop { background: rgb(8 10 11 / 0.45); }
+  dialog::backdrop { background: var(--scrim); animation: fade var(--dur-fast) var(--ease-out-quart); }
+  input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+  @media (max-width: 47.99rem) { input[type="range"] { height: 44px; } }
+  .lucide { stroke-width: 1.75; }
 }
 
 @layer components {
   .control {
-    @apply h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink transition-colors placeholder:text-faint hover:border-faint disabled:opacity-60;
+    @apply w-full rounded-md border border-line-strong bg-surface px-3 text-base text-ink transition-colors placeholder:text-ink-muted hover:border-ink-muted disabled:opacity-60;
+    height: var(--control-h);
   }
   textarea.control { @apply h-auto py-2 leading-relaxed; }
-  .skeleton { @apply rounded-md bg-sunken; animation: pulse 1.6s ease-in-out infinite; }
-  .rise { animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1); }
-  .ripple { animation: ripple 0.6s ease-out both; }
-  .scroll-slim { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  /* iPhones zoom into any field with smaller text than this. */
+  @media (max-width: 47.99rem) { .control { font-size: 1rem; } }
+  .skeleton { @apply rounded-md bg-sunken; }
+  .scroll-slim { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  /* Opens to the height of its content without measuring it. */
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-base) var(--ease-out-quart); }
+  .fold[data-open="true"] { grid-template-rows: 1fr; }
+  .fold > * { min-height: 0; overflow: hidden; }
+
+  /* A small control with room around it for a finger. */
+  .hit { position: relative; }
+  @media (max-width: 47.99rem) {
+    .hit::after { position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); content: ""; transform: translate(-50%, -50%); }
+  }
 }
 
-@keyframes pulse { 50% { opacity: 0.5; } }
-@keyframes ripple { from { opacity: 0.9; transform: scale(0.3); } to { opacity: 0; transform: scale(1.6); } }
+/* As utilities, so they work behind md: and max-md: too. */
+@utility tnum { font-variant-numeric: tabular-nums lining-nums; }
+@utility reading-surface { max-inline-size: 68ch; font-size: var(--text-reading); line-height: var(--text-reading--line-height); letter-spacing: 0; }
+/* A link or small control that stands on its own. A thumb needs more room than a mouse. */
+@utility tap { @media (max-width: 47.99rem) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; } }
+@utility row { padding: var(--row-py) var(--row-px); font-size: var(--font-row); }
+@utility press {
+  transition: transform var(--dur-instant) var(--ease-out-quart), background-color var(--dur-instant), border-color var(--dur-instant), color var(--dur-instant);
+  &:active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.985); }
+}
+@utility rise { animation: rise var(--dur-base) var(--ease-out-quart); }
+@utility pop { animation: pop 180ms var(--ease-out-quart); }
+@utility toast { animation: toast var(--dur-base) var(--ease-spring-panel); }
+@utility ripple { animation: ripple 0.6s ease-out both; }
+@utility drain { transform-origin: left; animation: drain linear forwards; [dir="rtl"] & { transform-origin: right; } }
+@utility grow-x { transform-origin: left; animation: grow-x var(--dur-panel) var(--ease-out-quart); [dir="rtl"] & { transform-origin: right; } }
+@utility from-start { animation: from-left var(--dur-panel) var(--ease-spring-panel); [dir="rtl"] & { animation-name: from-right; } }
+@utility from-end { animation: from-right var(--dur-panel) var(--ease-spring-panel); [dir="rtl"] & { animation-name: from-left; } }
+@utility from-below { animation: from-below var(--dur-panel) var(--ease-spring-panel); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes appear { from { opacity: 0; transform: scale(0.8); } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.97); } }
+@keyframes toast { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes drain { to { transform: scaleX(0); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes ripple { from { opacity: 0.9; transform: scale(0.3); } to { opacity: 0; transform: scale(1.6); } }
+@keyframes from-left { from { transform: translateX(-100%); } }
+@keyframes from-right { from { transform: translateX(100%); } }
+@keyframes from-below { from { transform: translateY(100%); } }
+
+/* For one frame while the theme changes, so every colour switches at the same moment. */
+.switching *, .switching ::before, .switching ::after { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, ::before, ::after, ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-
-/* The world map. Leaflet positions the elements; everything visible is drawn here.
-   Its own stylesheet loads later, so these rules start with #root to win. */
-#root .leaflet-container { background: var(--sunken); font: inherit; outline-offset: -2px; }
-#root .leaflet-container a { color: var(--accent); }
-#root .leaflet-container .leaflet-control-attribution {
-  margin: 0 !important; padding: 2px 8px; border-radius: 0 6px 0 0; background: color-mix(in srgb, var(--surface) 88%, transparent);
-  color: var(--muted); font-size: 11px;
-}
-#root .leaflet-top .leaflet-control-attribution { border-radius: 0 0 0 6px; }
-#root .leaflet-container .leaflet-bar { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); }
-#root .leaflet-container .leaflet-bar a { width: 34px; height: 34px; line-height: 34px; border-color: var(--line); background: var(--raised); color: var(--ink); }
-#root .leaflet-container .leaflet-bar a:hover { background: var(--sunken); }
-#root .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--raised); color: var(--faint); }
-[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.9) contrast(0.92); }
-[data-picking="true"].leaflet-grab { cursor: crosshair; }
-
-.map-approved { --pin: #0b8436; }
-.map-pending { --pin: #a86a00; }
-.map-rejected { --pin: #c22f33; }
-.map-scanning { --pin: #1b64be; }
-.map-pin { color: #fff; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35)); }
-.map-pin svg { width: 30px; height: 38px; transform-origin: 50% 94%; transition: transform 0.15s; }
-.map-pin:hover svg, .map-selected svg { transform: scale(1.22); }
-.map-body { fill: var(--pin); stroke: #fff; stroke-width: 1.6; }
-.map-selected .map-body { stroke: var(--ink); stroke-width: 2.2; }
-.map-glyph { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.map-drop svg { animation: map-drop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
-.map-pin.map-scanning svg { animation: map-breathe 1.2s ease-in-out infinite; }
-#root .map-cluster { display: grid; place-items: center; }
-.map-cluster svg { position: absolute; inset: 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.3)); }
-.map-cluster span { position: relative; z-index: 201; /* Leaflet lifts every svg to 200 */ color: var(--ink); font: 600 12px var(--font-sans); font-variant-numeric: tabular-nums; }
-.map-plate { fill: var(--raised); }
-.map-arc { fill: none; stroke: var(--pin); stroke-width: 5; }
-.map-area { fill: #257de0; fill-opacity: 0.1; stroke: #257de0; stroke-width: 2; }
-.map-scanning-area { stroke-dasharray: 8 7; animation: map-breathe 1.6s ease-in-out infinite; }
-.map-handle { border: 3px solid #fff; border-radius: 50%; background: #1b64be; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); cursor: move; }
-@keyframes map-drop { from { opacity: 0; transform: translateY(-26px); } }
-@keyframes map-breathe { 50% { opacity: 0.55; } }
-@media (min-width: 40rem) { body:has(.map-drawer) .toaster { right: 26.5rem; } }
-.map-drawer { animation: map-slide 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
-@keyframes map-slide { from { transform: translateX(100%); } }
-@media (max-width: 40rem) { @keyframes map-slide { from { transform: translateY(100%); } } }

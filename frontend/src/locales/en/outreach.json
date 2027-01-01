@@ -29,10 +29,10 @@
   "reply": "Reply",
   "price": "Price",
   "lastContact": "Last contact",
-  "empty": "No approved creators yet",
-  "emptyHelp": "Creators you approve in the review queue start here.",
-  "openQueue": "Open review queue",
-  "emptyColumn": "Drop a creator here",
+  "empty": "Nothing in the pipeline yet",
+  "emptyHelp": "Approve a lead in the queue to start drafting a pitch.",
+  "openQueue": "Open Review queue",
+  "emptyColumn": "Nothing in this stage yet",
   "conversation": {
     "write": "Write a pitch",
     "rewrite": "Write another version",
@@ -83,7 +83,7 @@
     "url": "Tracking link", "urlHelp": "Leave empty to build it from your website.", "campaign": "Campaign", "noCampaign": "None", "notes": "Notes for the creator", "save": "Save promo",
     "live": "Video is live", "liveTitle": "Add the published video", "liveUrl": "YouTube address", "liveHelp": "ScoutOS checks after 1 hour, 1 day, 7 days and 30 days that the video is public and keeps your link.", "liveSave": "Start checks",
     "check": "Check now", "watch": "Watch video", "brief": "Brief", "cancel": "Cancel promo", "delete": "Delete promo", "views": "{count} views",
-    "empty": "No promos booked", "emptyHelp": "Agree a price in the pipeline, then choose Book promo.", "unset": "Not set"
+    "empty": "No promos booked", "emptyHelp": "Agree a price in the pipeline, then choose Book promo.", "openPipeline": "Open the pipeline", "unset": "Not set"
   },
   "brief": {
     "title": "Brief for {name}", "copyLink": "Copy link", "linkHelp": "Anyone with this link can read the brief. No account needed.", "newHooks": "New hooks",

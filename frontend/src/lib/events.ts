@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 /** Which cached data each server event makes stale. */
 const STALE: Record<string, string[]> = {
   activity: ["dashboard"],
-  "creator.found": ["dashboard", "creators"],
-  "creator.updated": ["dashboard", "creators", "outreach", "promos"],
+  "creator.found": ["dashboard", "creators", "badges"],
+  "creator.updated": ["dashboard", "creators", "outreach", "promos", "badges"],
   "entity.scanning": [],
-  "entity.found": ["dashboard", "entities"],
-  "entity.updated": ["dashboard", "entities", "learning", "outreach"],
-  feedback: ["dashboard", "creators", "learning", "outreach"],
+  "entity.found": ["dashboard", "entities", "badges"],
+  "entity.updated": ["dashboard", "entities", "learning", "outreach", "badges"],
+  feedback: ["dashboard", "creators", "learning", "outreach", "badges"],
   quota: ["dashboard"],
   engine: ["dashboard"],
   cycle: ["dashboard", "learning"],
@@ -17,9 +17,9 @@ const STALE: Record<string, string[]> = {
   plugins: ["plugins", "entities", "discover", "mcp"],
   "plugin.run": ["plugin-runs"],
   integrations: ["integrations", "plugins", "discover", "mcp"],
-  outreach: ["outreach"],
+  outreach: ["outreach", "badges"],
   promos: ["promos"],
-  browser: ["browser"],
+  browser: ["browser", "badges"],
 };
 
 type Listener = (data: never) => void;

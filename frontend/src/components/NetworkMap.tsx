@@ -63,7 +63,7 @@ export function NetworkMap({ data }: { data: CreatorNetwork }) {
             const [a, b] = [byId.get(edge.source)!, byId.get(edge.target)!];
             const lit = active && (edge.source === active.id || edge.target === active.id);
             return (
-              <line key={`${edge.source}-${edge.target}-${edge.kind}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={lit ? "stroke-accent" : "stroke-faint"} strokeWidth={lit ? 2 : 1.25} strokeDasharray={edge.kind === "featured" ? undefined : "4 3"} />
+              <line key={`${edge.source}-${edge.target}-${edge.kind}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={lit ? "stroke-accent" : "stroke-ink-muted"} strokeWidth={lit ? 2 : 1.25} strokeDasharray={edge.kind === "featured" ? undefined : "4 3"} />
             );
           })}
           {points.map((point) => (
@@ -81,20 +81,20 @@ export function NetworkMap({ data }: { data: CreatorNetwork }) {
               onClick={() => void navigate(`/queue?creator=${point.id}`)}
               onKeyDown={(e) => e.key === "Enter" && void navigate(`/queue?creator=${point.id}`)}
             >
-              <circle cx={point.x} cy={point.y} r={point.r} strokeWidth="2" className={point.approved ? "fill-(--series-1) stroke-surface" : "fill-surface stroke-(--series-1)"} />
-              <text x={point.x} y={point.y + point.r + 13} textAnchor="middle" paintOrder="stroke" strokeWidth="4" className="fill-muted stroke-surface text-[11px]">
+              <circle cx={point.x} cy={point.y} r={point.r} strokeWidth="2" className={point.approved ? "fill-accent stroke-surface" : "fill-surface stroke-accent"} />
+              <text x={point.x} y={point.y + point.r + 13} textAnchor="middle" paintOrder="stroke" strokeWidth="4" className="fill-ink-secondary stroke-surface text-xs">
                 {point.title}
               </text>
             </g>
           ))}
         </svg>
       </div>
-      <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-(--series-1)" />{t("settings.network.approved")}</span>
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full border-2 border-(--series-1)" />{t("settings.network.pending")}</span>
-        <span className="flex items-center gap-1.5"><i className="w-4 border-t border-faint" />{t("settings.network.featured")}</span>
-        <span className="flex items-center gap-1.5"><i className="w-4 border-t border-dashed border-faint" />{t("settings.network.mention")}</span>
-        <span className="ml-auto">{active ? `${active.title}: ${t("settings.network.views", { count: compact(active.views) })}` : t("settings.network.size")}</span>
+      <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-secondary">
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-accent" />{t("settings.network.approved")}</span>
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full border-2 border-accent" />{t("settings.network.pending")}</span>
+        <span className="flex items-center gap-1.5"><i className="w-4 border-t border-ink-muted" />{t("settings.network.featured")}</span>
+        <span className="flex items-center gap-1.5"><i className="w-4 border-t border-dashed border-ink-muted" />{t("settings.network.mention")}</span>
+        <span className="ms-auto">{active ? `${active.title}: ${t("settings.network.views", { count: compact(active.views) })}` : t("settings.network.size")}</span>
       </figcaption>
     </figure>
   );

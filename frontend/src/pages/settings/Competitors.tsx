@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, ScanSearch, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { Badge, Button, Empty, Field, IconButton, Input, LoadError, Modal, PageSkeleton, Panel, Textarea } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Empty, LoadError } from "../../components/Empty";
+import { Badge, Button, Field, IconButton, Input, PageSkeleton, Panel, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -32,7 +34,7 @@ function Form({ rival, onClose }: { rival?: Competitor; onClose: () => void }) {
         </Button>
       }
     >
-      <form id="rival" onSubmit={submit} className="grid gap-4">
+      <form id="rival" onSubmit={submit} className="grid gap-(--card-gap)">
         <Field label={t("settings.competitors.name")}>{(id) => <Input id={id} required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label={t("settings.competitors.domains")} help={t("settings.competitors.domainsHelp")}>
           {(id) => <Input id={id} placeholder="rival.com, play.rival.net" value={domains} onChange={(e) => setDomains(e.target.value)} />}
@@ -71,11 +73,11 @@ export function Competitors() {
         {data.length ? (
           <ul>
             {data.map((rival) => (
-              <li key={rival.id} className="grid gap-2.5 border-t border-line px-4 py-3.5">
+              <li key={rival.id} className="grid gap-2.5 border-t border-line row">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium">{rival.name}</p>
-                    <p className="mt-0.5 text-[13px] break-words text-muted">
+                    <p className="mt-0.5 text-sm break-words text-ink-secondary">
                       {[...rival.domains, ...rival.keywords.map((k) => `“${k}”`)].join(", ")}
                     </p>
                   </div>
@@ -93,14 +95,14 @@ export function Competitors() {
                     </div>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                <div className="flex flex-wrap items-center gap-1.5 text-sm">
                   <Badge tone={rival.matches ? "accent" : "neutral"}>{t("settings.competitors.matches", { count: rival.matches })}</Badge>
                   {rival.top.map((creator) => (
-                    <Link key={creator.id} to={`/queue?creator=${creator.id}`} className="rounded border border-line px-1.5 py-0.5 text-xs hover:border-line-strong hover:text-accent">
+                    <Link key={creator.id} to={`/queue?creator=${creator.id}`} className="tap rounded border border-line px-1.5 py-0.5 text-xs hover:border-line-strong hover:text-accent max-md:px-3">
                       {creator.title}
                     </Link>
                   ))}
-                  <span className="ml-auto text-xs text-faint">
+                  <span className="ms-auto text-xs text-ink-muted">
                     {rival.last_scanned_at ? t("settings.competitors.scanned", { when: ago(rival.last_scanned_at) }) : t("settings.competitors.never")}
                   </span>
                 </div>
@@ -108,7 +110,7 @@ export function Competitors() {
             ))}
           </ul>
         ) : (
-          <Empty art="radar" title={t("settings.competitors.empty")}>
+          <Empty mark="compass-ring" title={t("settings.competitors.empty")} action={canEdit && <Button onClick={() => setEditing("new")}>{t("settings.competitors.new")}</Button>}>
             {t("settings.competitors.emptyHelp")}
           </Empty>
         )}

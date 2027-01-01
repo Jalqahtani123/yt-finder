@@ -2,7 +2,8 @@ import clsx from "clsx";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { t } from "../lib/i18n";
 import { Score } from "./CreatorCard";
-import { Button, Kbd, Modal, Switch, Textarea } from "./ui";
+import { Modal } from "./Dialog";
+import { Button, Kbd, Switch, Textarea } from "./ui";
 
 /* The pieces every review queue shares, whatever is being reviewed. */
 
@@ -33,7 +34,7 @@ export function RejectModal({ name, reasons, onClose, onSubmit }: { name: string
     >
       <form
         id="reject"
-        className="grid gap-4"
+        className="grid gap-(--card-gap)"
         onSubmit={(event) => {
           event.preventDefault();
           if (ready) onSubmit({ action: ban ? "ban" : "reject", reason, note });
@@ -56,24 +57,24 @@ export function RejectModal({ name, reasons, onClose, onSubmit }: { name: string
               autoFocus={index === 0}
               aria-checked={reason === code}
               onClick={() => setReason(code)}
-              className={clsx("flex h-10 items-center gap-2.5 rounded-md border px-3 text-left text-sm transition-colors", reason === code ? "border-ink bg-sunken font-medium" : "border-line hover:border-line-strong")}
+              className={clsx("flex h-10 items-center gap-2.5 rounded-md border px-3 text-start text-base transition-colors", reason === code ? "border-ink bg-sunken font-medium" : "border-line hover:border-line-strong")}
             >
               <Kbd>{index + 1}</Kbd>
               {label}
             </button>
           ))}
         </div>
-        <label className="grid gap-1.5 text-[13px] font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           <span>
-            {t("queue.rejectModal.note")} {reason !== "CUSTOM_NOTE" && <span className="font-normal text-faint">({t("common.optional")})</span>}
+            {t("queue.rejectModal.note")} {reason !== "CUSTOM_NOTE" && <span className="font-normal text-ink-muted">({t("common.optional")})</span>}
           </span>
           <Textarea rows={2} maxLength={500} value={note} placeholder={t("queue.rejectModal.notePlaceholder")} onChange={(event) => setNote(event.target.value)} className="font-normal" />
         </label>
         <div className="flex items-start gap-3">
           <Switch checked={ban} onChange={setBan} label={t("queue.rejectModal.ban")} />
-          <div className="text-[13px]">
+          <div className="text-sm">
             <div className="font-medium">{t("queue.rejectModal.ban")}</div>
-            <div className="text-muted">{t("queue.rejectModal.banHelp")}</div>
+            <div className="text-ink-secondary">{t("queue.rejectModal.banHelp")}</div>
           </div>
         </div>
       </form>
@@ -112,8 +113,8 @@ export function Swipe({ enabled, onRight, onLeft, children }: { enabled: boolean
       }}
     >
       {Math.abs(dx) > 24 && (
-        <div className={clsx("absolute inset-x-0 top-16 z-10 flex px-6 text-lg font-semibold", dx > 0 ? "justify-start text-good" : "justify-end text-bad")} aria-hidden>
-          <span className={clsx("rounded-md border-2 border-current bg-raised px-3 py-1 transition-opacity", Math.abs(dx) < 110 && "opacity-50")}>{t(dx > 0 ? "queue.approve" : "queue.reject")}</span>
+        <div className={clsx("absolute inset-x-0 top-16 z-10 flex px-6 text-xl font-semibold", dx > 0 ? "justify-start text-positive" : "justify-end text-danger")} aria-hidden>
+          <span className={clsx("rounded-md border-2 border-current bg-elevated px-3 py-1 transition-opacity", Math.abs(dx) < 110 && "opacity-50")}>{t(dx > 0 ? "queue.approve" : "queue.reject")}</span>
         </div>
       )}
       <div style={dx ? { transform: `translateX(${dx}px) rotate(${dx / 60}deg)` } : { transition: "transform 0.2s" }}>{children}</div>
@@ -143,12 +144,12 @@ export function Rail({ items, current, onPick }: { items: RailItem[]; current?: 
             type="button"
             aria-current={item.id === current}
             onClick={() => onPick(item.id)}
-            className={clsx("flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors", item.id === current ? "bg-sunken" : "hover:bg-sunken/60")}
+            className={clsx("flex w-full items-center gap-3 px-3 py-2.5 text-start transition-colors", item.id === current ? "bg-sunken" : "hover:bg-sunken/60")}
           >
             {item.icon}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{item.title}</span>
-              <span className="block truncate text-xs text-muted">{item.note}</span>
+              <span className="block truncate text-base font-medium">{item.title}</span>
+              <span className="block truncate text-xs text-ink-secondary">{item.note}</span>
             </span>
             <Score value={item.score} />
           </button>

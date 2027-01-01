@@ -13,7 +13,8 @@ import { PluginActions } from "./PluginActions";
 import { Rail, RejectModal, Swipe, type RailItem } from "./review";
 import { PageHeader } from "./Shell";
 import { TypeSwitch } from "./TypeSwitch";
-import { Button, Empty, Input, LoadError, PageSkeleton, Select, Tabs } from "./ui";
+import { Empty, LoadError } from "./Empty";
+import { Button, Input, LinkButton, PageSkeleton, Select, Tabs } from "./ui";
 
 const STATUSES = ["pending", "approved", "rejected", "banned", "skipped", "filtered"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -119,10 +120,10 @@ export function ReviewQueue<T extends Reviewable>({ path, param, type, texts, so
   const reviewable = !!current && ["pending", "skipped", "filtered"].includes(current.status);
   const openLabel = t(texts === "queue" ? "queue.openChannel" : "entities.open");
   const actions = current && ref && kind && (
-    <footer className="sticky bottom-[calc(3.6rem+env(safe-area-inset-bottom))] flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur-md lg:bottom-0">
+    <footer className="sticky bottom-[calc(3.6rem+env(safe-area-inset-bottom))] flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 row backdrop-blur-md lg:bottom-0">
       {canReview && reviewable && (
         <>
-          <Button variant="good" className="max-sm:flex-1" icon={<Check className="size-4" />} onClick={() => act("approve")}>
+          <Button variant="positive" className="max-sm:flex-1" icon={<Check className="size-4" />} onClick={() => act("approve")}>
             {t("queue.approve")}
           </Button>
           <Button variant="danger" className="max-sm:flex-1" icon={<X className="size-4" />} onClick={() => act("reject")}>
@@ -142,7 +143,7 @@ export function ReviewQueue<T extends Reviewable>({ path, param, type, texts, so
           {t("queue.undo")}
         </Button>
       )}
-      <span className="ml-auto flex flex-wrap gap-1">
+      <span className="ms-auto flex flex-wrap gap-1">
         <PluginActions subject={ref} type={kind} />
         {hasPage && canReview && (
           <Button variant="ghost" icon={<AppWindow className="size-4" />} aria-label={t("queue.check")} title={t("queue.check")} onClick={() => void navigate(`/browser?${param}=${current.id}`)}>
@@ -169,14 +170,24 @@ export function ReviewQueue<T extends Reviewable>({ path, param, type, texts, so
       const searching = search || filter;
       return (
         <div className="rounded-lg border border-line bg-surface">
-          <Empty art="inbox" title={t(searching ? `${texts}.noMatches` : status === "pending" ? `${texts}.empty` : "queue.emptyOther")}>
-            {status === "pending" && !searching && t(`${texts}.emptyHelp`)}
-          </Empty>
+          {searching ? (
+            <Empty mark="filter-slit" title={t("queue.noMatches")} action={<Button onClick={() => { setSearch(""); onTab?.(); }}>{t("queue.clearFilters")}</Button>}>
+              {t("queue.noMatchesHelp")}
+            </Empty>
+          ) : status === "pending" ? (
+            <Empty mark="inbox-lines" title={t("queue.empty")} action={<LinkButton variant="primary" to="/plugins">{t("queue.runFinder")}</LinkButton>}>
+              {t("queue.emptyHelp")}
+            </Empty>
+          ) : (
+            <Empty mark="inbox-lines" title={t("queue.emptyOther")} action={<Button onClick={() => setParams(base)}>{t("queue.backToReview")}</Button>}>
+              {t("queue.emptyOtherHelp")}
+            </Empty>
+          )}
         </div>
       );
     }
     return (
-      <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-(--card-gap) lg:grid-cols-[17rem_minmax(0,1fr)]">
         <div className={clsx(status === "pending" ? "max-lg:hidden" : mobileOpen && "max-lg:hidden")}>
           <Rail
             items={items.map((item) => ({ id: item.id, title: item.title, score: item.ai_score, ...rail(item) }))}
@@ -244,7 +255,7 @@ export function ReviewQueue<T extends Reviewable>({ path, param, type, texts, so
         </div>
       )}
       {body()}
-      {status === "pending" && !direct && canReview && !!items?.length && <p className="mt-3 text-center text-xs text-faint max-lg:hidden">{t(`${texts}.shortcuts`)}</p>}
+      {status === "pending" && !direct && canReview && !!items?.length && <p className="mt-3 text-center text-xs text-ink-muted max-lg:hidden">{t(`${texts}.shortcuts`)}</p>}
       {rejecting && (
         <RejectModal
           name={rejecting.title}

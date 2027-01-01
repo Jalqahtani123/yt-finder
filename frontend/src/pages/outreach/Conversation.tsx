@@ -3,7 +3,9 @@ import clsx from "clsx";
 import { CalendarCheck, ExternalLink, PenLine, Reply, Send, Undo2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { Badge, Button, Empty, Field, Input, LoadError, Modal, PageSkeleton, Select, Textarea } from "../../components/ui";
+import { Modal } from "../../components/Dialog";
+import { Empty, LoadError } from "../../components/Empty";
+import { Badge, Button, Field, Input, PageSkeleton, Select, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago, dateTime, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -14,7 +16,7 @@ import { useChange } from "../../lib/useChange";
 import { Negotiation } from "./Negotiation";
 import { REPLY_TONE } from "./tones";
 
-const STATUS_TONE = { draft: "accent", queued: "warn", sending: "warn", sent: "good", simulated: "good", failed: "bad", cancelled: "neutral", received: "neutral" } as const;
+const STATUS_TONE = { draft: "accent", queued: "warning", sending: "warning", sent: "positive", simulated: "positive", failed: "danger", cancelled: "neutral", received: "neutral" } as const;
 const REPLY_STEP = 10;
 
 function stepLabel(message: Message, name: string) {
@@ -39,10 +41,10 @@ function Draft({ message, data, simulated, enabled }: { message: Message; data: 
   const bind = (key: keyof typeof form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }) });
   return (
     <form onSubmit={approve} className="grid gap-3 rounded-lg border border-line-strong bg-surface p-3.5">
-      <div className="flex items-center gap-2 text-[13px] font-medium">
+      <div className="flex items-center gap-2 text-sm font-medium">
         {stepLabel(message, data.creator.title)} <Badge tone={STATUS_TONE[message.status]}>{t(`outreach.messageStatus.${message.status}`)}</Badge>
       </div>
-      {message.error && <p className="text-[13px] text-bad">{message.error}</p>}
+      {message.error && <p className="text-sm text-danger">{message.error}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("outreach.conversation.to")}>{(id) => <Input id={id} type="email" required {...bind("to_email")} />}</Field>
         <Field label={t("outreach.conversation.subject")}>{(id) => <Input id={id} required maxLength={300} {...bind("subject")} />}</Field>
@@ -51,7 +53,7 @@ function Draft({ message, data, simulated, enabled }: { message: Message; data: 
         {(id) => <Textarea id={id} required rows={Math.min(14, Math.max(6, form.body.split("\n").length + 2))} {...bind("body")} />}
       </Field>
       {first && (
-        <label className="flex items-center gap-2 text-[13px]">
+        <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="accent-(--accent)" checked={followUps} onChange={(e) => setFollowUps(e.target.checked)} />
           {t("outreach.conversation.followUps", { days: data.follow_up_days.join(" & ") })}
         </label>
@@ -75,7 +77,7 @@ function Bubble({ message, data, canEdit }: { message: Message; data: Conversati
   const queued = message.status === "queued";
   return (
     <article className={clsx("max-w-[92%] rounded-lg border border-line p-3", incoming ? "justify-self-start bg-sunken" : "justify-self-end bg-surface", message.status === "cancelled" && "opacity-60")}>
-      <header className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+      <header className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-secondary">
         <span className="font-medium text-ink">{stepLabel(message, data.creator.title)}</span>
         {incoming ? (
           message.classification && <Badge tone={REPLY_TONE[message.classification]}>{t(`outreach.replies.${message.classification}`)}</Badge>
@@ -85,9 +87,9 @@ function Bubble({ message, data, canEdit }: { message: Message; data: Conversati
         {message.quoted_price && <span className="font-medium text-ink">{money(message.quoted_price, message.quoted_currency)}</span>}
         <time>{queued && message.scheduled_at ? t("outreach.conversation.sendsAt", { when: dateTime(message.scheduled_at) }) : ago(message.sent_at ?? message.created_at)}</time>
       </header>
-      {!incoming && message.subject && <p className="text-[13px] font-medium">{message.subject}</p>}
-      <p className="text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>
-      {message.error && <p className="mt-1.5 text-xs text-muted">{message.error}</p>}
+      {!incoming && message.subject && <p className="text-sm font-medium">{message.subject}</p>}
+      <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>
+      {message.error && <p className="mt-1.5 text-xs text-ink-secondary">{message.error}</p>}
       {queued && canEdit && (
         <Button size="sm" className="mt-2" icon={<Undo2 className="size-3.5" />} onClick={() => change.mutate(() => api.post(`/outreach/messages/${message.id}/cancel`))}>
           {t("outreach.conversation.takeBack")}
@@ -151,8 +153,8 @@ export function ConversationDialog(props: {
       ) : (
         <div className={isCreator ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]" : "grid"}>
           <div className="grid min-w-0 content-start gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-              <Select aria-label={t("outreach.stage")} disabled={!canEdit} className="h-8 max-w-36" value={data.creator.stage} onChange={(e) => props.onMove(e.target.value as Stage)}>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
+              <Select aria-label={t("outreach.stage")} disabled={!canEdit} className="max-w-36" value={data.creator.stage} onChange={(e) => props.onMove(e.target.value as Stage)}>
                 {props.stages.map((stage) => (
                   <option key={stage} value={stage}>
                     {t(`outreach.stages.${stage}`)}
@@ -166,12 +168,12 @@ export function ConversationDialog(props: {
                 </a>
               )}
               {canEdit && isCreator && (
-                <Button size="sm" className="ml-auto" icon={<CalendarCheck className="size-4" />} onClick={() => (data.promo_id ? void navigate("/outreach?tab=promos") : props.onBook())}>
+                <Button size="sm" className="ms-auto" icon={<CalendarCheck className="size-4" />} onClick={() => (data.promo_id ? void navigate("/outreach?tab=promos") : props.onBook())}>
                   {t(data.promo_id ? "outreach.conversation.viewPromo" : "outreach.conversation.book")}
                 </Button>
               )}
             </div>
-            {data.blocked && <p className="rounded-md bg-bad-soft px-3 py-2 text-[13px] text-bad">{t("outreach.conversation.blocked")}</p>}
+            {data.blocked && <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{t("outreach.conversation.blocked")}</p>}
             {data.messages.map((message) =>
               canEdit && message.direction === "out" && ["draft", "failed"].includes(message.status) ? (
                 <Draft key={message.id} message={message} data={data} simulated={props.simulated} enabled={props.enabled} />
@@ -179,7 +181,7 @@ export function ConversationDialog(props: {
                 <Bubble key={message.id} message={message} data={data} canEdit={canEdit} />
               ),
             )}
-            {!data.messages.length && <Empty art="inbox" title={t("outreach.conversation.none")}>{t("outreach.conversation.noneHelp")}</Empty>}
+            {!data.messages.length && <Empty mark="envelope-fold" title={t("outreach.conversation.none")}>{t("outreach.conversation.noneHelp")}</Empty>}
             {composing && <Composer creatorId={creatorId} kind={composing} onDone={() => setComposing(null)} />}
             {canEdit && !composing && (
               <div className="flex flex-wrap items-center gap-2">
