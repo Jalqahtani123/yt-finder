@@ -155,7 +155,8 @@ def test_plugin_gets_no_server_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("ENCRYPTION_KEY", "do-not-leak")
     code = "import os\nfrom scoutos_sdk import Plugin\nclass P(Plugin):\n    def test(self): return ','.join(sorted(os.environ))"
     result, _ = execute(write(tmp_path / "p", code), "test")
-    assert set(result.split(",")) <= {"LANG", "LC_CTYPE", "PATH"}
+    needed_by_windows = {"SYSTEMROOT"} if sys.platform == "win32" else set()
+    assert set(result.split(",")) <= {"LANG", "LC_CTYPE", "PATH"} | needed_by_windows
 
 
 def test_the_kernel_enforces_the_lock_without_the_audit_hook(tmp_path):

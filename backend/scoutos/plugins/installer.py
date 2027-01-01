@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -13,6 +14,7 @@ import subprocess
 import time
 import uuid
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -141,6 +143,21 @@ class Registry(BaseModel):
     plugins: list[RegistryEntry] = Field(max_length=500)
 
 
+def _remove(folder: Path, quietly: bool = False) -> None:
+    """Git marks its files read-only, and Windows does not delete those until the mark is gone."""
+
+    def retry(delete: Callable[[str], object], path: str, problem: BaseException) -> None:
+        if isinstance(problem, PermissionError):
+            with contextlib.suppress(OSError):
+                Path(path).chmod(stat.S_IWRITE | stat.S_IREAD)
+                delete(path)
+                return
+        if not quietly:
+            raise problem
+
+    shutil.rmtree(folder, onexc=retry)
+
+
 class Installer:
     def __init__(self, data_dir: Path, web: Web) -> None:
         self.root, self.web = data_dir / "plugins", web
@@ -156,15 +173,15 @@ class Installer:
     def clean(self, everything: bool = False) -> None:
         for old in self.staging.glob("*"):
             if everything or old.stat().st_mtime < time.time() - STAGING_HOURS * 3600:
-                shutil.rmtree(old, ignore_errors=True)
+                _remove(old, quietly=True)
 
     def _stage(self, token: str, raw: Path, source: str) -> Staged:
         try:
             _copy(_root(raw), raw.parent / "plugin")
-            shutil.rmtree(raw)
+            _remove(raw)
             return self.staged(token, source)
         except BaseException:
-            shutil.rmtree(self.staging / token, ignore_errors=True)
+            _remove(self.staging / token, quietly=True)
             raise
 
     def staged(self, token: str, source: str = "") -> Staged:
@@ -198,7 +215,7 @@ class Installer:
         except subprocess.TimeoutExpired as exc:
             raise ManifestError("The download took too long") from exc
         except subprocess.CalledProcessError as exc:
-            shutil.rmtree(folder, ignore_errors=True)
+            _remove(folder, quietly=True)
             detail = exc.stderr.decode(errors="replace").strip().splitlines()
             raise ManifestError(f"Git could not download that address. {detail[-1][:200] if detail else ''}") from exc
         return self._stage(token, folder / "raw", f"{url}{'#' + ref if ref else ''}")
@@ -276,8 +293,8 @@ class Installer:
             if old.exists():
                 old.rename(target)
             raise
-        shutil.rmtree(self.staging / staged.token, ignore_errors=True)
+        _remove(self.staging / staged.token, quietly=True)
         return target
 
     def remove(self, plugin_id: str) -> None:
-        shutil.rmtree(self.root / plugin_id, ignore_errors=True)
+        _remove(self.root / plugin_id, quietly=True)

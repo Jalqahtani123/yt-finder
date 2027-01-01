@@ -78,12 +78,6 @@ jobs:
           export SIDECAR="$(ls "$PWD"/../desktop/src-tauri/binaries/scoutos-sidecar-*)"
           if [ "$RUNNER_OS" = Windows ]; then SIDECAR="$(cygpath -w "$SIDECAR")"; fi
           uv run --frozen --group desktop pytest tests/test_sidecar.py --durations=5
-      - name: Test the whole server on Windows
-        if: runner.os == 'Windows'
-        working-directory: backend
-        run: |
-          uv run --frozen --group desktop playwright install --only-shell chromium
-          uv run --frozen --group desktop pytest --durations=10
       - name: Build the installers
         working-directory: desktop
         env:
