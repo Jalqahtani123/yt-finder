@@ -150,7 +150,8 @@ def test_zimaos_file_is_plain_and_matches_the_normal_one():
     for setting in ("HOST: 0.0.0.0", 'PORT: "8088"', "DATA_DIR: /data"):
         assert setting in plain
     # The published image says by itself that it is one, and building it needs nothing from ghcr.io.
-    assert "build-args: SCOUTOS_IMAGE=" in (ROOT / ".github/workflows/docker-publish.yml").read_text("utf-8")
+    publish = (ROOT / ".github/workflows/docker-publish.yml").read_text("utf-8")
+    assert "build-args: SCOUTOS_IMAGE=" in publish and "workflow_dispatch:" in publish
     assert "from=ghcr.io" not in (ROOT / "Dockerfile").read_text("utf-8").lower()
     assert plain.split("\nx-casaos:")[1] == normal.split("\nx-casaos:")[1]
 

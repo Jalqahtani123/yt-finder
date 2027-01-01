@@ -65,7 +65,7 @@ Choose **Install a customized app, Import** and paste [`docker-compose.zimaos.ym
 
 It downloads a finished image, so that image has to exist first. Once, before the first install:
 
-1. **Publish it.** The repository's owner pushes the tag: `git tag v1.1.0 && git push origin v1.1.0`. Wait until *Publish Docker image* is done under **Actions**.
+1. **Publish it.** The repository's owner opens **Actions, Publish Docker image, Run workflow** on GitHub and waits until it is done. Every release does this too.
 2. **Make it public.** On GitHub, open your profile, **Packages, scoutos, Package settings, Change visibility, Public**.
 3. **Check that your server can get it.** In a terminal on the server: `sudo docker pull ghcr.io/<owner>/scoutos:latest`. If that works, the import works.
 
