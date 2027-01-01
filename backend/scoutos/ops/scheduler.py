@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..context import AppContext
+from ..core import recovery
 from ..core.activity import record
 from ..core.clock import utcnow
 from ..db.models import ActivityLog, SystemState, Workspace
@@ -18,6 +19,7 @@ from ..integrations.chat import Notice
 from ..outreach import inbox, sender
 from ..promo.attribution import learn_traits
 from ..promo.guard import run_checks
+from . import transfer
 from .backup import create_backup
 from .digest import build
 
@@ -85,6 +87,8 @@ class Scheduler:
     def tick(self, now: datetime | None = None) -> None:
         now, ctx = now or utcnow(), self.ctx
         try:
+            recovery.expire(ctx)
+            transfer.expire(ctx.settings)
             with ctx.db.session() as s:
                 workspaces = list(s.scalars(select(Workspace)))
             for w in workspaces:

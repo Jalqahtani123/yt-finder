@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Mark } from "../components/Logo";
+import { ImportButton } from "../components/Transfer";
 import { Button, Field, Input } from "../components/ui";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -55,12 +56,84 @@ function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
+interface ResetFile {
+  file: string;
+  folder: string;
+  minutes: number;
+}
+
+/** The code is in a file that only someone with access to the data folder can read. */
+function ResetForm({ where, username, onBack, onDone }: { where: ResetFile; username: string; onBack: () => void; onDone: () => Promise<void> }) {
+  const [code, setCode] = useState("");
+  const [account, setAccount] = useState(username);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await api.post("/auth/reset", { code, password, username: account });
+      toast(t("onboarding.forgot.done"));
+      await onDone();
+    } catch (error) {
+      toastError(error);
+      setBusy(false);
+    }
+  };
+  const again = async () => {
+    try {
+      await api.post("/auth/reset/request", { username: account });
+      toast(t("onboarding.forgot.sent"), "info");
+    } catch (error) {
+      toastError(error);
+    }
+  };
+  return (
+    <>
+      <h2 className="text-xl font-semibold tracking-tight">{t("onboarding.forgot.title")}</h2>
+      <p className="mt-1 text-muted">{t("onboarding.forgot.lead", { file: where.file, minutes: where.minutes })}</p>
+      <p className="mt-3 rounded-md bg-sunken px-3 py-2.5 text-[13px]">
+        {where.folder ? (
+          <>
+            {t("onboarding.forgot.folder")} <code className="font-mono text-xs break-all">{where.folder}</code>. {t(where.folder === "/data" ? "onboarding.forgot.docker" : "onboarding.forgot.desktop")}
+          </>
+        ) : (
+          t("onboarding.forgot.other")
+        )}
+      </p>
+      <form className="mt-5 grid gap-4" onSubmit={(event) => void submit(event)}>
+        <Field label={t("onboarding.forgot.code")}>
+          {(id) => <Input id={id} required autoFocus autoComplete="one-time-code" spellCheck={false} className="font-mono uppercase" value={code} onChange={(event) => setCode(event.target.value)} />}
+        </Field>
+        <Field label={t("onboarding.forgot.account")} help={t("onboarding.forgot.accountHelp")}>
+          {(id) => <Input id={id} autoComplete="username" value={account} onChange={(event) => setAccount(event.target.value)} />}
+        </Field>
+        <Field label={t("onboarding.forgot.password")} help={t("onboarding.passwordHelp")}>
+          {(id) => <Input id={id} type="password" required minLength={10} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />}
+        </Field>
+        <Button type="submit" variant="primary" busy={busy}>
+          {t("onboarding.forgot.submit")}
+        </Button>
+      </form>
+      <div className="mt-4 flex justify-between gap-3 text-[13px]">
+        <button type="button" className="text-accent hover:underline" onClick={onBack}>
+          {t("onboarding.forgot.back")}
+        </button>
+        <button type="button" className="text-accent hover:underline" onClick={() => void again()}>
+          {t("onboarding.forgot.again")}
+        </button>
+      </div>
+    </>
+  );
+}
+
 export default function Login({ setup }: { setup: boolean }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"form" | "demo" | null>(null);
+  const [busy, setBusy] = useState<"form" | "demo" | "forgot" | null>(null);
+  const [reset, setReset] = useState<ResetFile>();
 
   const finish = async (path: string) => {
     await client.invalidateQueries();
@@ -92,6 +165,24 @@ export default function Login({ setup }: { setup: boolean }) {
     }
   };
 
+  const forgot = async () => {
+    setBusy("forgot");
+    try {
+      setReset(await api.post<ResetFile>("/auth/reset/request", { username }));
+    } catch (error) {
+      toastError(error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (reset) {
+    return (
+      <AuthLayout>
+        <ResetForm where={reset} username={username} onBack={() => setReset(undefined)} onDone={() => finish("/")} />
+      </AuthLayout>
+    );
+  }
   return (
     <AuthLayout>
       <h2 className="text-xl font-semibold tracking-tight">{t(setup ? "onboarding.createOwner" : "onboarding.signIn")}</h2>
@@ -115,6 +206,11 @@ export default function Login({ setup }: { setup: boolean }) {
           {t(setup ? "onboarding.createAccount" : "onboarding.signIn")}
         </Button>
       </form>
+      {!setup && (
+        <button type="button" className="mt-4 text-[13px] text-accent hover:underline" disabled={!!busy} onClick={() => void forgot()}>
+          {t("onboarding.forgot.link")}
+        </button>
+      )}
       {setup && (
         <>
           <div className="my-5 flex items-center gap-3 text-[13px] text-faint before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
@@ -127,6 +223,9 @@ export default function Login({ setup }: { setup: boolean }) {
             <ShieldCheck className="size-3.5" aria-hidden />
             {t("onboarding.tryDemoHelp")}
           </p>
+          <div className="mt-4">
+            <ImportButton fresh />
+          </div>
         </>
       )}
     </AuthLayout>

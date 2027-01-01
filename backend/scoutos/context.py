@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 import httpx
 
@@ -41,6 +42,7 @@ class AppContext:
     engine: ScoutEngine | None = None
     services: dict[str, Any] = field(default_factory=dict)
     started_at: datetime = field(default_factory=utcnow)
+    instance: str = field(default_factory=lambda: uuid4().hex)  # a new one after every restart
     # Tests replace these to run the whole app without a network.
     source_factory: Callable[[AppContext, Workspace], DiscoverySource | None] | None = None
     llm_factory: Callable[[AppContext, Workspace], LLMProvider | None] | None = None

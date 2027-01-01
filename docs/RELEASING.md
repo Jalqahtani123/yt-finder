@@ -51,6 +51,8 @@ Every release is then also at `docker.io/<account>/scoutos`. In `docker-compose.
 
 Two workflows run. One publishes the Docker image for amd64 and arm64. The other builds the Windows and Linux installers, installs and opens them, and publishes the release with `latest.json` once every file is in place. A tag such as `v1.2.0-beta1` becomes a pre-release, which installed apps are not offered.
 
+Exports carry a format number (`FORMAT` in `backend/scoutos/ops/transfer.py`). Raise it only if an older ScoutOS could misread a new export. Database changes need nothing, because an import runs the migrations.
+
 ## Building the desktop app yourself
 
 You need [uv](https://docs.astral.sh/uv/), Node 22, Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/). Installers can only be built on the system they are for. `make desktop` builds them for yours, in `desktop/src-tauri/target/release/bundle`.

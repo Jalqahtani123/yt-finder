@@ -204,13 +204,21 @@ curl -X POST http://localhost:8088/api/telemetry/event \
 
 `code` is the creator's tracking code, or the address they used: `alex.play.example.com` counts for `ALEX`. Send up to 500 events at once as a list. Repeats are ignored, so retries are safe.
 
-## Back up and restore
+## Move, back up and restore
 
-A backup is written every day to `/data/backups`. `make backup` or **Settings, Backups** makes one now.
+**Move to another computer.** Under **Settings, Backups**, press **Export everything** and enter your password. You get one ZIP with the database, encryption key, settings, plugins and files. On the other computer, press **Import backup** there, or on the page that asks for the first account. It works between Docker, ZimaOS, Windows and Linux, and into a newer version, but not into an older one.
 
-To restore: stop ScoutOS, delete `scoutos.db-wal` and `scoutos.db-shm` in the data folder, copy a backup over `scoutos.db`, and start it again. Use the same `ENCRYPTION_KEY`, or saved credentials can't be read.
+- Importing replaces everything, including accounts. What was there is saved first, as `backups/before-import-….zip` in the data folder. To undo an import, import that file. The newest three are kept.
+- ScoutOS checks the whole file and updates its database before it changes anything, then restarts itself. If something goes wrong, the earlier data is put back.
+- **Keep the ZIP as safe as a password.** Whoever has it can read your saved API keys.
+- Dry run is not carried over: the new copy uses its own setting, so that two copies never write to the same people. Addresses and ports stay as they are too.
+- Settings from `.env` arrive in a `.env` in the data folder. What you set for the container itself comes first. If that includes `ENCRYPTION_KEY`, the import asks you to remove it.
 
-See [updating](#download-install-and-update).
+**Backups.** The database is copied every day to `backups` in the data folder. `make backup` or **Settings, Backups** makes a copy now. To restore one, stop ScoutOS, delete `scoutos.db-wal` and `scoutos.db-shm` in the data folder, copy the backup over `scoutos.db`, and start it again. Use the same encryption key, or saved credentials can't be read.
+
+## Forgot your password
+
+Press **Forgot password?** on the sign-in page. ScoutOS writes `password-reset.txt` into its [data folder](#download-install-and-update), with your username and a code that works once, for 15 minutes. Enter it with a new password. Old passwords cannot be shown, because ScoutOS never stores them.
 
 ## Good to know
 

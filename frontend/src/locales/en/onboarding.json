@@ -3,6 +3,15 @@
   "username": "Username",
   "password": "Password",
   "passwordHelp": "At least 10 characters.",
+  "forgot": {
+    "link": "Forgot password?",
+    "title": "Set a new password",
+    "lead": "ScoutOS wrote a file named {file} into its data folder. It holds your username and a code that works once, for {minutes} minutes.",
+    "folder": "The data folder is", "docker": "On ZimaOS and CasaOS, that is /DATA/AppData/scoutos/data.", "desktop": "You can also choose Open data folder in the tray menu.",
+    "other": "The data folder is where ScoutOS keeps its database.",
+    "code": "Code from the file", "account": "Username", "accountHelp": "Leave empty for the account named in the file.", "password": "New password",
+    "submit": "Save and sign in", "again": "Write the file again", "sent": "The file is in the data folder", "back": "Back to sign in", "done": "Your new password is saved"
+  },
   "setupTitle": "Find creators worth paying",
   "setupLead": "ScoutOS searches YouTube, checks each channel and learns from every one you approve or reject. It runs on your server and keeps your data there.",
   "createOwner": "Create the owner account",

@@ -91,4 +91,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    """The environment first, then .env beside the program, then .env in the data folder, which an import can fill."""
+    settings = Settings()
+    own = settings.data_dir / ".env"
+    return Settings(_env_file=(own, ".env", "../.env")) if own.is_file() else settings

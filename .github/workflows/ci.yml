@@ -89,6 +89,13 @@ jobs:
           curl -fs http://localhost:8088/api/health
           sudo test -f /DATA/AppData/scoutos/data/.encryption_key
           docker exec scoutos cat /app/scoutos/repository.txt | grep -ix "$GITHUB_REPOSITORY"
+      - name: Export, import and reset a password in the container
+        run: |
+          started="$(docker inspect -f '{{.State.StartedAt}}' scoutos)"
+          python3 scripts/test_container.py http://localhost:8088 "sudo cat /DATA/AppData/scoutos/data/password-reset.txt"
+          # It restarted itself inside the container, so this does not depend on a restart policy.
+          [ "$started" = "$(docker inspect -f '{{.State.StartedAt}}' scoutos)" ]
+          sudo ls /DATA/AppData/scoutos/data/backups | grep '^before-import-'
       - name: Build a copy that was downloaded without Git
         run: |
           git archive --prefix=copy/ HEAD | tar -x -C ..

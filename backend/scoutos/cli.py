@@ -16,21 +16,27 @@ from .core.security import hash_password
 from .db.migrate import upgrade
 from .db.models import User
 from .db.session import Database
+from .main import create_app
 from .ops.backup import create_backup
+from .serving import run_once
 
 
-def serve(reload: bool = False) -> None:
+def serve(reload: bool = False) -> int:
     settings = get_settings()
-    uvicorn.run(
-        "scoutos.main:create_app",
-        factory=True,
-        host=settings.host,
-        port=settings.port,
-        reload=reload,
-        log_config=None,
-        access_log=False,
-        timeout_graceful_shutdown=5,  # open event streams must not block SIGTERM
-    )
+    if reload:  # for development. An import then needs a restart by hand
+        uvicorn.run(
+            "scoutos.main:create_app", factory=True, host=settings.host, port=settings.port, reload=True,
+            log_config=None, access_log=False, timeout_graceful_shutdown=5,
+        )  # fmt: skip
+        return 0
+    again = True
+    while again:
+        get_settings.cache_clear()
+        settings = get_settings()
+        server, again = run_once(create_app(settings), host=settings.host, port=settings.port)
+        if not server.started:
+            return 3
+    return 0
 
 
 def reset_password(username: str) -> int:
@@ -79,8 +85,7 @@ def main() -> int:
         return backup()
     if args.command == "reset-password":
         return reset_password(args.username)
-    serve(getattr(args, "reload", False))
-    return 0
+    return serve(getattr(args, "reload", False))
 
 
 if __name__ == "__main__":

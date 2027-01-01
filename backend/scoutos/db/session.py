@@ -49,9 +49,10 @@ class Database:
         finally:
             s.close()
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, wait: bool = True) -> None:
+        """Move the write-ahead log into the database file. Without `wait` it never holds up a reader or writer."""
         with self.engine.connect() as conn:
-            busy, _, _ = conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)")).one()
+            busy, _, _ = conn.execute(text(f"PRAGMA wal_checkpoint({'TRUNCATE' if wait else 'PASSIVE'})")).one()
         log.info("WAL checkpoint %s", "incomplete (readers active)" if busy else "complete")
 
     def close(self) -> None:

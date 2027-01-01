@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { Shell } from "../components/Shell";
+import { announceImport } from "../components/Transfer";
 import { Empty, LoadError, PageSkeleton, Toaster } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -73,6 +74,7 @@ function Pages() {
 }
 
 export function App() {
+  useEffect(announceImport, []);
   return (
     <QueryClientProvider client={client}>
       <BrowserRouter>

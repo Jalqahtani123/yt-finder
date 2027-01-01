@@ -38,8 +38,20 @@ def backup_path(ctx: AppContext, name: str) -> Path | None:
     return path if NAME.fullmatch(name) and path.is_file() else None
 
 
+def snapshot(ctx: AppContext, path: Path) -> None:
+    """A complete, checked copy of the live database in one file. Others can read and write meanwhile."""
+    with ctx.db.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("VACUUM INTO :path"), {"path": str(path)})
+    check = sqlite3.connect(path)
+    try:
+        if check.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise RuntimeError("The new backup failed its integrity check")
+    finally:
+        check.close()
+
+
 def create_backup(ctx: AppContext, now: datetime | None = None) -> dict[str, Any]:
-    """VACUUM INTO writes a compact copy; it is checked before it takes its final name."""
+    """It takes its final name only once it is complete and checked."""
     now, folder = now or utcnow(), ctx.settings.backup_dir
     folder.mkdir(parents=True, exist_ok=True)
     with suppress(OSError):  # some network shares do not support this
@@ -48,14 +60,7 @@ def create_backup(ctx: AppContext, now: datetime | None = None) -> dict[str, Any
     partial = final.with_suffix(".partial")
     partial.unlink(missing_ok=True)
     try:
-        with ctx.db.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            conn.execute(text("VACUUM INTO :path"), {"path": str(partial)})
-        check = sqlite3.connect(partial)
-        try:
-            if check.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                raise RuntimeError("The new backup failed its integrity check")
-        finally:
-            check.close()
+        snapshot(ctx, partial)
         partial.chmod(0o600)
         partial.replace(final)
     finally:

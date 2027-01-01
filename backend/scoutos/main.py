@@ -35,9 +35,11 @@ from .api import (
     system,
 )
 from .api import settings as settings_api
+from .api import transfer as transfer_api
 from .browser.manager import BrowserManager
 from .config import Settings, get_settings
 from .context import AppContext
+from .core import recovery
 from .db.migrate import pending, upgrade
 from .demo.seed import seed_demo
 from .discovery import fraud
@@ -48,6 +50,7 @@ from .integrations.dispatch import Dispatcher
 from .integrations.notify import Notifier
 from .logging_setup import configure_logging
 from .mcp.server import MCPGateway
+from .ops import transfer
 from .ops.backup import create_backup
 from .ops.scheduler import Scheduler
 from .ops.updates import Updates
@@ -75,6 +78,7 @@ ROUTERS = [
         scouting,
         settings_api,
         system,
+        transfer_api,
     )
 ]
 
@@ -111,11 +115,15 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # An import is put in place here, before the database is opened.
+        imported = None if ctx else transfer.finish(settings)
         context = ctx or AppContext.build(settings)
+        context.services.setdefault("last_import", imported)
         if pending(context.db):  # no copy, no change: an update must never be able to lose data
             log.info("This version changes the database, so a backup is made first")
             create_backup(context)
         upgrade(context.db)
+        recovery.expire(context)
         if settings.seed_demo_data:
             with context.db.session() as s:
                 seed_demo(s, context.crypto)

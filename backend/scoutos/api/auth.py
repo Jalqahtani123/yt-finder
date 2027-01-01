@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from ..core import recovery
 from ..core.activity import audit
 from ..core.clock import iso, utcnow
 from ..core.deps import AdminUser, AnyUser, Ctx, Db, user_from_cookie
@@ -43,6 +44,15 @@ class UserPatch(BaseModel):
     role: Role | None = None
     is_active: bool | None = None
     password: Password | None = None
+
+
+class ResetRequest(BaseModel):
+    username: str = Field("", max_length=60)
+
+
+class Reset(ResetRequest):
+    code: str = Field(max_length=60)
+    password: Password
 
 
 class PasswordChange(BaseModel):
@@ -127,6 +137,33 @@ def login(body: Credentials, request: Request, response: Response, ctx: Ctx, db:
         user.workspace_id = db.scalar(select(Workspace.id).order_by(Workspace.id))
     audit(db, user, "auth.login", "user", user.id, ip=ip)
     db.commit()
+    sign_in(ctx, response, user)
+    return user_out(user)
+
+
+@router.post("/reset/request", status_code=202)
+def request_reset(body: ResetRequest, request: Request, ctx: Ctx, db: Db) -> dict[str, Any]:
+    """Write a one-time code to the data folder. The answer is the same whether or not the account exists."""
+    try:
+        recovery.request(ctx, db, body.username, request.client.host if request.client else None)
+    except recovery.RecoveryError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"file": recovery.FILE, "folder": recovery.folder_hint(ctx), "minutes": recovery.MINUTES}
+
+
+@router.post("/reset")
+def reset_password(body: Reset, request: Request, response: Response, ctx: Ctx, db: Db) -> dict[str, Any]:
+    ip = request.client.host if request.client else "unknown"
+    key = f"{ip}|reset code"
+    if ctx.throttle.blocked(key):
+        raise HTTPException(429, "Too many attempts. Wait five minutes and try again.")
+    try:
+        user = recovery.reset(ctx, db, body.code, body.password, body.username, ip)
+    except recovery.RecoveryError as exc:
+        ctx.throttle.fail(key)
+        raise HTTPException(400, str(exc)) from exc
+    ctx.throttle.reset(key)
+    ctx.throttle.reset(f"{ip}|{user.username.lower()}")
     sign_in(ctx, response, user)
     return user_out(user)
 

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, CircleAlert, Download, Save } from "lucide-react";
 import { Badge, Button, Empty, LoadError, PageSkeleton, Panel } from "../../components/ui";
+import { ExportButton, ImportButton } from "../../components/Transfer";
 import { UpdatesPanel } from "../../components/Updates";
 import { api } from "../../lib/api";
 import { ago, dateTime } from "../../lib/format";
@@ -16,19 +17,27 @@ export function Backups() {
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   return (
-    <Panel flush title={t("settings.backups.title")} hint={t("settings.backups.hint", { days: data.retention_days })} actions={<Button size="sm" icon={<Save className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post("/backups"))}>{t("settings.backups.now")}</Button>}>
-      <p className="border-t border-line bg-warn-soft px-4 py-2.5 text-[13px]">{t("settings.backups.key")}</p>
-      <ul>
-        {data.items.map((item) => (
-          <li key={item.name} className="flex items-center gap-3 border-t border-line py-1.5 pr-2 pl-4 text-[13px]">
-            <span className="flex-1">{dateTime(item.created_at)}</span>
-            <span className="text-muted tabular-nums">{megabytes(item.size)}</span>
-            <a href={`/api/backups/${item.name}`} download aria-label={`${t("settings.backups.download")} ${item.name}`} className="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-sunken hover:text-ink"><Download className="size-4" /></a>
-          </li>
-        ))}
-      </ul>
-      {!data.items.length && <Empty title={t("settings.backups.empty")}>{t("settings.backups.emptyHelp")}</Empty>}
-    </Panel>
+    <>
+      <Panel title={t("settings.transfer.title")} hint={t("settings.transfer.hint")}>
+        <div className="flex flex-wrap gap-2">
+          <ExportButton />
+          <ImportButton />
+        </div>
+      </Panel>
+      <Panel flush title={t("settings.backups.title")} hint={t("settings.backups.hint", { days: data.retention_days })} actions={<Button size="sm" icon={<Save className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post("/backups"))}>{t("settings.backups.now")}</Button>}>
+        <p className="border-t border-line bg-warn-soft px-4 py-2.5 text-[13px]">{t("settings.backups.key")}</p>
+        <ul>
+          {data.items.map((item) => (
+            <li key={item.name} className="flex items-center gap-3 border-t border-line py-1.5 pr-2 pl-4 text-[13px]">
+              <span className="flex-1">{dateTime(item.created_at)}</span>
+              <span className="text-muted tabular-nums">{megabytes(item.size)}</span>
+              <a href={`/api/backups/${item.name}`} download aria-label={`${t("settings.backups.download")} ${item.name}`} className="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-sunken hover:text-ink"><Download className="size-4" /></a>
+            </li>
+          ))}
+        </ul>
+        {!data.items.length && <Empty title={t("settings.backups.empty")}>{t("settings.backups.emptyHelp")}</Empty>}
+      </Panel>
+    </>
   );
 }
 

@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, TextIO
 
 PORTS = range(8088, 8098)  # a steady address keeps browser bookmarks and sign-in redirects working
@@ -65,11 +66,11 @@ def lock(folder: Path, wait: float = WAIT_FOR_LOCK) -> TextIO:
             time.sleep(0.25)
 
 
-def listen():
-    """A socket only this computer can reach, on the usual port if it is free."""
+def listen(wanted: int | None = None):
+    """A socket only this computer can reach: on `wanted` again after an import, else on the usual port if it is free."""
     import socket
 
-    for port in (*PORTS, 0):
+    for port in (*([wanted] * 20 if wanted else []), *PORTS, 0):
         if port:
             with socket.socket() as probe:  # Windows lets two programs share a port, so ask before taking it
                 probe.settimeout(0.3)
@@ -86,6 +87,8 @@ def listen():
             return sock
         except OSError:
             sock.close()
+            if port == wanted:
+                time.sleep(0.25)  # the system may take a moment to let go of it
     raise RuntimeError("No free port")
 
 
@@ -142,62 +145,71 @@ def serve(incoming: TextIO, outgoing: TextIO) -> int:
         tell(event="error", message=f"ScoutOS cannot write to {data} ({exc.strerror}).")
         return 4
     log_file = data / "logs" / "scoutos.log"
-    try:
-        if not (data / ".env").exists():
-            (data / ".env").write_text(NOTE, encoding="utf-8")
-        clean_environment(data)
-        sock = listen()
-        port = sock.getsockname()[1]
-        settings = build_settings(data, port)
+    now = SimpleNamespace(server=None, context=None, closing=False)
+    finished = threading.Event()
 
-        import uvicorn
+    def follow() -> None:
+        with contextlib.suppress(OSError, ValueError):
+            for line in incoming:
+                with contextlib.suppress(ValueError, KeyError, TypeError, AttributeError):
+                    message = json.loads(line)
+                    if message["event"] == "update" and "updates" in now.context.services:
+                        now.context.services["updates"].report(
+                            str(message["state"]), message.get("percent"), str(message.get("message") or "")
+                        )
+        now.closing = True
+        # A server that is still starting has nothing to shut down yet, and uvicorn would skip tidying the database.
+        while not finished.wait(0.05):
+            if now.server and now.server.started:
+                now.server.should_exit = True
+
+    def begin(server: Any) -> None:
+        now.server = server
+
+    def started_from(port: int | None) -> tuple[int, bool]:
+        """Run the server until it stops. Returns its port and whether an import wants it to start again."""
         from starlette.middleware.trustedhost import TrustedHostMiddleware
 
         from scoutos.context import AppContext
         from scoutos.main import create_app
+        from scoutos.ops import transfer
+        from scoutos.serving import run_once
 
-        context = AppContext.build(settings)
+        sock = listen(port)
+        port = sock.getsockname()[1]
+        settings = build_settings(data, port)
+        imported = transfer.finish(settings)
+        if imported:
+            settings = build_settings(data, port)
+        context = now.context = AppContext.build(settings)
+        context.services["last_import"] = imported
         if os.environ.get("SCOUTOS_UPDATER") == "1":
             context.services["desktop_update"] = lambda: tell(event="install_update")
         app = create_app(settings, context)
         # A web page cannot point its own domain at this computer and talk to ScoutOS as if it were that site.
         names = {"127.0.0.1", "localhost", settings.public_base_url.split("://")[-1].split("/")[0].split(":")[0]}
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(names))
-        server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False, timeout_graceful_shutdown=5))
-    except Exception as exc:
+        # After an import this makes the window load the page again.
+        tell(event="listening", url=f"http://127.0.0.1:{port}")
+        server, again = run_once(app, sock, begin)
+        if not server.started:
+            raise RuntimeError("The server did not start")
+        return port, again
+
+    threading.Thread(target=follow, daemon=True, name="window").start()
+    try:
+        if not (data / ".env").exists():
+            (data / ".env").write_text(NOTE, encoding="utf-8")
+        clean_environment(data)
+        port, again = started_from(None)
+        while again and not now.closing:
+            port, again = started_from(port)
+    except (Exception, SystemExit) as exc:
         _note_crash(log_file)
         tell(event="error", message=f"ScoutOS could not start ({type(exc).__name__}). Details are in {log_file}")
         return 1
-
-    finished = threading.Event()
-
-    def follow() -> None:
-        with contextlib.suppress(OSError, ValueError):
-            for line in incoming:
-                with contextlib.suppress(ValueError, KeyError, TypeError):
-                    message = json.loads(line)
-                    if message["event"] == "update" and "updates" in context.services:
-                        context.services["updates"].report(
-                            str(message["state"]), message.get("percent"), str(message.get("message") or "")
-                        )
-        # Before it has started there is nothing to shut down yet, and uvicorn would skip tidying the database.
-        while not server.started and not finished.wait(0.05):
-            pass
-        server.should_exit = True
-
-    threading.Thread(target=follow, daemon=True, name="window").start()
-    tell(event="listening", url=f"http://127.0.0.1:{port}")
-    try:
-        server.run(sockets=[sock])
-    except SystemExit:
-        pass
-    except Exception:
-        _note_crash(log_file)
     finally:
         finished.set()
-    if not server.started:
-        tell(event="error", message=f"ScoutOS could not start. Details are in {log_file}")
-        return 1
     held.close()
     return 0
 

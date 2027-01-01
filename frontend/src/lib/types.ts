@@ -650,6 +650,16 @@ export interface UpdateStatus {
   progress: { state: "idle" | "backing_up" | "checking" | "downloading" | "installing" | "current" | "failed"; percent: number | null; message: string };
 }
 
+export interface ImportPreview {
+  token: string;
+  version: string;
+  created_at: string;
+  counts: Record<"accounts" | "workspaces" | "creators" | "results" | "plugins", number>;
+  secrets_readable: boolean;
+  updated: boolean;
+  dry_run: boolean;
+}
+
 export interface AuditEntry {
   id: number;
   actor: string;
