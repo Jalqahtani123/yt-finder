@@ -1,7 +1,7 @@
 name: Publish Docker image
-# A version tag publishes that version. "Run workflow" publishes what is on main now, as `latest`, without a release.
-on:
+# A version tag publishes that version. "Run workflow" publishes what is on main now, as `latest`, without a release.on:
   push:
+    branches: ["main"]
     tags: ["v*.*.*"]
   workflow_dispatch:
 concurrency:
@@ -36,7 +36,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
           # A plain version tag also moves `latest`.
       - uses: docker/build-push-action@v6
         with:
