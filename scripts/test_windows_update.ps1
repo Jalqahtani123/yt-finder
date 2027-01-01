@@ -27,7 +27,6 @@ npx tauri signer generate --ci -f -p test -w "$work\key" | Out-Null
 $updater = @{
     pubkey = (Get-Content "$work\key.pub" -Raw).Trim(); endpoints = @('http://127.0.0.1:8777/latest.json')
     dangerousInsecureTransportProtocol = $true
-    requireSignedVersion = $false # the "newer" version here is the same installer under another number
 }
 @{ bundle = @{ createUpdaterArtifacts = $true }; plugins = @{ updater = $updater } } | ConvertTo-Json -Depth 5 | Set-Content "$work\config.json"
 $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content "$work\key" -Raw).Trim()
@@ -38,8 +37,13 @@ Pop-Location
 
 $web = New-Item -ItemType Directory -Force "$work\web"
 $setup = Get-ChildItem desktop\src-tauri\target\release\bundle\nsis -Filter '*-setup.exe'
+# The newer version is the same installer, signed under a higher number. The app accepts only the number it was signed for.
 Copy-Item $setup.FullName "$web\setup.exe"
-$entry = @{ url = 'http://127.0.0.1:8777/setup.exe'; signature = (Get-Content "$($setup.FullName).sig" -Raw).Trim() }
+Push-Location desktop
+npx tauri signer sign --app-version 99.0.0 "$web\setup.exe" | Out-Null
+if ($LASTEXITCODE -ne 0) { Stop-Test 'signing failed' }
+Pop-Location
+$entry = @{ url = 'http://127.0.0.1:8777/setup.exe'; signature = (Get-Content "$web\setup.exe.sig" -Raw).Trim() }
 @{ version = '99.0.0'; platforms = @{ 'windows-x86_64' = $entry } } | ConvertTo-Json -Depth 5 | Set-Content "$web\latest.json"
 $server = Start-Process python "-m http.server 8777 --bind 127.0.0.1 --directory `"$web`"" -PassThru -WindowStyle Hidden
 
