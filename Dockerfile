@@ -6,7 +6,8 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 # Which repository this copy came from, so that Settings can look for updates there. Only owner/name leaves this stage.
-COPY frontend/package.json .git/confi[g] /origin/
+# The brackets make it optional: a downloaded copy has no .git folder.
+COPY frontend/package.json .gi[t]/confi[g] /origin/
 RUN sed -n 's#^[[:space:]]*url = .*github\.com[:/]\([^/]*/[^/]*\)$#\1#p' /origin/config 2>/dev/null \
   | head -n 1 | sed 's/\.git$//' > /repository.txt
 

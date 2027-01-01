@@ -75,7 +75,7 @@ It downloads a finished image, so that image has to exist first. Once, before th
 - **Build it on the server.** This needs nothing from `ghcr.io`, and no published image:
 
   ```sh
-  sudo docker build -t ghcr.io/<owner>/scoutos:latest https://github.com/<owner>/<repository>.git
+  sudo docker build --build-arg BUILDKIT_CONTEXT_KEEP_GIT_DIR=1 -t ghcr.io/<owner>/scoutos:latest https://github.com/<owner>/<repository>.git
   curl -fsSL https://raw.githubusercontent.com/<owner>/<repository>/main/docker-compose.zimaos.yml | sudo docker compose -f - up -d
   ```
 

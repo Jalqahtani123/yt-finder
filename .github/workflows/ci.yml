@@ -84,10 +84,15 @@ jobs:
       - name: Build from the address and run the ZimaOS file, as its comment says
         run: |
           docker compose down
-          docker build -t ghcr.io/jalqahtani123/scoutos:latest "https://github.com/$GITHUB_REPOSITORY.git#$GITHUB_SHA"
+          docker build --build-arg BUILDKIT_CONTEXT_KEEP_GIT_DIR=1 -t ghcr.io/jalqahtani123/scoutos:latest "https://github.com/$GITHUB_REPOSITORY.git#$GITHUB_SHA"
           docker compose -f - up -d --wait --wait-timeout 120 --pull never < docker-compose.zimaos.yml
           curl -fs http://localhost:8088/api/health
           sudo test -f /DATA/AppData/scoutos/data/.encryption_key
+          docker exec scoutos cat /app/scoutos/repository.txt | grep -ix "$GITHUB_REPOSITORY"
+      - name: Build a copy that was downloaded without Git
+        run: |
+          git archive --prefix=copy/ HEAD | tar -x -C ..
+          docker build -t scoutos:copy ../copy
   windows-scripts:
     # The PowerShell that comes with Windows is older than the one above. Docker is a stand-in here.
     runs-on: windows-latest
