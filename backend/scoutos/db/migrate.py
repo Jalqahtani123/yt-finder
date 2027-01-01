@@ -6,6 +6,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 
 from .session import Database
 
@@ -17,6 +19,13 @@ def alembic_config(url: str) -> Config:
     config.set_main_option("script_location", str(MIGRATIONS))
     config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     return config
+
+
+def pending(db: Database) -> bool:
+    """Whether a database with data in it is about to change shape. False for a new one."""
+    with db.engine.connect() as connection:
+        current = MigrationContext.configure(connection).get_current_heads()
+    return bool(current) and set(current) != set(ScriptDirectory(str(MIGRATIONS)).get_heads())
 
 
 def upgrade(db: Database) -> None:

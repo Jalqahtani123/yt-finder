@@ -21,6 +21,7 @@ from ..db.models import BrowserSession, Creator, Entity, Workspace
 from ..entities.ingest import fill_gaps
 from ..entities.schemas import EntityDraft, host_of
 from .cobrowse import Refusal
+from .install import download, on_this_computer
 from .policy import Policy, profile_url
 from .session import FINISHED, BrowserAgent
 
@@ -67,6 +68,7 @@ class BrowserManager:
         self.launch_args: list[str] = []
         self._playwright: Playwright | None = None
         self._lock = asyncio.Lock()
+        self._downloading = asyncio.Lock()
 
     def recover(self) -> None:
         """Sessions cut off by a restart cannot be resumed."""
@@ -85,7 +87,11 @@ class BrowserManager:
         """Browsers to try in order: the configured one, or Playwright's own ("") and then any on this system."""
         if configured := self.ctx.settings.browser_executable_path:
             return [configured]
-        return ["", *filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome")))]
+        return ["", *on_this_computer()]
+
+    async def _download(self) -> None:
+        async with self._downloading:  # two sessions must not fetch it twice. The second finds it done.
+            await download()
 
     def policy(self, workspace: Workspace, site: str = "") -> Policy:
         return Policy(self.ctx.settings.browser_extra_domains, demo=workspace.is_demo, site=site)
@@ -159,6 +165,7 @@ class BrowserManager:
                 dry_run=self.ctx.settings.dry_run or workspace.is_demo,
                 serve=serve,
                 launch_args=self.launch_args,
+                download=self._download if self.ctx.settings.desktop else None,
             )
             self.agents[session_id] = agent
         agent.task = asyncio.create_task(self._run(agent), name=f"browser-{session_id}")

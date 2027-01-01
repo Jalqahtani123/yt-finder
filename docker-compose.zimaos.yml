@@ -1,0 +1,49 @@
+# For ZimaOS and CasaOS: choose "Install a customized app", then Import, and paste or pick this file.
+# Those screens do not fill in variables, so every value here is a plain one. Change them in the app's settings.
+# With Docker Compose on any other computer, use docker-compose.yml.
+name: scoutos
+services:
+  scoutos:
+    image: ghcr.io/jalqahtani123/scoutos:latest
+    container_name: scoutos
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    ports:
+      - target: 8088
+        published: "8088"
+        protocol: tcp
+    volumes:
+      - /DATA/AppData/scoutos/data:/data
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8088"
+      DATA_DIR: /data
+      PUID: "1000"
+      PGID: "1000"
+      SCOUTOS_IMAGE: ghcr.io/jalqahtani123/scoutos:latest # so that Settings shows the right way to update
+    extra_hosts:
+      - host.docker.internal:host-gateway # reach Ollama on the same machine
+    x-casaos:
+      ports:
+        - container: "8088"
+          description:
+            en_us: Web app
+      volumes:
+        - container: /data
+          description:
+            en_us: Database, backups and screenshots
+x-casaos:
+  architectures: [amd64, arm64]
+  main: scoutos
+  category: Utilities
+  port_map: "8088"
+  scheme: http
+  index: /
+  title:
+    en_us: ScoutOS
+  tagline:
+    en_us: Find anything, review it, get in touch
+  description:
+    en_us: Self-hosted discovery of creators, places, businesses and more, with a live map, plugins and outreach.

@@ -37,7 +37,7 @@ from .api import settings as settings_api
 from .browser.manager import BrowserManager
 from .config import Settings, get_settings
 from .context import AppContext
-from .db.migrate import upgrade
+from .db.migrate import pending, upgrade
 from .demo.seed import seed_demo
 from .discovery import fraud
 from .discovery.agent import DiscoveryAgent
@@ -47,7 +47,9 @@ from .integrations.dispatch import Dispatcher
 from .integrations.notify import Notifier
 from .logging_setup import configure_logging
 from .mcp.server import MCPGateway
+from .ops.backup import create_backup
 from .ops.scheduler import Scheduler
+from .ops.updates import Updates
 from .outreach import sender
 from .plugins.service import PluginService
 
@@ -93,11 +95,14 @@ class _Raw:
 
 def create_app(settings: Settings | None = None, ctx: AppContext | None = None) -> FastAPI:
     settings = settings or (ctx.settings if ctx else get_settings())
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_file)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         context = ctx or AppContext.build(settings)
+        if pending(context.db):  # no copy, no change: an update must never be able to lose data
+            log.info("This version changes the database, so a backup is made first")
+            create_backup(context)
         upgrade(context.db)
         if settings.seed_demo_data:
             with context.db.session() as s:
@@ -110,6 +115,7 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         plugin_service = context.services["plugins"] = PluginService(context, context.plugin_web)
         plugin_service.recover()
         agent = context.services["agent"] = DiscoveryAgent(context)
+        context.services["updates"] = Updates(context)
         gateway = context.services["mcp"] = MCPGateway(context)
         dispatcher = context.services["dispatcher"] = Dispatcher()
         notifier = context.services["notifier"] = Notifier(context, dispatcher)

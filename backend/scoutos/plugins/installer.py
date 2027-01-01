@@ -190,7 +190,7 @@ class Installer:
         command += ["--branch", ref] if ref else []
         try:
             subprocess.run(
-                [*command, "--", url, str(folder / "raw")], check=True, capture_output=True, timeout=90,
+                [*command, "--", url, str(folder / "raw")], check=True, stdin=subprocess.DEVNULL, capture_output=True, timeout=90,
                 env=self._git_env(folder),
             )  # fmt: skip
         except FileNotFoundError as exc:
@@ -207,7 +207,16 @@ class Installer:
     def _git_env(home: Path) -> dict[str, str]:
         import os
 
-        keep = ("PATH", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "GIT_SSL_CAINFO")
+        keep = (
+            "PATH",
+            "SYSTEMROOT",
+            "HTTPS_PROXY",
+            "https_proxy",
+            "NO_PROXY",
+            "no_proxy",
+            "SSL_CERT_FILE",
+            "GIT_SSL_CAINFO",
+        )
         env = {k: v for k, v in os.environ.items() if k in keep}
         return env | {"HOME": str(home), "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8"}
 

@@ -102,6 +102,14 @@ def read_state(ctx: AppContext, state: str, user_id: int, provider: str) -> dict
     return data
 
 
+def starter(ctx: AppContext, state: str) -> int | None:
+    """The user a sign-in state was made for, if it is genuine and recent."""
+    try:
+        return int(json.loads(ctx.crypto.decrypt(state, ttl=STATE_TTL))["u"])
+    except (DecryptionError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _token_request(ctx: AppContext, provider: str, credentials: dict[str, Any], form: dict[str, str]) -> dict[str, Any]:
     url = ENDPOINTS[provider].token.replace("{tenant}", _tenant(credentials))
     body = {"client_id": credentials["client_id"], "client_secret": credentials["client_secret"], **form}

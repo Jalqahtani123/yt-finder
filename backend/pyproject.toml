@@ -29,6 +29,9 @@ dependencies = [
 scoutos = "scoutos.cli:main"
 
 [dependency-groups]
+desktop = [
+    "pyinstaller>=6.11",
+]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8"]
 
 [build-system]
@@ -41,6 +44,7 @@ artifacts = ["scoutos/static/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 asyncio_mode = "auto"
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning"]

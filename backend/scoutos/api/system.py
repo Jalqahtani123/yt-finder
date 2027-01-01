@@ -12,6 +12,7 @@ from ..db.models import AuditLog
 from ..ops.backup import backup_path, backups, create_backup
 from ..ops.digest import build
 from ..ops.health import diagnostics, health
+from ..ops.updates import UpdateError, Updates
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -49,6 +50,33 @@ def download_backup(name: str, c: Admin) -> FileResponse:
     c.audit("backup.download", "backup", name)
     c.db.commit()
     return FileResponse(path, media_type="application/vnd.sqlite3", filename=name)
+
+
+def _updates(c: Any) -> Updates:
+    return c.ctx.services["updates"]
+
+
+@router.get("/updates")
+def update_status(c: Viewer) -> dict[str, Any]:
+    return _updates(c).status()
+
+
+@router.post("/updates/check")
+def check_for_updates(c: Admin) -> dict[str, Any]:
+    _updates(c).check()
+    return _updates(c).status()
+
+
+@router.post("/updates/install", status_code=202)
+def install_update(c: Admin) -> dict[str, Any]:
+    """Desktop app only. Makes a backup, then the app replaces its program files and starts again."""
+    c.audit("update.install")
+    c.db.commit()
+    try:
+        _updates(c).install()
+    except UpdateError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return _updates(c).status()
 
 
 @router.get("/audit")

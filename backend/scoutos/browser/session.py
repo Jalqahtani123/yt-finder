@@ -23,6 +23,7 @@ from ..llm.base import LLMError, LLMProvider, LLMRequest, complete_json
 from ..youtube.contacts import Contacts, parse_contacts
 from . import cobrowse
 from .cobrowse import VIEWPORT, Point, Refusal, centre, to_viewport
+from .install import DownloadFailed
 from .policy import PLATFORMS, RESOLVER_RULES, Policy, unwrap
 
 log = logging.getLogger(__name__)
@@ -116,6 +117,7 @@ class BrowserAgent:
         own_site: str = "",
         keep_open: bool = False,
         dry_run: bool = True,
+        download: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.id, self.start_url, self.policy, self.folder = session_id, start_url, policy, folder
         self._save, self._llm, self._serve = save, llm, serve
@@ -127,7 +129,7 @@ class BrowserAgent:
         self.last_frame: bytes | None = None
         self.page: Page | None = None
         self.cursor: dict[str, Any] = {"type": "cursor", "x": 640.0, "y": 400.0, "action": "thinking", "seq": 0}
-        self._keep_open, self._dry_run = keep_open, dry_run
+        self._keep_open, self._dry_run, self._download = keep_open, dry_run, download
         self._wake = asyncio.Event()  # something changed: a control was used or a request arrived
         self._log = asyncio.Lock()
         self._asks: deque[tuple[str, list[Point]]] = deque()
@@ -415,15 +417,26 @@ class BrowserAgent:
     # Browser ------------------------------------------------------------------------
 
     async def _launch(self, playwright: Playwright, executables: list[str]) -> Browser:
-        """Only a missing browser moves on to the next one. Playwright alone knows which of its builds it will use."""
+        """Playwright's own browser, then any on this computer, then a download where that is allowed.
+
+        Playwright alone knows which of its builds it will use, so it is asked rather than the disk. If that build is
+        there but fails, the failure is real and is shown.
+        """
         args = [f"--host-resolver-rules={RESOLVER_RULES}", "--disable-dev-shm-usage", *self._launch_args]
-        for path in executables[:-1]:
+        problem: PlaywrightError | None = None
+        for path in executables:
             try:
                 return await playwright.chromium.launch(executable_path=path or None, args=args)
             except PlaywrightError as exc:
-                if MISSING not in str(exc):
+                if not path and MISSING not in str(exc):
                     raise
-        return await playwright.chromium.launch(executable_path=executables[-1] or None, args=args)
+                problem = exc
+        if not self._download or "" not in executables:
+            assert problem
+            raise problem
+        await self.think("look", "Downloading a browser for ScoutOS. This happens once and takes a minute or two")
+        await self._download()
+        return await playwright.chromium.launch(executable_path=None, args=args)
 
     async def run(self, playwright: Playwright, executables: list[str]) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -447,6 +460,9 @@ class BrowserAgent:
             await self._finish("done")
         except (Stopped, asyncio.CancelledError):
             await self._finish("stopped")
+        except DownloadFailed as exc:
+            self.error = str(exc)
+            await self._finish("failed")
         except PlaywrightError as exc:
             reason = str(exc).splitlines()[0][:300]
             self.error = (

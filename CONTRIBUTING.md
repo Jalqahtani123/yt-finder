@@ -25,6 +25,7 @@ Choose "Explore the demo" on first start. It needs no keys and never contacts an
 | `backend/scoutos/presets` | One JSON file per niche. Adding a niche needs no code. |
 | `frontend/src/pages` | One file or folder per view |
 | `frontend/src/locales` | All interface text |
+| `desktop`, `backend/scoutos_sidecar.py` | The desktop app: a window, and the server packaged for it |
 
 ## Rules that matter
 

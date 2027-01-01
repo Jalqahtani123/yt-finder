@@ -27,13 +27,17 @@ backup: ## Back up the database, in Docker if it is running there
 	  docker compose exec scoutos /entrypoint.sh python -m scoutos.cli backup; \
 	else cd backend && ../.venv/bin/python -m scoutos.cli backup; fi
 
-update: backup ## Back up, get the newest version and restart
-	@if [ -n "$$SCOUTOS_IMAGE" ] || grep -qs '^SCOUTOS_IMAGE=.' .env; then docker compose pull; \
-	else git pull --ff-only && docker compose build --pull; fi
-	docker compose up -d
+update: ## Get the newest version, back up and restart
+	./update.sh
+
+desktop: ## Build the desktop installers for this computer's system
+	cd frontend && npm ci && npm run build
+	cd backend && UV_PROJECT_ENVIRONMENT=../.venv uv run --frozen --group desktop pyinstaller --noconfirm \
+	  --distpath ../desktop/src-tauri/binaries scoutos_sidecar.spec
+	cd desktop && npm ci && npx tauri build
 
 hooks: ## Check for secrets before every commit
 	@printf '#!/bin/sh\nexec python3 scripts/check_secrets.py --staged\n' > .git/hooks/pre-commit
 	@chmod +x .git/hooks/pre-commit && echo "Pre-commit check installed."
 
-.PHONY: help setup dev test build backup update hooks
+.PHONY: help setup dev test build backup update desktop hooks

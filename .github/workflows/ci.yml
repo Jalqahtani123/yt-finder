@@ -44,3 +44,65 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check the scripts and Compose files
+        run: |
+          shellcheck ./*.sh scripts/*.sh docker/entrypoint.sh
+          docker compose config --quiet
+          docker compose -f docker-compose.zimaos.yml config --quiet
+      - name: Install
+        run: |
+          ./install.sh
+          curl -fs http://localhost:8088/api/health
+          docker compose exec -T scoutos cat /app/scoutos/repository.txt | grep -qix "$GITHUB_REPOSITORY"
+          # Nothing of the desktop app belongs in the image.
+          docker compose exec -T scoutos sh -c '[ ! -e /app/desktop ] && [ ! -e /app/scoutos_sidecar.py ] && [ ! -e /venv/bin/pyinstaller ]'
+      - name: Update from Git, keeping the data
+        env:
+          SCOUTOS_DATA: ${{ github.workspace }}/data
+        run: |
+          key="$(sudo sha256sum data/.encryption_key)"
+          git switch -C main && git clone --quiet . ../copy
+          git -c user.name=ci -c user.email=ci@example.com commit --quiet --allow-empty -m "a newer version"
+          cd ../copy && ./update.sh
+          [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]
+          curl -fs http://localhost:8088/api/health
+          [ "$key" = "$(sudo sha256sum "$SCOUTOS_DATA/.encryption_key" | sed "s#$SCOUTOS_DATA#data#")" ]
+          sudo ls "$SCOUTOS_DATA/backups" | grep '\.db$'
+          pwsh ./install.ps1
+          pwsh ./update.ps1
+          [ "$(sudo ls "$SCOUTOS_DATA/backups" | grep -c '\.db$')" -ge 2 ]
+      - name: Run the ZimaOS file
+        run: |
+          docker compose down
+          docker tag scoutos:latest ghcr.io/jalqahtani123/scoutos:latest
+          docker compose -f docker-compose.zimaos.yml up -d --wait --wait-timeout 120 --pull never
+          curl -fs http://localhost:8088/api/health
+          sudo test -f /DATA/AppData/scoutos/data/.encryption_key
+  windows-scripts:
+    # The PowerShell that comes with Windows is older than the one above. Docker is a stand-in here.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          $tools = New-Item -ItemType Directory "$env:RUNNER_TEMP\tools"
+          Set-Content "$tools\docker.cmd" '@echo %* >> "%RUNNER_TEMP%\log.txt"', '@echo progress 1>&2', '@echo %* | findstr /c:" ps " >nul && echo abc', '@exit /b 0'
+          $env:PATH = "$tools;$env:PATH"
+          git switch -c work --track "origin/$env:GITHUB_REF_NAME"
+          powershell -ExecutionPolicy Bypass -File install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -ExecutionPolicy Bypass -File update.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $log = Get-Content "$env:RUNNER_TEMP\log.txt"
+          $log
+          foreach ($part in 'up -d --build', 'build --pull', 'scoutos.cli backup') {
+            if (-not ($log -match $part)) { Write-Error "Docker was not asked for: $part" }
+          }

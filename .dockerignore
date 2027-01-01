@@ -4,6 +4,7 @@
 !backend/scoutos
 !frontend
 !docker/entrypoint.sh
+!.git/config
 **/__pycache__
 **/node_modules
 backend/scoutos/static

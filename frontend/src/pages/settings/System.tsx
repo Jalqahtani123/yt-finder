@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, CircleAlert, Download, Save } from "lucide-react";
 import { Badge, Button, Empty, LoadError, PageSkeleton, Panel } from "../../components/ui";
+import { UpdatesPanel } from "../../components/Updates";
 import { api } from "../../lib/api";
 import { ago, dateTime } from "../../lib/format";
 import { t, tCode } from "../../lib/i18n";
@@ -61,6 +62,7 @@ export function Health() {
           ))}
         </dl>
       </Panel>
+      <UpdatesPanel />
       <div className="grid gap-4 md:grid-cols-2">
         <Panel title={t("settings.health.jobs")}>
           <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px]">

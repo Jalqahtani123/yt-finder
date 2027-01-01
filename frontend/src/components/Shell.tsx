@@ -13,6 +13,7 @@ import { toastError } from "../lib/toast";
 import { CommandPalette } from "./CommandPalette";
 import { Mark } from "./Logo";
 import { Badge, IconButton, Kbd } from "./ui";
+import { UpdateBanner } from "./Updates";
 
 function WorkspaceSwitcher() {
   const { data } = useWorkspaces();
@@ -159,6 +160,7 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </div>
       </header>
+      <UpdateBanner />
       <main id="main" className="mx-auto max-w-7xl px-3 pt-5 pb-24 sm:px-5 lg:pb-10">
         {children}
       </main>

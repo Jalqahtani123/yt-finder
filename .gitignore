@@ -31,6 +31,7 @@ MANIFEST
 #   before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
+!backend/scoutos_sidecar.spec
 
 # Installer logs
 pip-log.txt
@@ -226,6 +227,7 @@ __marimo__/
 /data/
 backend/data/
 backend/scoutos/static/
+backend/scoutos/repository.txt
 *.db
 *.db-shm
 *.db-wal

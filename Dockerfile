@@ -5,6 +5,10 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
+# Which repository this copy came from, so that Settings can look for updates there. Only owner/name leaves this stage.
+COPY frontend/package.json .git/confi[g] /origin/
+RUN sed -n 's#^[[:space:]]*url = .*github\.com[:/]\([^/]*/[^/]*\)$#\1#p' /origin/config 2>/dev/null \
+  | head -n 1 | sed 's/\.git$//' > /repository.txt
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONUNBUFFERED=1 \
@@ -26,6 +30,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY backend/scoutos ./scoutos
 COPY --from=web /src/backend/scoutos/static ./scoutos/static
+COPY --from=web /repository.txt ./scoutos/repository.txt
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
 VOLUME /data
 EXPOSE 8088

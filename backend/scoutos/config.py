@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     log_level: str = "INFO"
     data_dir: Path = Path("./data")
+    log_file: Path | None = None  # as well as standard error
+    desktop: bool = False  # set by the desktop app, never by hand
     encryption_key: str = ""
 
     # Master switches
@@ -62,6 +64,8 @@ class Settings(BaseSettings):
     # Operations
     alert_score_threshold: int = 85
     backup_retention_days: int = 14
+    update_check: bool = True  # asks GitHub for the newest version, at most twice a day
+    update_repository: str = Field("", pattern=r"^([\w.-]+/[\w.-]+)?$")  # normally known from the build
 
     @field_validator("public_base_url")
     @classmethod

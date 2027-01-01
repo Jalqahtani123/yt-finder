@@ -151,7 +151,7 @@ function Row({ item, onOpen }: { item: IntegrationItem; onOpen: () => void }) {
 }
 
 export default function Integrations() {
-  const { data, error, refetch } = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<IntegrationItem[]>("/integrations") });
+  const { data, error, refetch } = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<IntegrationItem[]>("/integrations"), refetchOnWindowFocus: true });
   const isAdmin = useCan("ADMIN");
   const [params, setParams] = useSearchParams();
   const open = data?.find((item) => item.id === params.get("open"));

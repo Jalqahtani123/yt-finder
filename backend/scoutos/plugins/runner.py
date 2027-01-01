@@ -28,9 +28,25 @@ class PluginFailure(RuntimeError):
     """The plugin stopped. The message is safe to show."""
 
 
+WINDOWS = sys.platform == "win32"
+FROZEN = getattr(sys, "frozen", False)  # one packaged program, which also starts plugins
+
+
+def _environment() -> dict[str, str]:
+    """Never the server's own environment, which can hold keys."""
+    if WINDOWS:
+        root = os.environ.get("SYSTEMROOT", r"C:\Windows")
+        env = {"SYSTEMROOT": root, "PATH": rf"{root}\System32"}
+    else:
+        env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    # Without these the packaged program would unpack itself again for every plugin.
+    return env | ({k: v for k, v in os.environ.items() if k.startswith("_PYI_")} if FROZEN else {})
+
+
 def _spawn(folder: str, module: str, shared: Path | None) -> subprocess.Popen[str]:
-    command = [sys.executable, "-I", "-S", "-B", str(RUNTIME / "bootstrap.py"), folder, module]
-    return subprocess.Popen(
+    host = [sys.executable, "--plugin"] if FROZEN else [sys.executable, "-I", "-S", "-B", str(RUNTIME / "bootstrap.py")]
+    command = [*host, folder, module]
+    process = subprocess.Popen(
         [*command, str(shared)] if shared else command,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -39,14 +55,20 @@ def _spawn(folder: str, module: str, shared: Path | None) -> subprocess.Popen[st
         encoding="utf-8",
         errors="replace",
         cwd=folder if folder != "-" else None,
-        env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},  # never the server's environment, which can hold keys
+        env=_environment(),
         start_new_session=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
+    if WINDOWS:  # before it gets a request, so before any plugin code runs
+        from . import winjob
+
+        winjob.confine(process, alone=FROZEN)
+    return process
 
 
 def _kill(process: subprocess.Popen[str]) -> None:
     with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, signal.SIGKILL)
+        process.kill() if WINDOWS else os.killpg(process.pid, signal.SIGKILL)
     with contextlib.suppress(subprocess.TimeoutExpired):
         process.wait(3)
 

@@ -4,7 +4,7 @@
   "sections": {
     "workspace": "Workspace", "campaigns": "Campaigns", "competitors": "Competitors", "network": "Creator network",
     "blacklist": "Fraud shield", "budget": "Budget", "tracking": "Tracking", "dnc": "Do not contact",
-    "features": "Features", "alerts": "Alerts", "team": "People", "backups": "Backups", "health": "Health", "audit": "Audit log"
+    "features": "Features", "alerts": "Alerts", "team": "People", "backups": "Backups", "health": "Health and updates", "audit": "Audit log"
   },
   "profile": {
     "offer": "What you promote", "offerHint": "Used in every pitch and brief.",
@@ -61,6 +61,14 @@
     "jobs": "Last runs", "noJobs": "Nothing has run yet.",
     "jobNames": { "send": "Sending emails", "inbox": "Checking for replies", "guard": "Checking sponsored videos", "traits": "Learning from promos", "digest": "Weekly digest", "backup": "Backup", "cleanup": "Clean-up" },
     "switches": "Switches", "on": "On", "off": "Off"
+  },
+  "updates": {
+    "title": "Updates", "version": "You have version {version}.", "newest": "This is the newest version.", "available": "Version {version} is available.",
+    "unreleased": "No version has been published yet.", "checked": "Checked {when}", "check": "Check for updates", "notes": "What is new", "install": "Update and restart",
+    "download": "Download the installer", "safe": "Your data, settings, plugins and encryption key stay where they are. A backup is made before the database changes.",
+    "command": "To update, run this in the ScoutOS folder:", "commandImage": "To update, run one of these in the ScoutOS folder:", "windows": "On Windows, use .\\update.ps1 instead of ./update.sh.",
+    "banner": "ScoutOS {version} is available.", "see": "See how to update", "hide": "Hide until the next version",
+    "progress": { "backing_up": "Making a backup", "checking": "Checking the update", "downloading": "Downloading", "installing": "Installing. ScoutOS opens again by itself", "current": "You already have the newest version" }
   },
   "audit": { "title": "Audit log", "hint": "Who changed what, newest first.", "empty": "Nothing recorded yet", "more": "Show older" },
   "features": {

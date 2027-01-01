@@ -636,6 +636,20 @@ export interface Diagnostics {
   switches: Record<string, boolean>;
 }
 
+export interface UpdateStatus {
+  current: string;
+  latest: string;
+  available: boolean;
+  url: string;
+  published_at: string | null;
+  checked_at: string | null;
+  error: string;
+  method: "desktop" | "image" | "docker" | "source";
+  commands: string[];
+  can_install: boolean;
+  progress: { state: "idle" | "backing_up" | "checking" | "downloading" | "installing" | "current" | "failed"; percent: number | null; message: string };
+}
+
 export interface AuditEntry {
   id: number;
   actor: string;

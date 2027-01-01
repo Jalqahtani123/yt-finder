@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; --page: #f6f7f7; --ink: #14181a; --muted: #5d666a; }
+@media (prefers-color-scheme: dark) { :root { --page: #0e1113; --ink: #eef1f2; --muted: #98a2a7; } }
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 6px; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; text-align: center; cursor: default; user-select: none; }
+h1 { margin: 14px 0 0; font-size: 24px; letter-spacing: -0.01em; }
+p { margin: 0; max-width: 30rem; padding: 0 24px; color: var(--muted); }
+.failed p { color: var(--ink); user-select: text; }
+.wave { animation: pulse 1.6s ease-in-out infinite; }
+.late { animation-delay: 0.25s; }
+.failed .wave { animation: none; }
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .wave { animation: none; } }

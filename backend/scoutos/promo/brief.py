@@ -145,6 +145,7 @@ _FONTS = (
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
     ),
 )
+_FONTS += ((r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\arialbd.ttf"),)
 _ASCII = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'", "\u2013": "-", "\u2026": "..."})
 
 

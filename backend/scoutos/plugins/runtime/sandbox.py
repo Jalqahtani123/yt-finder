@@ -12,8 +12,12 @@ from __future__ import annotations
 
 import ctypes
 import os
-import resource
 import sys
+
+try:
+    import resource
+except ImportError:  # Windows, where the runner sets limits from outside
+    resource = None
 
 FS_READ = (1 << 2) | (1 << 3)  # read files, list folders
 FILE_READ = 1 << 2
@@ -28,6 +32,8 @@ _BLOCKED = (
 
 
 def limits(cpu_seconds: int) -> None:
+    if resource is None:
+        return
     for name, value in (
         ("RLIMIT_CORE", 0),
         ("RLIMIT_FSIZE", 0),
@@ -56,6 +62,8 @@ class _PathRule(ctypes.Structure):
 
 def landlock(readable: list[str]) -> int:
     """Allow reading below `readable` and nothing else. Returns the kernel's Landlock version, 0 if unavailable."""
+    if not sys.platform.startswith("linux"):
+        return 0
     try:
         libc = ctypes.CDLL(None, use_errno=True)
         version = libc.syscall(_CREATE, None, ctypes.c_size_t(0), ctypes.c_uint32(1))
@@ -89,7 +97,8 @@ def landlock(readable: list[str]) -> int:
 
 
 def audit(readable: list[str]) -> None:
-    roots = tuple(os.path.realpath(p) for p in readable)
+    real_path = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
+    roots = tuple(real_path(p) for p in readable)
 
     def hook(event: str, args: tuple) -> None:
         if event == "open":
@@ -100,7 +109,7 @@ def audit(readable: list[str]) -> None:
             if isinstance(path, bytes):
                 path = os.fsdecode(path)
             if isinstance(path, str):
-                real = os.path.realpath(path)
+                real = real_path(path)
                 if not any(real == root or real.startswith(root + os.sep) for root in roots):
                     raise PermissionError("Plugins can only read their own folder")
         elif event.startswith(_BLOCKED):
@@ -112,6 +121,10 @@ def audit(readable: list[str]) -> None:
 def engage(folders: list[str], cpu_seconds: int) -> int:
     system = [p for p in (os.path.dirname(os.__file__), "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/share/zoneinfo",
                           "/etc/localtime", "/dev/null", "/dev/urandom", "/etc/ld.so.cache") if os.path.exists(p)]  # fmt: skip
+    if getattr(sys, "frozen", False):  # the packaged program reads its own modules from these. They hold no user data.
+        system += [sys._MEIPASS, sys.executable]
+    elif sys.platform == "win32":
+        system.append(sys.base_prefix)
     limits(cpu_seconds)
     level = landlock([*folders, *system])
     audit([*folders, *system])

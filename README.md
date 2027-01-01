@@ -2,7 +2,7 @@
 
 Self-hosted software that finds things, scores them, learns from your decisions and helps you get in touch. Find video creators, cafes and venues on a map, local businesses, websites, products, or anything a plugin can look up.
 
-Everything runs on your machine, in one container with one SQLite database.
+Everything runs on your machine, with one SQLite database. Use it as a [desktop app](#desktop-app) or in [Docker](#docker).
 
 - **Finds anything.** Creators on YouTube, Twitch, Kick and TikTok. Places anywhere in the world, from OpenStreetMap. Websites, spreadsheets, and whatever you add with a [plugin](#build-a-plugin-in-5-minutes).
 - **Shows it on a live map.** Draw a circle, run a finder, and watch pins drop in as each result is scored.
@@ -11,25 +11,63 @@ Everything runs on your machine, in one container with one SQLite database.
 - **Reaches out** with drafts you approve, follow-ups that stop on a reply, and price advice.
 - **Works with AI agents.** Every finder is an [MCP](https://modelcontextprotocol.io) tool, and ScoutOS can use tools from other MCP servers.
 
-## Start
+## Download, install and update
+
+| | Best for | Install | Update |
+| --- | --- | --- | --- |
+| **Windows app** | Windows 10 and 11 | Get the file ending in `-setup.exe` from [Releases](../../releases/latest) and open it. There is an `.msi` too. | **Settings, Health and updates** |
+| **Linux app** | Ubuntu 22.04, Debian 12 or newer, and similar | Get the `.AppImage` from [Releases](../../releases/latest), allow it to run, and open it. Or install the `.deb`. | The same |
+| **Docker** | Servers, macOS, sharing with a team | `./install.sh` or, on Windows, `.\install.ps1` | `./update.sh` or `.\update.ps1` |
+| **ZimaOS, CasaOS** | Home servers | Import [`docker-compose.zimaos.yml`](docker-compose.zimaos.yml) | See [below](#zimaos-and-casaos) |
+
+Then create the admin account and choose **Explore the demo**, or set up your own workspace. No API key is needed to start.
+
+**Updates never touch your data.** They replace the program only. Your database, settings, `.env`, plugins, backups and encryption key stay where they are. The app and the update scripts make a backup first. Every version also makes one before it changes the database. ScoutOS looks for a new version on GitHub twice a day. Set `UPDATE_CHECK=false` to stop that.
+
+| | Your data is in |
+| --- | --- |
+| Windows app | `%APPDATA%\ScoutOS` |
+| Linux app | `~/.local/share/scoutos` |
+| Docker | `./data`, or `SCOUTOS_DATA` from `.env` |
+| ZimaOS, CasaOS | `/DATA/AppData/scoutos/data` |
+
+> **Copy `.encryption_key` from that folder to a safe place.** Without it, saved API keys and passwords cannot be read again, not even from a backup.
+
+### Desktop app
+
+Nothing else needs to be installed. ScoutOS answers only to your own computer, and stops when you close the window. To keep finders running, turn on **Keep running when the window is closed** in the tray icon's menu. The live browser uses your Chrome, Chromium or Edge, or downloads a small browser the first time.
+
+To change a setting such as `DRY_RUN`, choose **Open data folder** in the tray menu, edit `.env` there, and start ScoutOS again.
+
+The installers are not signed with a paid certificate, so Windows may warn about an unknown publisher. Choose **More info, Run anyway**, and check the file against `SHA256SUMS.txt` if you want to be sure. Updates inside the app are always checked against the project's own signature.
+
+### Docker
 
 ```sh
 git clone https://github.com/<owner>/<repository>.git scoutos && cd scoutos
-docker compose up -d --build
+./install.sh
 ```
 
-Open <http://localhost:8088>, create the admin account and choose **Explore the demo** or set up your own workspace. No API key is needed to start.
+It builds ScoutOS, starts it and prints the address, normally <http://localhost:8088>. `docker compose up -d --build` does the same without the checks.
 
-Or run the published image, with no files to download:
+To use the published image instead of building, put `SCOUTOS_IMAGE=ghcr.io/<owner>/scoutos:latest` in `.env`. Or run it with no files at all:
 
 ```sh
 docker run -d --name scoutos --init --restart unless-stopped \
   -p 8088:8088 -v scoutos-data:/data ghcr.io/<owner>/scoutos:latest
 ```
 
-To use the published image with Compose, put `SCOUTOS_IMAGE=ghcr.io/<owner>/scoutos:latest` in `.env`.
+`./update.sh` gets the new version, backs up the database and restarts. If you changed a file that the update changes too, it stops and leaves everything as it was.
 
-**ZimaOS and CasaOS:** choose *Install a customized app*, import [`docker-compose.yml`](docker-compose.yml), and set the image to the published one and the data folder to something like `/DATA/AppData/scoutos`.
+### ZimaOS and CasaOS
+
+Choose **Install a customized app, Import** and pick [`docker-compose.zimaos.yml`](docker-compose.zimaos.yml). The normal Compose file does not work there, because those screens do not fill in values like `${SCOUTOS_DATA:-./data}`.
+
+To update, open the app's settings and install it again with the same values, or use a terminal:
+
+```sh
+cd /var/lib/casaos/apps/scoutos && sudo docker compose pull && sudo docker compose up -d
+```
 
 ## Find something
 
@@ -123,6 +161,7 @@ Copy [`.env.example`](.env.example) to `.env`. Every value is optional.
 | `WEB_CONTACT` | | Added to plugin requests, so map services can reach you |
 | `MAP_TILE_URL` | OpenStreetMap | Any tile server you may use |
 | `BACKUP_RETENTION_DAYS` | `14` | How long daily backups are kept |
+| `UPDATE_CHECK` | `true` | Looks for a new version on GitHub |
 
 Use HTTPS or a VPN if anyone outside your network can reach it. Browsers also need HTTPS to install ScoutOS as a phone app. See [SECURITY.md](SECURITY.md).
 
@@ -151,7 +190,7 @@ A backup is written every day to `/data/backups`. `make backup` or **Settings, B
 
 To restore: stop ScoutOS, delete `scoutos.db-wal` and `scoutos.db-shm` in the data folder, copy a backup over `scoutos.db`, and start it again. Use the same `ENCRYPTION_KEY`, or saved credentials can't be read.
 
-`make update` backs up, gets the newest version and restarts.
+See [updating](#download-install-and-update).
 
 ## Good to know
 
@@ -190,11 +229,12 @@ flowchart LR
 | Creator search, checks and learning | `backend/scoutos/discovery`, `agents`, `learning` |
 | Outreach, briefs and tracking | `backend/scoutos/outreach`, `promo` |
 | Web app | `frontend/src` |
+| Desktop window, and the server packaged for it | `desktop`, `backend/scoutos_sidecar.py` |
 
 Creators keep their own detailed table. A read-only database view lists them together with every other result.
 
 ## Develop
 
-`make setup`, then `make dev`. The API reference is at `/docs`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+`make setup`, then `make dev`. The API reference is at `/docs`. See [CONTRIBUTING.md](CONTRIBUTING.md), and [RELEASING.md](docs/RELEASING.md) for the installers.
 
 Built with Python 3.12, FastAPI, SQLAlchemy, SQLite, React, Tailwind CSS, Leaflet and Playwright. [MIT licence](LICENSE).
