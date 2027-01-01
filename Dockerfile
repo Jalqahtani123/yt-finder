@@ -20,9 +20,9 @@ ENV PYTHONUNBUFFERED=1 \
     HOME=/tmp \
     DATA_DIR=/data
 WORKDIR /app
-COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project --no-cache
+RUN --mount=from=ghcr.io/astral-sh/uv:0.8,source=/uv,target=/bin/uv \
+  uv sync --frozen --no-dev --no-install-project --no-cache
 # DejaVu is for PDF briefs, Git for installing plugins, libatomic for Playwright, Chromium for the live browser.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fonts-dejavu-core git libatomic1 \

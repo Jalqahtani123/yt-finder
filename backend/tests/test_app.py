@@ -143,3 +143,19 @@ def test_engine_cycle_saves_scored_creators_and_deduplicates(tmp_path):
 
     assert Pipeline(ctx, workspace, DemoSource(workspace)).evaluate_ids(ids).new == 0
     ctx.close()
+
+
+def test_scripts_are_compressed_and_data_is_not(tmp_path, monkeypatch):
+    (tmp_path / "web" / "assets").mkdir(parents=True)
+    (tmp_path / "web" / "assets" / "app-1.js").write_text("const scout = 1;\n" * 500)
+    (tmp_path / "web" / "index.html").write_text("<p>page</p>" * 500)
+    monkeypatch.setattr("scoutos.main.STATIC", tmp_path / "web")
+    for desktop in (False, True):
+        settings = make_settings(tmp_path / str(desktop), desktop=desktop)
+        with TestClient(create_app(settings)) as client:
+            script = client.get("/assets/app-1.js")
+            assert script.text.startswith("const scout") and "immutable" in script.headers["cache-control"]
+            assert script.headers.get("content-encoding") == (None if desktop else "gzip")
+            assert "content-encoding" not in client.get("/assets/app-1.js", headers={"Accept-Encoding": ""}).headers
+            for path in ("/", "/api/health", "/openapi.json"):
+                assert "content-encoding" not in client.get(path).headers

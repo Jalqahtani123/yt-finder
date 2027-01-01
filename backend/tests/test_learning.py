@@ -4,7 +4,7 @@ import json
 
 import pytest
 from helpers import ENGLISH, GERMAN, FakeSource, FakeTranscripts, add_creator, channel, videos
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from scoutos.agents.transcripts import TranscriptsBlocked, YouTubeTranscripts, analyze
 from scoutos.db.models import ActivityLog, AIFeedbackRule, Creator, Query, Workspace
@@ -160,6 +160,19 @@ def test_fewshot_limits_and_relevance(ctx, workspace):
     assert found["rejected"][0].title == "Lighthouse Horror"
     assert "bad promo fit" in found["rejected"][0].line
     assert "gardening, not games" in found["rejected"][-1].line
+
+
+def test_fewshot_does_not_query_once_per_creator(ctx, workspace):
+    """It runs for every creator that is scored, so its cost must not grow with the number of past decisions."""
+    with ctx.db.session() as s:
+        for n in range(30):
+            grade(s, workspace, add_creator(s, workspace.id, n), Action.REJECT, Reason.BAD_PROMO_FIT)
+        target = rules.Facts.of(add_creator(s, workspace.id, 99))
+    asked: list[str] = []
+    event.listen(ctx.db.engine, "before_cursor_execute", lambda *args: asked.append(args[2]))
+    with ctx.db.session() as s:
+        assert len(fewshot.build_examples(s, workspace.id, target)["rejected"]) == 10
+    assert len(asked) <= 4
 
 
 # Transcripts -------------------------------------------------------------------------

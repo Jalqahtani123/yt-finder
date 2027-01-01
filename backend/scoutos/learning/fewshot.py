@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..core.clock import iso
 from ..db.models import Creator, FeedbackEvent
@@ -64,9 +64,10 @@ def build_examples(s: Session, workspace_id: int, target: Facts | None = None) -
         .join(Creator, Creator.id == FeedbackEvent.creator_id)
         .where(FeedbackEvent.workspace_id == workspace_id, FeedbackEvent.undone.is_(False))
         .order_by(FeedbackEvent.created_at.desc())
+        .options(selectinload(Creator.videos))
     )
     approved = s.execute(base.where(FeedbackEvent.score > 0).limit(APPROVED_LIMIT)).all()
-    rejected = s.execute(base.where(FeedbackEvent.score < 0).limit(150)).all()
+    rejected = s.execute(base.where(FeedbackEvent.score < 0).limit(150 if target else REJECTED_LIMIT)).all()
     if target:
         words = _words(target.text)
         rejected = sorted(rejected, key=lambda row: -_relevance(Facts.of(row[1]), target, words))

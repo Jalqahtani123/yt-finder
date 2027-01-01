@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -93,6 +94,17 @@ class _Raw:
         await self.handler(scope, receive, send)
 
 
+class _CompressAssets:
+    """Scripts and styles shrink to about a third. Answers with data in them are left alone."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app, self.compressed = app, GZipMiddleware(app, minimum_size=1000, compresslevel=6)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        asset = scope["type"] == "http" and scope["path"].startswith("/assets/")
+        await (self.compressed if asset else self.app)(scope, receive, send)
+
+
 def create_app(settings: Settings | None = None, ctx: AppContext | None = None) -> FastAPI:
     settings = settings or (ctx.settings if ctx else get_settings())
     configure_logging(settings.log_level, settings.log_file)
@@ -167,6 +179,9 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
         if not request.url.path.startswith(("/docs", "/redoc", "/openapi")):
             response.headers.setdefault("Content-Security-Policy", CSP)
         return response
+
+    if not settings.desktop:  # there the page comes from the same computer
+        app.add_middleware(_CompressAssets)
 
     @app.exception_handler(RequestValidationError)
     async def readable_validation(_: Request, exc: RequestValidationError) -> JSONResponse:

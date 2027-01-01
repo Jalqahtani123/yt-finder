@@ -43,6 +43,11 @@ for needed in ("migrations/env.py", "runtime/bootstrap.py", "static/index.html",
     if not any(Path(source).as_posix().endswith(needed) for source, _ in files):
         raise SystemExit(f"{needed} was not collected")
 
+# Parts of packages that ScoutOS never uses: reloading and YAML log settings in uvicorn, help texts, and Playwright's
+# type declarations and trace viewer.
+NOT_USED = ["watchfiles", "yaml", "pydoc_data", "tkinter", "pytest", "IPython", "setuptools", "pip"]
+NOT_USED_FILES = ("playwright/driver/package/types/", "playwright/driver/package/lib/vite/")
+
 analysis = Analysis(
     ["scoutos_sidecar.py"],
     pathex=[str(HERE)],
@@ -52,9 +57,10 @@ analysis = Analysis(
         (str(note), "scoutos"),
     ],
     hiddenimports=[*collect_submodules("scoutos"), "html.parser", "urllib.robotparser", "csv", "logging.config"],
-    excludes=["tkinter", "pytest", "IPython", "setuptools", "pip"],
+    excludes=NOT_USED,
     noarchive=False,
 )
+analysis.datas = [d for d in analysis.datas if not d[0].replace("\\", "/").startswith(NOT_USED_FILES)]
 exe = EXE(
     PYZ(analysis.pure),
     analysis.scripts,
