@@ -249,7 +249,7 @@ def test_files_that_are_refused(tmp_path, bundle):
         "not a ScoutOS export": [b"", b"PK nonsense", bundle[:-200], pack(good, app="other"), pack({"manifest.json": b"{}"}, app="scoutos")],
         "newer version": [pack(good, format=2), pack(good | {"scoutos.db": database(bundle, tmp_path, "UPDATE alembic_version SET version_num = '9999'")})],
         "missing from this export, or were added": [pack(good | {"plugins/extra.py": b"x"}, fix=False), pack({k: v for k, v in good.items() if k != "encryption_key"})],
-        "does not belong": [pack(good | {name: b"x"}) for name in ("../evil", "plugins/../../evil", "/etc/evil", "plugins/a:b", "plugins\\..\\evil", ".env", "scoutos.db-wal", "logs/x")],
+        "does not belong": [pack(good | {name: b"x"}) for name in ("../evil", "plugins/../../evil", "/etc/evil", "plugins/a:b", ".env", "scoutos.db-wal", "logs/x")],
         "damaged": [pack({**good, "plugin-files/list.csv": b"x,y"}, fix=False), pack(good | {"scoutos.db": good["scoutos.db"][:5000] + b"\0" * 40000 + good["scoutos.db"][45000:]})],
         "cannot be read": [pack(good | {"scoutos.db": b"no database at all" * 100})],
         "no administrator": [pack(good | {"scoutos.db": database(bundle, tmp_path, "UPDATE users SET role = 'REVIEWER'")})],
@@ -268,7 +268,9 @@ def test_files_that_are_refused(tmp_path, bundle):
                     answer.text,
                 )
                 assert not (client.data / ".import").exists(), (words, number)
-        assert not (tmp_path / "evil").exists() and client.get("/api/auth/state").json()["needs_setup"]
+        # Python for Windows turns the backslashes into slashes as it reads the ZIP, so the reason differs there.
+        assert send(client, pack(good | {"plugins\\..\\..\\evil": b"x"})).status_code == 422
+        assert not list(tmp_path.rglob("evil")) and client.get("/api/auth/state").json()["needs_setup"]
 
 
 def test_links_and_lies_about_size_are_refused(tmp_path, bundle):
