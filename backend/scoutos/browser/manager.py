@@ -8,7 +8,6 @@ import logging
 import shutil
 from collections.abc import Callable, Coroutine
 from datetime import timedelta
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from playwright.async_api import Playwright, async_playwright
@@ -81,13 +80,11 @@ class BrowserManager:
         """Bridge for request handlers, which run on worker threads."""
         return asyncio.run_coroutine_threadsafe(work, self.loop).result(20)
 
-    def _executable(self) -> str:
-        """The configured browser, else Playwright's own, else whichever Chromium the system has."""
-        configured = self.ctx.settings.browser_executable_path
-        assert self._playwright
-        if configured or Path(self._playwright.chromium.executable_path).exists():
-            return configured
-        return next(filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome"))), "")
+    def _executables(self) -> list[str]:
+        """Browsers to try in order: the configured one, or Playwright's own ("") and then any on this system."""
+        if configured := self.ctx.settings.browser_executable_path:
+            return [configured]
+        return ["", *filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome")))]
 
     def policy(self, workspace: Workspace, site: str = "") -> Policy:
         return Policy(self.ctx.settings.browser_extra_domains, demo=workspace.is_demo, site=site)
@@ -163,7 +160,7 @@ class BrowserManager:
             async with self._lock:
                 if not self._playwright:
                     self._playwright = await async_playwright().start()
-            await agent.run(self._playwright, self._executable())
+            await agent.run(self._playwright, self._executables())
         except asyncio.CancelledError:
             agent.status = "stopped"
             await self._save(agent)

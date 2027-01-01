@@ -12,8 +12,8 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
+from playwright.async_api import Browser, Locator, Page, Playwright, Route
 from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import Locator, Page, Playwright, Route
 from pydantic import BaseModel, Field
 
 from ..core.clock import iso, utcnow
@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 VIEWPORT = {"width": 1280, "height": 800}
 HUMAN_TIMEOUT = 600.0
 MAX_BIO_LINKS = 3
+MISSING = "Executable doesn't exist"  # how Playwright says that a browser is not installed
 KEYS = {"Enter", "Backspace", "Delete", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home",
         "End", "PageUp", "PageDown"}  # fmt: skip
 WAITING = {"paused", "human", "needs_human"}
@@ -207,14 +208,22 @@ class BrowserAgent:
 
     # Browser ------------------------------------------------------------------------
 
-    async def run(self, playwright: Playwright, executable: str = "") -> None:
+    async def _launch(self, playwright: Playwright, executables: list[str]) -> Browser:
+        """Only a missing browser moves on to the next one. Playwright alone knows which of its builds it will use."""
+        args = [f"--host-resolver-rules={RESOLVER_RULES}", "--disable-dev-shm-usage", *self._launch_args]
+        for path in executables[:-1]:
+            try:
+                return await playwright.chromium.launch(executable_path=path or None, args=args)
+            except PlaywrightError as exc:
+                if MISSING not in str(exc):
+                    raise
+        return await playwright.chromium.launch(executable_path=executables[-1] or None, args=args)
+
+    async def run(self, playwright: Playwright, executables: list[str]) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         browser = None
         try:
-            browser = await playwright.chromium.launch(
-                executable_path=executable or None,
-                args=[f"--host-resolver-rules={RESOLVER_RULES}", "--disable-dev-shm-usage", *self._launch_args],
-            )
+            browser = await self._launch(playwright, executables)
             context = await browser.new_context(
                 viewport=VIEWPORT, locale="en-US", service_workers="block", accept_downloads=False
             )
@@ -234,7 +243,7 @@ class BrowserAgent:
             reason = str(exc).splitlines()[0][:300]
             self.error = (
                 "Chromium is not installed. Use the Docker image, or run: playwright install chromium"
-                if "Executable doesn't exist" in str(exc)
+                if MISSING in str(exc)
                 else reason
             )
             await self._finish("failed")

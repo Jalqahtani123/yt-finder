@@ -1,20 +1,20 @@
 from __future__ import annotations
 
-import asyncio
 import http.server
-import os
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from conftest import PASSWORD, make_settings
 from fastapi.testclient import TestClient
 from helpers import add_creator
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError
 from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
 
 from scoutos.browser.policy import Policy, profile_url, unwrap
+from scoutos.browser.session import BrowserAgent
 from scoutos.db.models import Creator, Entity
 from scoutos.main import create_app
 
@@ -55,23 +55,6 @@ def test_url_helpers():
     assert profile_url("youtube", "https://youtube.com/@a/") == "https://youtube.com/@a"
 
 
-@pytest.fixture(scope="module", autouse=True)
-def loaded_browser():
-    """Load Playwright and Chromium from disk once, outside the time limits below.
-
-    Right after they are installed, as on every CI run, the first launch can take longer than a whole session.
-    """
-
-    async def launch() -> None:
-        async with async_playwright() as p:
-            path = os.environ.get("BROWSER_EXECUTABLE_PATH") or None
-            browser = await p.chromium.launch(executable_path=path, timeout=120_000)
-            await (await browser.new_page()).goto("about:blank")
-            await browser.close()
-
-    asyncio.run(launch())
-
-
 @pytest.fixture
 def browser(admin):
     ctx = admin.app.state.ctx
@@ -94,6 +77,32 @@ def wait_for(client, session_id, *statuses, timeout=25):
             return data
         time.sleep(0.1)
     raise AssertionError(f"still {data['status']}: {[s['text'] for s in data['steps']]} {data['error']}")
+
+
+async def test_system_browser_is_only_a_fallback(tmp_path):
+    """A headless-only install has no full Chromium. That must not send sessions to some other Chrome."""
+    tried: list = []
+
+    class Chromium:
+        def __init__(self, *errors):
+            self.errors = list(errors)
+
+        async def launch(self, executable_path, args):
+            tried.append(executable_path)
+            if error := self.errors.pop(0):
+                raise PlaywrightError(error)
+            return f"browser {executable_path}"
+
+    async def launch(*errors):
+        tried.clear()
+        agent = BrowserAgent(1, "https://a.example", Policy(), tmp_path, None)
+        return await agent._launch(SimpleNamespace(chromium=Chromium(*errors)), ["", "/usr/bin/google-chrome"])
+
+    assert await launch(None) == "browser None" and tried == [None]
+    assert await launch("Executable doesn't exist at x", None) == "browser /usr/bin/google-chrome"
+    with pytest.raises(PlaywrightError, match="crashed"):
+        await launch("The browser crashed")
+    assert tried == [None]  # a real failure is reported, not hidden behind another browser
 
 
 def test_agent_finds_contacts_and_caches(browser):
