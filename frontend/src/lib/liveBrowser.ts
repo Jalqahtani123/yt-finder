@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BrowserStatus, BrowserStep, BrowserSummary } from "./types";
+import type { AiCursor, BrowserStatus, BrowserStep, BrowserSummary } from "./types";
 
 export interface LiveState {
   status: BrowserStatus;
@@ -13,6 +13,7 @@ export interface LiveState {
 export function useLiveBrowser(id: number | undefined, onEnd: () => void) {
   const [state, setState] = useState<LiveState>();
   const [frame, setFrame] = useState<string>();
+  const [cursor, setCursor] = useState<AiCursor>();
   const socket = useRef<WebSocket | null>(null);
   const ended = useRef(onEnd);
   useEffect(() => {
@@ -29,7 +30,10 @@ export function useLiveBrowser(id: number | undefined, onEnd: () => void) {
       ws.binaryType = "blob";
       socket.current = ws;
       ws.onmessage = (event: MessageEvent<string | Blob>) => {
-        if (typeof event.data === "string") return setState(JSON.parse(event.data) as LiveState);
+        if (typeof event.data === "string") {
+          const message = JSON.parse(event.data) as ({ type: "state" } & LiveState) | ({ type: "cursor" } & AiCursor);
+          return message.type === "cursor" ? setCursor(message) : setState(message);
+        }
         const next = URL.createObjectURL(event.data.slice(0, event.data.size, "image/jpeg"));
         if (shown) URL.revokeObjectURL(shown);
         shown = next;
@@ -49,11 +53,12 @@ export function useLiveBrowser(id: number | undefined, onEnd: () => void) {
       if (shown) URL.revokeObjectURL(shown);
       setState(undefined);
       setFrame(undefined);
+      setCursor(undefined);
     };
   }, [id]);
 
   const send = useCallback((event: Record<string, unknown>) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(event));
   }, []);
-  return { state, frame, send };
+  return { state, frame, cursor, send };
 }

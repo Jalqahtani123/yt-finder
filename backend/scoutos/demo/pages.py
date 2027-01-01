@@ -17,6 +17,9 @@ box-shadow:0 24px 70px #0004}.grid{display:grid;grid-template-columns:repeat(3,1
 .thumb{height:140px;border-radius:12px;background:#e7ecf3}.grid p{margin:8px 0;font-size:14px}
 .links{max-width:460px;margin:60px auto;text-align:center}.links a{display:block;margin:14px 0;padding:15px;
 border:1px solid #cdd5e0;border-radius:12px;color:inherit;text-decoration:none}
+.ask{display:grid;gap:14px;max-width:460px;margin-top:26px}.ask label{display:grid;gap:6px;font-size:14px;color:#5b6675}
+.ask input,.ask textarea{font:inherit;padding:10px 12px;border:1px solid #b9c2cf;border-radius:8px}
+.ask button{justify-self:start;padding:10px 18px;border-radius:8px;background:#257de0;color:#fff}
 .check{margin:30px auto;width:320px;padding:22px;border:1px solid #b9c2cf;border-radius:8px;text-align:left}
 """
 
@@ -76,12 +79,16 @@ class DemoBusiness:
 
     def page(self, url: str) -> str | None:
         path = url.removeprefix(self.root).split("?")[0].rstrip("/")
-        if not url.startswith(self.root) or path not in ("", "/contact"):
+        if not url.startswith(self.root) or path not in ("", "/contact", "/thanks"):
             return None
+        if path == "/thanks":
+            return f"<!doctype html><title>{self.name}</title><style>{_STYLE}</style><main><h1>Thank you</h1></main>"
         body = f"""<p>{self.about} in {self.city}.</p><p><a href="{self.root}/contact">Contact us</a></p>
 <div class="grid"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div>"""
         if path:
             body = f"""<h2>Contact</h2><p>Write to <a href="mailto:{self.email}">{self.email}</a></p>
-<p><a href="https://instagram.com/{self.slug}">Instagram</a></p>"""
+<p><a href="https://instagram.com/{self.slug}">Instagram</a></p>
+<form method="post" action="{self.root}/thanks" class="ask"><label>Your email<input name="email" type="email"></label>
+<label>Message<textarea name="message" rows="3"></textarea></label><button>Send message</button></form>"""
         return f"""<!doctype html><title>{self.name}</title><style>{_STYLE}</style><header></header><main>
 <h1>{self.name}</h1>{body}</main>"""

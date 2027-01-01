@@ -64,6 +64,8 @@ function CreatorQueue() {
     placeholderData: (previous, query) => (query?.queryKey[2] === status ? previous : undefined),
   });
   const single = useQuery({ queryKey: ["creators", "one", direct], queryFn: () => api.get<Creator>(`/creators/${direct}`), enabled: !!direct });
+  const [counts, setCounts] = useState(list.data?.counts); // kept while the next tab loads
+  if (list.data && list.data.counts !== counts) setCounts(list.data.counts);
   const items = list.data?.items ?? NONE;
   const index = Math.max(0, items.findIndex((item) => item.id === selected));
   const current = direct ? single.data : items[index];
@@ -244,7 +246,7 @@ function CreatorQueue() {
               setMobileOpen(false);
               setParams(next === "pending" ? {} : { status: next });
             }}
-            items={STATUSES.map((id) => ({ id, label: t(`queue.tabs.${id}`), count: list.data?.counts[id] ?? 0 }))}
+            items={STATUSES.map((id) => ({ id, label: t(`queue.tabs.${id}`), count: counts?.[id] ?? 0 }))}
           />
         </div>
       )}

@@ -11,9 +11,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from ..browser.cobrowse import MAX_POINTS, VIEWPORT
 from ..browser.manager import BrowserError, BrowserManager, Viewer
 from ..browser.policy import LINK_IN_BIO, PLATFORMS
-from ..browser.session import VIEWPORT
 from ..core import deps
 from ..core.clock import iso
 from ..core.security import SESSION_COOKIE, Role
@@ -27,6 +27,17 @@ class StartIn(BaseModel):
     entity_id: int | None = None
     url: str = Field("", max_length=600)
     force: bool = False
+    keep_open: bool = False  # stay open for questions while someone watches
+
+
+class PointIn(BaseModel):
+    x: float
+    y: float
+
+
+class AskIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    points: list[int] = Field([], max_length=MAX_POINTS, description="Ids from /points, in the order meant")
 
 
 def manager(ctx) -> BrowserManager:
@@ -87,7 +98,10 @@ def start_session(body: StartIn, c: deps.Reviewer) -> dict[str, Any]:
     c.audit("browser.start", kind, target.id if target else body.url)
     c.db.commit()
     try:
-        return {"id": service.call(service.start(c.workspace, creator, body.url.strip(), entity)), "cached": False}
+        return {
+            "id": service.call(service.start(c.workspace, creator, body.url.strip(), entity, keep_open=body.keep_open)),
+            "cached": False,
+        }
     except BrowserError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -97,6 +111,31 @@ def get_session(session_id: int, c: deps.Viewer) -> dict[str, Any]:
     row = c.get(BrowserSession, session_id)
     creator = c.db.get(Creator, row.creator_id) if row.creator_id else None
     return session_out(row, creator, c.db.get(Entity, row.entity_id) if row.entity_id else None, full=True)
+
+
+@router.post("/sessions/{session_id}/points")
+def point_at(session_id: int, body: PointIn, c: deps.Reviewer) -> dict[str, Any] | None:
+    """What is under this spot of the page. The next request can then refer to it."""
+    c.get(BrowserSession, session_id)
+    service = manager(c.ctx)
+    try:
+        return service.call(service.describe(session_id, body.x, body.y))
+    except BrowserError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/sessions/{session_id}/ask", status_code=202)
+def ask(session_id: int, body: AskIn, c: deps.Reviewer) -> dict[str, bool]:
+    """Ask the AI to do something, usually at the spots just pointed at. The answer appears in the log."""
+    c.get(BrowserSession, session_id)
+    c.audit("browser.ask", "browser_session", session_id, text=body.text[:300])
+    c.db.commit()
+    service = manager(c.ctx)
+    try:
+        service.call(service.ask(session_id, body.text.strip(), body.points))
+    except BrowserError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"ok": True}
 
 
 @router.post("/sessions/{session_id}/{action}")
@@ -149,17 +188,22 @@ async def watch(socket: WebSocket, session_id: int) -> None:
     viewer = Viewer()
     agent.viewers.add(viewer)
     viewer.offer(agent.state())
+    viewer.offer(agent.cursor)
     if agent.last_frame:
         viewer.offer(agent.last_frame)
 
     async def send() -> None:
         while True:
-            states, frame = await viewer.next()
-            for state in states:
-                await socket.send_text(json.dumps(state, default=str))
+            messages, frame = await viewer.next()
+            cursor = [m for m in messages if m["type"] == "cursor"]
+            for message in messages:
+                if message not in cursor:
+                    await socket.send_text(json.dumps(message, default=str))
             if frame:
                 await socket.send_bytes(frame)
-            if states and agent.status in ("done", "stopped", "failed"):
+            for message in cursor:  # after the picture it belongs to
+                await socket.send_text(json.dumps(message, default=str))
+            if messages and agent.status in ("done", "stopped", "failed"):
                 await socket.close(4410, "This session has ended")
                 return
 

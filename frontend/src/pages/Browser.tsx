@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, Ban, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Eye, Hand, Lock, Mail, MousePointerClick, Pause, Play, ShieldQuestion, Square } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { ArrowRight, Ban, Bot, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Eye, Hand, Lock, Mail, MessageCircle, MousePointerClick, Pause, Play, ShieldQuestion, Square } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { AiCursor, AskBox, Highlight, usePointing, VIEW, YourCursor, type Spot } from "../components/CoBrowse";
 import { PageHeader } from "../components/Shell";
 import { Badge, Button, Empty, IconButton, Input, LoadError, PageSkeleton, Panel, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
@@ -12,10 +13,10 @@ import { t } from "../lib/i18n";
 import { useLiveBrowser } from "../lib/liveBrowser";
 import { useCan } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
-import type { BrowserDetail, BrowserStatus, BrowserStep, BrowserSummary, Creator, Entity, Found } from "../lib/types";
+import type { BrowserDetail, BrowserStatus, BrowserStep, BrowserSummary, Creator, Entity, Found, PagePoint } from "../lib/types";
 
 const FINISHED: BrowserStatus[] = ["done", "stopped", "failed"];
-const TONE = { starting: "neutral", running: "accent", paused: "warn", human: "accent", needs_human: "warn", done: "good", stopped: "neutral", failed: "bad" } as const;
+const TONE = { starting: "neutral", running: "accent", paused: "warn", human: "accent", needs_human: "warn", listening: "good", done: "good", stopped: "neutral", failed: "bad" } as const;
 const ICON: Record<BrowserStep["kind"], ReactNode> = {
   navigate: <ArrowRight className="size-4" />,
   look: <Eye className="size-4" />,
@@ -25,20 +26,41 @@ const ICON: Record<BrowserStep["kind"], ReactNode> = {
   human: <Hand className="size-4 text-accent" />,
   blocked: <Ban className="size-4 text-bad" />,
   error: <CircleAlert className="size-4 text-bad" />,
+  ask: <MessageCircle className="size-4 text-accent" />,
+  answer: <Bot className="size-4 text-(--series-2)" />,
   done: <CircleCheck className="size-4 text-good" />,
   stopped: <Square className="size-4" />,
   failed: <CircleAlert className="size-4 text-bad" />,
 };
-const VIEW = { width: 1280, height: 800 };
 
 const StatusBadge = ({ status }: { status: BrowserStatus }) => <Badge tone={TONE[status]}>{t(`browser.statuses.${status}`)}</Badge>;
 
-function Frame({ url, image, box, status, onAct, children }: { url: string; image?: string; box?: BrowserStep["box"]; status: ReactNode; onAct?: (event: Record<string, unknown>) => void; children?: ReactNode }) {
+interface FrameProps {
+  url: string;
+  image?: string;
+  box?: BrowserStep["box"];
+  status: ReactNode;
+  /** A person is at the controls: their input goes to the page. */
+  onAct?: (event: Record<string, unknown>) => void;
+  /** The AI is at the controls: a click marks a spot to ask about. */
+  onPoint?: (spot: Spot) => void;
+  onRest?: (spot: Spot) => void;
+  rest?: Spot;
+  points?: PagePoint[];
+  cursor?: ReactNode;
+  children?: ReactNode;
+}
+
+function Frame({ url, image, box, status, onAct, onPoint, onRest, rest, points = [], cursor, children }: FrameProps) {
   const surface = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
+  const [mouse, setMouse] = useState<Spot>();
+  const active = !!(onAct ?? onPoint);
   const point = (event: { clientX: number; clientY: number }) => {
     const rect = surface.current!.getBoundingClientRect();
     return { x: ((event.clientX - rect.left) / rect.width) * VIEW.width, y: ((event.clientY - rect.top) / rect.height) * VIEW.height };
   };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
     const node = surface.current;
     if (!node || !onAct) return;
@@ -50,7 +72,25 @@ function Frame({ url, image, box, status, onAct, children }: { url: string; imag
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
   }, [onAct]);
-  const pct = (value: number, total: number) => `${(100 * value) / total}%`;
+  const you = mouse ?? (onPoint && rest);
+  const move = (spot: Spot) => {
+    setMouse(spot);
+    window.clearTimeout(timer.current);
+    if (onRest) timer.current = window.setTimeout(() => onRest(spot), 400);
+  };
+  const keys = (event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.key === "Tab") return;
+    if (onAct) {
+      event.preventDefault();
+      return onAct(event.key.length === 1 ? { type: "text", text: event.key } : { type: "key", key: event.key });
+    }
+    const from = you ?? { x: VIEW.width / 2, y: VIEW.height / 2 };
+    const step = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[event.key];
+    if (!onPoint || (!step && event.key !== "Enter")) return;
+    event.preventDefault();
+    if (step) move({ x: Math.min(VIEW.width - 1, Math.max(0, from.x + step[0])), y: Math.min(VIEW.height - 1, Math.max(0, from.y + step[1])) });
+    else onPoint(from);
+  };
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-surface">
       <div className="flex h-11 items-center gap-2.5 border-b border-line px-3">
@@ -62,28 +102,30 @@ function Frame({ url, image, box, status, onAct, children }: { url: string; imag
       </div>
       <div
         ref={surface}
-        role={onAct ? "application" : "img"}
+        data-page
+        role={active ? "application" : "img"}
         aria-label={t("browser.page")}
-        tabIndex={onAct ? 0 : -1}
-        className={clsx("relative bg-sunken outline-none", onAct && "cursor-pointer ring-2 ring-accent ring-inset")}
+        tabIndex={active ? 0 : -1}
+        className={clsx("relative overflow-hidden bg-sunken outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset", active && "[@media(hover:hover)]:cursor-none", onAct && "ring-2 ring-accent ring-inset")}
         style={{ aspectRatio: `${VIEW.width} / ${VIEW.height}` }}
+        onPointerMove={(event) => active && event.pointerType !== "touch" && move(point(event))}
+        onPointerLeave={() => {
+          window.clearTimeout(timer.current);
+          setMouse(undefined);
+        }}
         onClick={(event: MouseEvent) => {
-          surface.current?.focus();
-          onAct?.({ type: "click", ...point(event) });
+          if (onAct) {
+            surface.current?.focus();
+            onAct({ type: "click", ...point(event) });
+          } else onPoint?.(point(event));
         }}
-        onKeyDown={(event) => {
-          if (!onAct || event.metaKey || event.ctrlKey || event.altKey) return;
-          event.preventDefault();
-          onAct(event.key.length === 1 ? { type: "text", text: event.key } : { type: "key", key: event.key });
-        }}
+        onKeyDown={keys}
       >
         {image ? <img src={image} alt="" draggable={false} className="size-full select-none" /> : children}
-        {image && box && (
-          <span
-            className="rise pointer-events-none absolute rounded border-2 border-(--series-2) bg-(--series-2)/15"
-            style={{ left: pct(box.x - 4, VIEW.width), top: pct(box.y - 4, VIEW.height), width: pct(box.w + 8, VIEW.width), height: pct(box.h + 8, VIEW.height) }}
-          />
-        )}
+        {image && box && <Highlight key={`${box.x},${box.y},${box.w}`} box={box} />}
+        {image && points.map((item, index) => <Highlight key={item.id} box={item.box} tone="you" label={index + 1} />)}
+        {image && cursor}
+        {image && active && you && <YourCursor {...you} resting={!mouse} />}
       </div>
     </div>
   );
@@ -120,7 +162,7 @@ function ThoughtLog({ steps, current, onPick }: { steps: BrowserStep[]; current?
 }
 
 function Findings({ findings }: { findings: BrowserSummary["findings"] }) {
-  const rows = [...(findings.emails ?? []), findings.discord, findings.twitter && `x.com/${findings.twitter}`, findings.instagram && `instagram.com/${findings.instagram}`].filter(Boolean);
+  const rows = [...(findings.emails ?? []), findings.discord, findings.twitter && `x.com/${findings.twitter}`, findings.instagram && `instagram.com/${findings.instagram}`, findings.phone].filter(Boolean);
   return (
     <div className="px-4 py-3 text-[13px]">
       <h3 className="font-semibold">{t("browser.findings")}</h3>
@@ -146,7 +188,7 @@ const Split = ({ main, side, subject }: { main: ReactNode; side: ReactNode; subj
             </Link>
           )
         }
-        className="lg:absolute lg:inset-0 lg:flex lg:flex-col lg:[&>div]:flex lg:[&>div]:min-h-0 lg:[&>div]:flex-1 lg:[&>div]:flex-col">
+        className="[&>div]:flex [&>div]:flex-col lg:absolute lg:inset-0 lg:flex lg:flex-col lg:[&>div]:min-h-0 lg:[&>div]:flex-1">
         {side}
       </Panel>
     </div>
@@ -157,12 +199,20 @@ function Live({ session }: { session: BrowserSummary }) {
   const client = useQueryClient();
   const allowed = useCan("REVIEWER");
   const refresh = useCallback(() => void client.invalidateQueries({ queryKey: ["browser"] }), [client]);
-  const { state, frame, send } = useLiveBrowser(session.id, refresh);
+  const { state, frame, cursor, send } = useLiveBrowser(session.id, refresh);
   const [text, setText] = useState("");
   const control = useMutation({ mutationFn: (action: string) => api.post(`/browser/sessions/${session.id}/${action}`), onError: toastError });
   const status = state?.status ?? session.status;
   const steps = state?.steps ?? [];
-  const hands = allowed && (status === "human" || status === "needs_human");
+  const person = status === "human" || status === "needs_human";
+  const hands = allowed && person;
+  const url = state?.url ?? session.current_url;
+  const pointing = usePointing(session.id, url);
+  const askable = allowed && (status === "running" || status === "paused" || status === "listening");
+  const point = async (spot: Spot) => {
+    await pointing.add(spot);
+    if (matchMedia("(hover: hover)").matches) document.getElementById("ask-ai")?.focus({ preventScroll: true });
+  };
   const button = (action: string, label: string, icon: ReactNode, variant?: "primary") => (
     <Button size="sm" variant={variant} icon={icon} disabled={control.isPending} onClick={() => control.mutate(action)}>
       {label}
@@ -173,7 +223,18 @@ function Live({ session }: { session: BrowserSummary }) {
       subject={subjectOf(session)}
       main={
         <>
-          <Frame url={state?.url ?? session.current_url} image={frame} box={steps.at(-1)?.box} status={<StatusBadge status={status} />} onAct={hands ? send : undefined}>
+          <Frame
+            url={url}
+            image={frame}
+            box={person ? steps.at(-1)?.box : cursor?.box}
+            status={<StatusBadge status={status} />}
+            onAct={hands ? send : undefined}
+            onPoint={askable ? (spot) => void point(spot) : undefined}
+            onRest={askable ? pointing.setRest : undefined}
+            rest={pointing.rest}
+            points={askable ? pointing.points : []}
+            cursor={cursor && !person && <AiCursor cursor={cursor} paused={status === "paused"} />}
+          >
             <span className="absolute inset-0 grid place-items-center text-muted" role="status">
               {t("browser.connecting")}
             </span>
@@ -183,7 +244,7 @@ function Live({ session }: { session: BrowserSummary }) {
               {status === "running" && button("pause", t("browser.pause"), <Pause className="size-4" />)}
               {status === "paused" && button("resume", t("browser.resume"), <Play className="size-4" />, "primary")}
               {hands ? button("resume", t("browser.handBack"), <Play className="size-4" />, "primary") : button("take_control", t("browser.takeControl"), <Hand className="size-4" />)}
-              {button("stop", t("browser.stop"), <Square className="size-3.5" />)}
+              {button("stop", t(status === "listening" ? "browser.close" : "browser.stop"), <Square className="size-3.5" />)}
               {hands && (
                 <form
                   className="ml-auto flex gap-2 max-sm:w-full"
@@ -205,6 +266,7 @@ function Live({ session }: { session: BrowserSummary }) {
             </div>
           )}
           {hands && <p className="text-[13px] text-muted">{t(status === "needs_human" ? "browser.captchaHint" : "browser.humanHint")}</p>}
+          {askable && <p className="text-[13px] text-muted">{t("browser.pointHint")}</p>}
         </>
       }
       side={
@@ -213,6 +275,7 @@ function Live({ session }: { session: BrowserSummary }) {
           <div className="border-t border-line">
             <Findings findings={state?.findings ?? {}} />
           </div>
+          {allowed && <AskBox sessionId={session.id} pointing={pointing} blocked={!askable} />}
         </>
       }
     />
@@ -354,7 +417,7 @@ export default function Browser() {
   const entity = useQuery({ queryKey: ["entities", "one", entityId], queryFn: () => api.get<Entity>(`/entities/${entityId}`), enabled: !!entityId });
   const initial = creator.data ? { creator_id: creator.data.id, title: creator.data.title } : entity.data ? { entity_id: entity.data.id, title: entity.data.title } : undefined;
   const start = useMutation({
-    mutationFn: (body: Target & { force?: boolean }) => api.post<{ id: number; cached: boolean }>("/browser/sessions", body),
+    mutationFn: (body: Target & { force?: boolean }) => api.post<{ id: number; cached: boolean }>("/browser/sessions", { ...body, keep_open: true }),
     onSuccess: async ({ id, cached }) => {
       if (cached) toast(t("browser.cached", { days: data?.cache_days ?? 30 }), "info");
       await client.invalidateQueries({ queryKey: ["browser"] });

@@ -303,16 +303,37 @@ export interface Learning {
   auto_apply_filters: boolean;
 }
 
-export type BrowserStatus = "starting" | "running" | "paused" | "human" | "needs_human" | "done" | "stopped" | "failed";
+export type BrowserStatus = "starting" | "running" | "paused" | "human" | "needs_human" | "listening" | "done" | "stopped" | "failed";
 
 export interface BrowserStep {
   n: number;
   at: string;
-  kind: "navigate" | "look" | "click" | "found" | "captcha" | "human" | "blocked" | "error" | "done" | "stopped" | "failed";
+  kind: "navigate" | "look" | "click" | "found" | "captcha" | "human" | "blocked" | "error" | "ask" | "answer" | "done" | "stopped" | "failed";
   text: string;
   url: string;
   box: { x: number; y: number; w: number; h: number } | null;
   shot: number | null;
+}
+
+/** Where the AI is on the page and what it is doing there. */
+export interface AiCursor {
+  x: number;
+  y: number;
+  action: "thinking" | "navigating" | "reading" | "clicking" | "typing" | "extracting" | "found" | "scrolling" | "listening";
+  detail?: string;
+  box?: BrowserStep["box"];
+  press?: boolean;
+  seq: number;
+}
+
+/** A spot a person pointed at, with the element found there. */
+export interface PagePoint {
+  id: number;
+  x: number;
+  y: number;
+  name: string;
+  editable: boolean;
+  box: NonNullable<BrowserStep["box"]>;
 }
 
 export interface BrowserSummary {
@@ -324,7 +345,7 @@ export interface BrowserSummary {
   current_url: string;
   started_at: string;
   step_count: number;
-  findings: { emails?: string[]; discord?: string; twitter?: string; instagram?: string };
+  findings: { emails?: string[]; discord?: string; twitter?: string; instagram?: string; phone?: string };
   error: string;
 }
 

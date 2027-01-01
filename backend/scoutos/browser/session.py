@@ -8,6 +8,8 @@ import contextlib
 import json
 import logging
 import re
+import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -19,16 +21,21 @@ from pydantic import BaseModel, Field
 from ..core.clock import iso, utcnow
 from ..llm.base import LLMError, LLMProvider, LLMRequest, complete_json
 from ..youtube.contacts import Contacts, parse_contacts
-from .policy import RESOLVER_RULES, Policy, unwrap
+from . import cobrowse
+from .cobrowse import VIEWPORT, Point, Refusal, centre, to_viewport
+from .policy import PLATFORMS, RESOLVER_RULES, Policy, unwrap
 
 log = logging.getLogger(__name__)
-VIEWPORT = {"width": 1280, "height": 800}
 HUMAN_TIMEOUT = 600.0
+LISTEN_TIMEOUT = 300.0  # how long a finished session stays open for questions while someone watches
+ALONE_TIMEOUT = 15.0
+GLIDE = 0.45  # the time the cursor needs to arrive in the viewer, so a click is seen where it lands
 MAX_BIO_LINKS = 3
 MISSING = "Executable doesn't exist"  # how Playwright says that a browser is not installed
 KEYS = {"Enter", "Backspace", "Delete", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home",
         "End", "PageUp", "PageDown"}  # fmt: skip
 WAITING = {"paused", "human", "needs_human"}
+HANDS = ("human", "needs_human")  # a person is at the controls
 FINISHED = {"done", "stopped", "failed"}
 
 # Buttons that open a channel's full description.
@@ -40,6 +47,7 @@ _MORE = (
 _CONSENT = ("button[aria-label*='Reject' i]", "button:has-text('Reject all')", "button:has-text('Decline')")
 _EMAIL_REVEAL = ("button:has-text('View email address')", "#view-email-button-container button")
 
+_PHONE = re.compile(r"(?<![\w.])\+?\(?\d[\d\s().-]{6,18}\d(?![\w-])")
 _CONTACT_PAGE = re.compile(r"contact|about|impressum|imprint|team|support|kontakt|contacto|sobre", re.I)
 _CAPTCHA_JS = """() => {
   if (location.pathname.startsWith('/sorry/')) return {x: 0, y: 0, w: innerWidth, h: innerHeight};
@@ -106,6 +114,8 @@ class BrowserAgent:
         launch_args: list[str] | None = None,
         human_timeout: float = HUMAN_TIMEOUT,
         own_site: str = "",
+        keep_open: bool = False,
+        dry_run: bool = True,
     ) -> None:
         self.id, self.start_url, self.policy, self.folder = session_id, start_url, policy, folder
         self._save, self._llm, self._serve = save, llm, serve
@@ -116,9 +126,14 @@ class BrowserAgent:
         self.viewers: set[Any] = set()
         self.last_frame: bytes | None = None
         self.page: Page | None = None
-        self._resume = asyncio.Event()
-        self._resume.set()
-        self._stopping = False
+        self.cursor: dict[str, Any] = {"type": "cursor", "x": 640.0, "y": 400.0, "action": "thinking", "seq": 0}
+        self._keep_open, self._dry_run = keep_open, dry_run
+        self._wake = asyncio.Event()  # something changed: a control was used or a request arrived
+        self._log = asyncio.Lock()
+        self._asks: deque[tuple[str, list[Point]]] = deque()
+        self._points: dict[int, Point] = {}
+        self._pointed = 0
+        self._answering = self._closing = self._stopping = False
         self.task: asyncio.Task | None = None
 
     # State and viewers -----------------------------------------------------------
@@ -133,10 +148,7 @@ class BrowserAgent:
 
     def _enter(self, status: str) -> None:
         self.status = status
-        if status in WAITING:
-            self._resume.clear()
-        else:
-            self._resume.set()
+        self._wake.set()
 
     async def _set_status(self, status: str) -> None:
         self._enter(status)
@@ -148,6 +160,10 @@ class BrowserAgent:
 
     async def think(self, kind: str, text: str, box: dict[str, float] | None = None) -> None:
         """Log one step with a snapshot, so the session can be replayed later."""
+        async with self._log:  # people's requests are logged while the agent works
+            await self._write_step(kind, text, box)
+
+    async def _write_step(self, kind: str, text: str, box: dict[str, float] | None) -> None:
         number = len(self.steps) + 1
         shot = None
         if self.page and not self.page.is_closed():
@@ -165,6 +181,23 @@ class BrowserAgent:
         )
         await self._persist()
 
+    async def _point(
+        self, action: str, box: dict[str, float] | None = None, detail: str = "", press: bool = False
+    ) -> None:
+        """Show viewers where the AI is and what it does. Only the page's own pointer moves, inside Chromium."""
+        if box:
+            x, y = centre(box)
+            if self.page:
+                with contextlib.suppress(PlaywrightError):
+                    await self.page.mouse.move(x, y)
+        else:
+            x, y = self.cursor["x"], self.cursor["y"]
+        self.cursor = {"type": "cursor", "x": x, "y": y, "action": action, "detail": detail[:80], "box": box,
+                       "press": press, "seq": self.cursor["seq"] + 1}  # fmt: skip
+        await self._broadcast(self.cursor)
+        if box and not press and self.viewers:
+            await asyncio.sleep(GLIDE)
+
     # Controls ----------------------------------------------------------------------
 
     async def pause(self) -> None:
@@ -181,17 +214,20 @@ class BrowserAgent:
             await self._set_status("running")
 
     async def stop(self) -> None:
+        if self.status == "listening":  # the work is done, so this ends the session normally
+            self._closing = True
+            self._wake.set()
+            return
         self._stopping = True
-        self._resume.set()
+        self._wake.set()
         if self.task and not self.task.done():
             self.task.cancel()
 
     async def act(self, event: dict[str, Any]) -> None:
         """Replay a person's click, typing or scroll into the page."""
-        if self.status not in ("human", "needs_human") or not self.page:
+        if self.status not in HANDS or not self.page:
             return
-        x = min(max(float(event.get("x", 0)), 0), VIEWPORT["width"])
-        y = min(max(float(event.get("y", 0)), 0), VIEWPORT["height"])
+        x, y = to_viewport(event.get("x", 0), event.get("y", 0))
         try:
             match event.get("type"):
                 case "click":
@@ -205,6 +241,176 @@ class BrowserAgent:
                     await self.page.keyboard.press(event["key"])
         except PlaywrightError as exc:
             log.debug("Human input failed: %s", exc)
+
+    # Point and ask -------------------------------------------------------------------
+
+    async def describe(self, x: Any, y: Any) -> dict[str, Any] | None:
+        """What is under a point, remembered as a spot the next request can refer to."""
+        if not self.page or self.status in FINISHED:
+            raise Refusal("This session has ended")
+        x, y = to_viewport(x, y)
+        try:
+            handle = await self.page.evaluate_handle(cobrowse.DESCRIBE_JS, {"x": x, "y": y})
+            parts = await handle.get_properties()
+            info = await parts["info"].json_value()
+        except (PlaywrightError, KeyError) as exc:
+            raise Refusal("The page is still loading. Try again in a moment") from exc
+        if not info:
+            return None
+        self._pointed += 1
+        point = Point(x, y, info, parts["element"].as_element(), self._pointed)
+        self._points[point.id] = point
+        for old in list(self._points)[: -cobrowse.REMEMBERED]:
+            del self._points[old]
+        return point.out()
+
+    async def ask(self, text: str, spots: list[int]) -> None:
+        """Queue a request about the spots pointed at. It runs between the agent's own steps."""
+        if not self.page or self.status in FINISHED:
+            raise Refusal("This session has ended")
+        if self.status == "needs_human":
+            raise Refusal("Solve the check on the page first, then ask again")
+        if self.status == "human":
+            raise Refusal("You have control. Hand back to the AI first, then ask")
+        if len(self._asks) >= 5:
+            raise Refusal("Let me finish what you already asked for")
+        if missing := [n for n in spots if n not in self._points]:
+            raise Refusal(f"Point at the page again: {len(missing)} of the spots can no longer be used")
+        points = [self._points[n] for n in spots]
+        where = f" ({', '.join(p.name for p in points)})" if points else ""
+        await self.think("ask", f"{text}{where}", points[-1].info["box"] if points else None)
+        self._asks.append((text, points))
+        self._wake.set()
+
+    async def _answer(self, text: str, points: list[Point]) -> None:
+        self._answering = True
+        try:
+            await self._point("thinking")
+            command = await asyncio.to_thread(cobrowse.understand, self._llm, text, points, self.url, self.findings)
+            spot = cobrowse.check(command, text, points, self.findings, self._dry_run)
+            reply = await self._do(command, spot)
+        except (Refusal, LLMError) as exc:
+            reply = str(exc)
+        except PlaywrightError as exc:
+            log.debug("Request failed: %s", exc)
+            reply = "That did not work. The page may have changed, so point at it again"
+        finally:
+            self._answering = False
+        await self.think("answer", reply)
+        await self._point("listening")
+
+    async def _do(self, command: cobrowse.Command, spot: Point | None) -> str:
+        assert self.page
+        if command.action == "none":
+            return command.reply or "I am not sure what you mean. Point at a spot and tell me what to do there"
+        if command.action in ("scroll_up", "scroll_down"):
+            await self._point("scrolling")
+            await self.page.mouse.wheel(0, 600 if command.action == "scroll_down" else -600)
+            await self.page.wait_for_timeout(400)
+            return f"Scrolled {command.action.removeprefix('scroll_')}"
+        if command.action == "back":
+            await self._point("navigating")
+            went = await self.page.go_back(wait_until="domcontentloaded")
+            await self._check_captcha()
+            return f"Went back to {await self._title()}" if went else "There is no page to go back to"
+        if command.action == "extract":
+            return await self._extract(command.kind, spot)
+        assert spot
+        if spot.info["href"].startswith("mailto:"):
+            return await self._extract("email", spot)
+        box = await self._reach(spot)
+        if command.action == "type":
+            await self._point("typing", box, spot.name)
+            self._hands_off()
+            await self._point("typing", box, spot.name, press=True)
+            short = len(command.text) < 200 and "\n" not in command.text  # typing a line break would press Enter
+            await spot.element.fill("" if short else command.text)
+            if short:
+                await spot.element.type(command.text, delay=25 if self.viewers else 0)
+            return f"Typed \u201c{command.text[:120]}\u201d into the {spot.name}. I have not sent anything"
+        if (href := spot.info["href"]).startswith("http") and not self.policy.allows(unwrap(href)):
+            raise Refusal(f"{_host(unwrap(href))} is not on the allowlist, so I did not open it")
+        before = self.url
+        await self._point("clicking", box, spot.name)
+        self._hands_off()
+        await self._point("clicking", box, spot.name, press=True)
+        await spot.element.click(timeout=5000)
+        with contextlib.suppress(PlaywrightError):
+            await self.page.wait_for_timeout(700)
+            await self.page.wait_for_load_state("domcontentloaded", timeout=6000)
+        await self._check_captcha()
+        if self.url == before:
+            return f"Clicked the {spot.name}"
+        await self._harvest()
+        return f"Clicked the {spot.name}. Now on {await self._title()}"
+
+    def _hands_off(self) -> None:
+        """A person may take control at any moment, also between the cursor arriving and the click."""
+        if self._stopping:
+            raise Stopped
+        if self.status in HANDS:
+            raise Refusal("You took control, so I stopped there")
+
+    async def _reach(self, spot: Point) -> dict[str, float]:
+        """Scroll to the very element the person pointed at, even if the page has moved since."""
+        self._hands_off()
+        if not spot.element:
+            raise Refusal("I cannot use that spot. Point at it again")
+        box = None
+        with contextlib.suppress(PlaywrightError):  # raised when the element left with its page
+            await spot.element.scroll_into_view_if_needed(timeout=3000)
+            box = await spot.element.bounding_box()
+        if not box:
+            raise Refusal("That is no longer on the page. Point at it again")
+        return {"x": box["x"], "y": box["y"], "w": box["width"], "h": box["height"]}
+
+    async def _extract(self, kind: str, spot: Point | None) -> str:
+        """Look at the element, then at ever larger surroundings, and keep the nearest match."""
+        assert self.page
+        box = await self._reach(spot) if spot else None
+        await self._point("extracting", box, spot.name if spot else "")
+        if spot:
+            around = [f"{spot.info['text']} {spot.info['href']}", *spot.info["around"]]
+        else:
+            around = [(await self.page.evaluate(_READ_JS))["text"]]
+        if kind == "link":
+            links = [unwrap(u) for text in around for u in re.findall(r"https?://[^\s<>\"']+", text)]
+            return f"The link is {links[0][:300]}" if links else "There is no link there"
+        if kind == "text":
+            return f"It says: {around[0].strip()[:500] or around[-1].strip()[:500] or 'nothing I can read'}"
+        for text in around:
+            found = parse_contacts(text)
+            phone = _PHONE.search(text)
+            if kind in ("phone", "contacts") and phone and not self.findings.get("phone"):
+                self.findings["phone"] = phone.group(0).strip()
+            if kind == "phone" and phone:
+                return f"The phone number is {phone.group(0).strip()}"
+            if (kind == "email" and found.emails) or (kind == "contacts" and (found.emails or found.discord)):
+                if kind == "email":
+                    found.emails = found.emails[:1]
+                await self._record(found, set())
+                return f"Found {found.emails[0] if found.emails else found.discord}. It is now in the findings"
+        return f"I found no {'contact details' if kind == 'contacts' else kind if kind == 'email' else 'phone number'} near that"
+
+    async def _listen(self) -> None:
+        """Stay open for requests while someone is watching. Closes by itself when they leave or go quiet."""
+        await self.think("look", f"{self._summary()}. Point at anything and ask, or close the session")
+        quiet = alone = time.monotonic()
+        while not self._closing:
+            if self.status == "running":
+                await self._set_status("listening")
+                await self._point("listening")
+            self._wake.clear()
+            now = time.monotonic()
+            alone = now if self.viewers else alone
+            if self._asks or self.status in WAITING:
+                await self._gate()
+                quiet = time.monotonic()
+                continue
+            if now - quiet > LISTEN_TIMEOUT or now - alone > ALONE_TIMEOUT:
+                return
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._wake.wait(), 1.0)
 
     # Browser ------------------------------------------------------------------------
 
@@ -236,6 +442,8 @@ class BrowserAgent:
             await self._start_stream()
             await self._set_status("running")
             await self._investigate()
+            if self._keep_open and self.viewers:
+                await self._listen()
             await self._finish("done")
         except (Stopped, asyncio.CancelledError):
             await self._finish("stopped")
@@ -268,6 +476,7 @@ class BrowserAgent:
             ("a Discord", self.findings["discord"]),
             ("an X profile", self.findings["twitter"]),
             ("an Instagram", self.findings["instagram"]),
+            ("a phone number", self.findings.get("phone")),
         ) if value]  # fmt: skip
         return f"Finished. Found {', '.join(found)}" if found else "Finished. No public contact details on these pages"
 
@@ -296,6 +505,9 @@ class BrowserAgent:
             if main and not self.policy.allows(request.url):
                 await route.abort("blockedbyclient")
                 return await self.think("blocked", f"Refused to open {_host(request.url)}: not on the allowlist")
+            if self._answering and self._dry_run and self._sends(request.method, request.url, main):
+                await route.abort("blockedbyclient")
+                return await self.think("blocked", "Dry run: the page tried to send something, and it was stopped")
             if self._serve:
                 html = self._serve(request.url)
                 if html is None:
@@ -307,6 +519,13 @@ class BrowserAgent:
         except PlaywrightError:
             log.debug("Request ended before it was filtered")
 
+    def _sends(self, method: str, url: str, main: bool) -> bool:
+        """Platforms load ordinary page parts with POST too, so only their page changes count as sending there."""
+        if method in ("GET", "HEAD", "OPTIONS"):
+            return False
+        host = _host(url).lower().split(":")[0]
+        return main or not any(host == p or host.endswith(f".{p}") for p in PLATFORMS)
+
     def _navigated(self, frame: Any) -> None:
         if not self.page or frame != self.page.main_frame:
             return
@@ -316,6 +535,8 @@ class BrowserAgent:
             asyncio.ensure_future(self._leave(frame.url))
             return
         self.url = frame.url
+        self.cursor = {**self.cursor, "box": None}  # it marked something on the page before
+        asyncio.ensure_future(self._broadcast(self.cursor))
         asyncio.ensure_future(self._broadcast(self.state()))
 
     async def _leave(self, url: str) -> None:
@@ -337,17 +558,23 @@ class BrowserAgent:
     # The agent -------------------------------------------------------------------------
 
     async def _gate(self) -> None:
-        """Every step passes here, so Pause, Take Control and Stop act between steps."""
-        if self._stopping:
-            raise Stopped
-        if not self._resume.is_set():
+        """Every step passes here, so Pause, Take Control, Stop and people's requests act between steps."""
+        while True:
+            if self._stopping:
+                raise Stopped
+            self._wake.clear()
+            if self._answering and self.status == "paused":
+                return  # a person asked for this step, so a pause does not hold it up
+            if self._asks and not self._answering and self.status not in HANDS:
+                await self._answer(*self._asks.popleft())
+                continue
+            if self.status not in WAITING:
+                return
             try:
-                await asyncio.wait_for(self._resume.wait(), self._human_timeout)
+                await asyncio.wait_for(self._wake.wait(), self._human_timeout)
             except TimeoutError:
                 await self.think("human", "Nobody stepped in, so the session is closing")
                 raise Stopped from None
-        if self._stopping:
-            raise Stopped
 
     async def _check_captcha(self) -> None:
         assert self.page
@@ -366,6 +593,7 @@ class BrowserAgent:
         assert self.page
         await self._gate()
         self.url = url
+        await self._point("navigating", detail=f"{_host(url)}{_path(url)}")
         await self.think("navigate", thought)
         try:
             await self.page.goto(url, wait_until="domcontentloaded")
@@ -399,7 +627,13 @@ class BrowserAgent:
         with contextlib.suppress(PlaywrightError):
             box = await target.bounding_box()
         shape = {"x": box["x"], "y": box["y"], "w": box["width"], "h": box["height"]} if box else None
+        name = ""
+        with contextlib.suppress(PlaywrightError):
+            name = await target.evaluate("e => (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)")
+        label = f"\u201c{name}\u201d" if name else ""
+        await self._point("clicking", shape, label)
         await self.think("click", thought, shape)
+        await self._point("clicking", shape, label, press=True)
         with contextlib.suppress(PlaywrightError):
             await target.click(timeout=5000)
             await self.page.wait_for_timeout(700)  # type: ignore[union-attr]
@@ -439,6 +673,7 @@ class BrowserAgent:
         """Read the page, record contacts and point at where each was found."""
         assert self.page
         await self._gate()
+        await self._point("reading", await self._heading(), await self._title())
         try:
             content = await self.page.evaluate(_READ_JS)
         except PlaywrightError:
@@ -452,6 +687,7 @@ class BrowserAgent:
         return [link for link in links if link.startswith("http")]
 
     async def _ask_model(self, text: str) -> list[str]:
+        await self._point("thinking")
         safe = text.replace("<", " ").replace(">", " ")[:12000]
         request = LLMRequest(READER, f"<page url={json.dumps(self.url)}>\n{safe}\n</page>", max_tokens=2000)
         try:
@@ -470,14 +706,29 @@ class BrowserAgent:
                 continue
             self.findings["emails"].append(email)
             how = "Found mailto link" if email in {m.lower() for m in mailto} else "Found an email in the text"
-            await self.think("found", f"{how}: {email}", await self._locate(email))
+            box = await self._locate(email)
+            await self._point("found", box, email)
+            await self.think("found", f"{how}: {email}", box)
         for field, label in (("discord", "a Discord"), ("twitter", "an X profile"), ("instagram", "an Instagram")):
             value = getattr(contacts, field)
             if value and not self.findings[field]:
                 self.findings[field] = value
-                await self.think("found", f"Found {label}: {value}", await self._locate(value.lower()))
+                box = await self._locate(value.lower())
+                await self._point("found", box, value)
+                await self.think("found", f"Found {label}: {value}", box)
         known = self.findings["links"]
         known += [link for link in contacts.links if link not in known][: max(0, 40 - len(known))]
+
+    async def _heading(self) -> dict[str, float] | None:
+        """Where the page's own title is, as a natural place to start reading."""
+        assert self.page
+        with contextlib.suppress(PlaywrightError):
+            for selector in ("h1", "h2", "main"):
+                target = self.page.locator(selector).first
+                box = await target.bounding_box(timeout=500) if await target.count() else None
+                if box and box["width"] and 0 <= box["y"] < VIEWPORT["height"]:
+                    return {"x": box["x"], "y": box["y"], "w": box["width"], "h": box["height"]}
+        return None
 
     async def _locate(self, needle: str) -> dict[str, float] | None:
         assert self.page

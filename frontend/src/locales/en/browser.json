@@ -13,6 +13,17 @@
   "sessions": "Sessions",
   "none": "No sessions yet",
   "noneHelp": "Pick someone or something above. The page the AI sees appears here, with its reasoning beside it.",
+  "close": "Close session",
+  "you": "You",
+  "pointHint": "Click a spot on the page, then say what to do there. Your own mouse stays yours, and the AI only moves inside this page.",
+  "acts": {
+    "thinking": "Thinking…", "navigating": "Opening {detail}", "reading": "Reading {detail}", "clicking": "Clicking {detail}", "typing": "Typing in {detail}",
+    "extracting": "Getting details from {detail}", "extractingPage": "Getting details", "found": "Found {detail}", "scrolling": "Scrolling", "listening": "Ready. Point and ask", "paused": "Paused"
+  },
+  "ask": {
+    "label": "Ask the AI", "placeholder": "Point at the page, then ask", "pointed": "What should I do here?", "hands": "Hand back to ask the AI",
+    "send": "Ask", "remove": "Remove {name}", "click": "Click this", "email": "Get the email here", "read": "Read this", "fill": "Put the email here", "nothing": "There is nothing at that spot"
+  },
   "log": "Thought log",
   "findings": "Found so far",
   "nothingFound": "Nothing yet",
@@ -36,7 +47,7 @@
   "noShot": "This step has no picture.",
   "steps": "{count} steps",
   "statuses": {
-    "starting": "Starting", "running": "Running", "paused": "Paused", "human": "You have control", "needs_human": "Needs a person",
+    "starting": "Starting", "running": "Running", "paused": "Paused", "human": "You have control", "needs_human": "Needs a person", "listening": "Ready",
     "done": "Finished", "stopped": "Stopped", "failed": "Failed"
   }
 }

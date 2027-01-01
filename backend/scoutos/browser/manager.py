@@ -20,6 +20,7 @@ from ..core.events import emit
 from ..db.models import BrowserSession, Creator, Entity, Workspace
 from ..entities.ingest import fill_gaps
 from ..entities.schemas import EntityDraft, host_of
+from .cobrowse import Refusal
 from .policy import Policy, profile_url
 from .session import FINISHED, BrowserAgent
 
@@ -39,7 +40,7 @@ class Viewer:
     """One connected watcher. Slow viewers skip frames but never miss a state message."""
 
     def __init__(self) -> None:
-        self.states: list[dict[str, Any]] = []
+        self.latest: dict[str, dict[str, Any]] = {}  # by type: one state and one cursor position
         self.frame: bytes | None = None
         self.ready = asyncio.Event()
 
@@ -47,14 +48,14 @@ class Viewer:
         if isinstance(message, bytes):
             self.frame = message
         else:
-            self.states = [message]
+            self.latest[message["type"]] = message
         self.ready.set()
 
     async def next(self) -> tuple[list[dict[str, Any]], bytes | None]:
         await self.ready.wait()
         self.ready.clear()
-        states, frame, self.states, self.frame = self.states, self.frame, [], None
-        return states, frame
+        messages, frame, self.latest, self.frame = list(self.latest.values()), self.frame, {}, None
+        return messages, frame
 
 
 class BrowserManager:
@@ -108,10 +109,12 @@ class BrowserManager:
         url: str = "",
         entity: Entity | None = None,
         site: str = "",
+        keep_open: bool = False,
     ) -> int:
         """Open a creator's page, an entity's own website, or an address on the allowlist.
 
-        `site` is one more host to allow, for a plugin that has the browser permission.
+        `site` is one more host to allow, for a plugin that has the browser permission. `keep_open` lets people who
+        are watching go on asking once the agent has finished.
         """
         if not self.ctx.settings.browser_enabled:
             raise BrowserError("The browser is turned off on this server (BROWSER_ENABLED)")
@@ -137,6 +140,10 @@ class BrowserManager:
         if not policy.allows(url):
             raise BrowserError("That address is not on the browser allowlist")
         async with self._lock:
+            idle = next((a for a in self.agents.values() if a.status == "listening"), None)
+            if len(self.agents) >= MAX_ACTIVE and idle and idle.task:  # it has finished its work, so make room
+                await idle.stop()
+                await asyncio.wait([idle.task], timeout=5)
             if len(self.agents) >= MAX_ACTIVE:
                 raise BrowserError(f"{MAX_ACTIVE} sessions are already running. Stop one first.")
             session_id = await asyncio.to_thread(self._create, workspace.id, creator, url, entity)
@@ -148,6 +155,8 @@ class BrowserManager:
                 self._save,
                 llm=await asyncio.to_thread(self.ctx.llm, workspace),
                 own_site=site,
+                keep_open=keep_open,
+                dry_run=self.ctx.settings.dry_run or workspace.is_demo,
                 serve=serve,
                 launch_args=self.launch_args,
             )
@@ -174,14 +183,30 @@ class BrowserManager:
                 viewer.offer(agent.state())
 
     async def control(self, session_id: int, action: str) -> None:
+        await getattr(self._live(session_id), action)()
+
+    def _live(self, session_id: int) -> BrowserAgent:
         agent = self.agents.get(session_id)
         if not agent:
             raise BrowserError("This session has already ended")
-        await getattr(agent, action)()
+        return agent
+
+    async def describe(self, session_id: int, x: float, y: float) -> dict[str, Any] | None:
+        try:
+            return await self._live(session_id).describe(x, y)
+        except Refusal as exc:
+            raise BrowserError(str(exc)) from exc
+
+    async def ask(self, session_id: int, text: str, spots: list[int]) -> None:
+        try:
+            await self._live(session_id).ask(text, spots)
+        except Refusal as exc:
+            raise BrowserError(str(exc)) from exc
 
     async def shutdown(self) -> None:
         tasks = [a.task for a in self.agents.values() if a.task]
         for agent in list(self.agents.values()):
+            agent.status = "running" if agent.status == "listening" else agent.status  # close at once
             await agent.stop()
         if tasks:
             await asyncio.wait(tasks, timeout=8)
@@ -219,9 +244,10 @@ class BrowserManager:
             row.steps, row.findings = list(agent.steps), dict(agent.findings)
             if agent.status in FINISHED and not row.ended_at:
                 row.ended_at = utcnow()
-            if changed and row.status == "done" and row.creator_id:
+            settled = row.status == "listening" or (changed and row.status == "done")
+            if settled and row.creator_id:
                 self._apply_findings(s, s.get_one(Creator, row.creator_id), agent.findings)
-            if changed and row.status == "done" and row.entity_id:
+            if settled and row.entity_id:
                 self._fill_entity(s, s.get_one(Entity, row.entity_id), agent.findings)
             if changed:
                 emit(s, row.workspace_id, "browser", {"id": row.id, "status": row.status})
@@ -250,6 +276,7 @@ class BrowserManager:
         """Fill gaps in an entity's contacts. Details already on file are never replaced."""
         socials = {k: found[k] for k in ("twitter", "instagram") if found.get(k)}
         contacts = {"email": next(iter(found["emails"]), ""), "discord": found["discord"], "socials": socials}
+        contacts["phone"] = found.get("phone", "")
         draft = EntityDraft(entity_type=entity.entity_type, title=entity.title, contacts=contacts)
         if fill_gaps(entity, draft):
             record(s, entity.workspace_id, "browser", f"Added contact details for {entity.title}", "success",

@@ -4,6 +4,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -192,8 +193,38 @@ export function Tabs<T extends string>({
   items: { id: T; label: string; count?: number }[];
   label: string;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const node = strip.current;
+    if (!node) return;
+    const measure = () => {
+      const left = node.scrollLeft > 2;
+      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 2;
+      setMore((was) => (was.left === left && was.right === right ? was : { left, right }));
+    };
+    const sizes = new ResizeObserver(measure);
+    for (const item of [node, ...node.children]) sizes.observe(item);
+    node.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      sizes.disconnect();
+      node.removeEventListener("scroll", measure);
+    };
+  }, [items.length]);
+  useEffect(() => {
+    const node = strip.current;
+    const tab = node?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (node && tab) node.scrollTo({ left: tab.offsetLeft - (node.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
+  const fade = `linear-gradient(to right, ${more.left ? "transparent, #000 2.5rem" : "#000 0"}, ${more.right ? "#000 calc(100% - 2.5rem), transparent" : "#000 100%"})`;
   return (
-    <div role="tablist" aria-label={label} className="scroll-slim flex gap-1 overflow-x-auto border-b border-line">
+    <div
+      ref={strip}
+      role="tablist"
+      aria-label={label}
+      className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] max-sm:gap-0"
+      style={more.left || more.right ? { maskImage: fade } : undefined}
+    >
       {items.map((item) => (
         <button
           key={item.id}
@@ -202,7 +233,7 @@ export function Tabs<T extends string>({
           aria-selected={value === item.id}
           onClick={() => onChange(item.id)}
           className={clsx(
-            "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors",
+            "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors max-sm:gap-1 max-sm:px-2 max-sm:text-[13px]",
             value === item.id ? "border-ink font-medium text-ink" : "border-transparent text-muted hover:text-ink",
           )}
         >
