@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from ..core.clock import day_start_utc, utcnow
+from ..core.clock import day_start_utc
 from ..db.models import IS_CREATOR, Creator, FeedbackEvent
 
 POSITIVE = ("approve", "strong_approve")
@@ -122,17 +122,3 @@ def rejection_reasons(s: Session, workspace_id: int) -> list[dict[str, Any]]:
         .order_by(func.count().desc())
     ).all()
     return [{"key": key, "count": count} for key, count in rows]
-
-
-def approved_since(s: Session, workspace_id: int, days: int) -> int:
-    return (
-        s.scalar(
-            select(func.count()).where(
-                FeedbackEvent.workspace_id == workspace_id,
-                FeedbackEvent.action.in_(POSITIVE),
-                FeedbackEvent.undone.is_(False),
-                FeedbackEvent.created_at >= utcnow() - timedelta(days=days),
-            )
-        )
-        or 0
-    )

@@ -30,7 +30,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 MAX_ACTIVE = 2
-CONTROLS = ("pause", "resume", "take_control", "stop")
 
 
 class BrowserError(RuntimeError):

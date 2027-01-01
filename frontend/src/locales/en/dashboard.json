@@ -17,17 +17,14 @@
     "approved": "Approved",
     "punished": "Punished",
     "precision": "AI precision",
-    "precisionHelp": "of reviewed creators were approved",
     "pending": "{count} waiting for review",
     "avoided": "{count} mistakes avoided",
     "ofReviewed": "{count} reviewed"
   },
   "quota": {
-    "title": "YouTube quota",
     "search": "Searches",
     "general": "Other units",
-    "resets": "Resets {when}, at midnight Pacific",
-    "exhausted": "Used up for today"
+    "resets": "Resets {when}, at midnight Pacific"
   },
   "charts": {
     "found": "Creators found per day",
@@ -44,7 +41,6 @@
     "reasons": "Why creators were rejected",
     "day": "Day",
     "foundSeries": "Found",
-    "count": "Creators",
     "empty": "The chart fills in after the first cycle.",
     "noPrecision": "Review a few creators to see precision.",
     "noReasons": "No rejections yet."
@@ -55,6 +51,5 @@
     "emptyHelp": "Run one cycle and each step shows up here."
   },
   "noAi": "No AI provider is connected, so creators are scored by rules.",
-  "connectAi": "Connect one",
-  "reviewCta": "Review queue"
+  "connectAi": "Connect one"
 }

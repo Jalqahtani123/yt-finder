@@ -267,7 +267,7 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
             query.status = "boosted"
         elif reviewed >= 8 and query.approved / reviewed < 0.15:
             query.status = "retired"
-    _rules(s, workspace, creators)
+    _rules(s, workspace)
     for creator in creators:
         if creator.status == "banned":
             blacklist(s, creator, "Banned during review")
@@ -315,7 +315,7 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
     return workspace
 
 
-def _rules(s: Session, workspace: Workspace, creators: list[Creator]) -> None:
+def _rules(s: Session, workspace: Workspace) -> None:
     add = lambda **kw: s.add(AIFeedbackRule(workspace_id=workspace.id, **kw))  # noqa: E731
     add(
         kind="filter",

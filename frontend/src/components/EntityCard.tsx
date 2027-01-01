@@ -8,7 +8,7 @@ import type { Entity, EntityField, EntityKind } from "../lib/types";
 import { CopyLine, Score } from "./CreatorCard";
 import { Badge } from "./ui";
 
-export const KIND_ICON: Record<EntityKind, LucideIcon> = { creator: UserRound, business: Building2, place: MapPin, domain: Globe, product: Package, person: User, job: Briefcase, event: CalendarDays, custom: Shapes };
+const KIND_ICON: Record<EntityKind, LucideIcon> = { creator: UserRound, business: Building2, place: MapPin, domain: Globe, product: Package, person: User, job: Briefcase, event: CalendarDays, custom: Shapes };
 
 export function KindTile({ type, size = 32 }: { type: EntityKind; size?: number }) {
   const Icon = KIND_ICON[type];

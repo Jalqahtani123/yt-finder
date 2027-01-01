@@ -121,7 +121,7 @@ export function Swipe({ enabled, onRight, onLeft, children }: { enabled: boolean
   );
 }
 
-export interface RailItem {
+interface RailItem {
   id: number;
   title: string;
   note: string;

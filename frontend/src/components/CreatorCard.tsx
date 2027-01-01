@@ -14,7 +14,7 @@ const INTEGRITY = {
   suspected: { tone: "bad", icon: <ShieldAlert className="size-3.5" /> },
 } as const;
 
-export const IntegrityBadge = ({ creator }: { creator: Creator }) => (
+const IntegrityBadge = ({ creator }: { creator: Creator }) => (
   <span title={creator.integrity_notes.join(". ")}>
     <Badge {...INTEGRITY[creator.integrity_badge]}>{t(`queue.integrity.${creator.integrity_badge}`)}</Badge>
   </span>

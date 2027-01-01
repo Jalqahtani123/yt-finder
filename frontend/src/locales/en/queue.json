@@ -23,24 +23,21 @@
   "undo": "Undo decision",
   "stats": {
     "subscribers": "Subscribers", "views": "Average views", "ofSubs": "{percent} of subs", "engagement": "Engagement",
-    "shorts": "Shorts", "cadence": "Uploads", "perWeek": "{count} a week", "lastUpload": "last {when}"
+    "shorts": "Shorts", "cadence": "Uploads", "perWeek": "{count} a week"
   },
   "speaks": "Speaks",
-  "speaksValue": "{language}",
   "confidence": "{percent} sure",
   "declared": "Declares",
   "energy": { "high": "High energy", "lively": "Lively", "calm": "Calm" },
   "contact": "Contact",
   "noContact": "No public contact found yet.",
   "fairPrice": "Fair price",
-  "fairPriceHint": "{low} to {high} CPM, {format}",
   "hook": "Pitch hook",
   "recent": "Recent videos",
   "promotes": "Promotes {name}",
   "alsoOn": "Also {title} on {platform}",
   "foundBy": "Found by searching “{query}”",
   "committee": {
-    "title": "Committee",
     "scout": "Scout", "auditor": "Auditor", "closer": "Closer",
     "niche": "Niche", "language": "Language", "region": "Region", "thumbnails": "Thumbnails", "risk": "Risk", "score": "Score", "promo": "Promo",
     "similar": "Resembles {name}, who you rejected",

@@ -7,7 +7,7 @@ import type { FormField, FormSchema } from "../lib/types";
 import { Field, Input, Select, Switch, Textarea } from "./ui";
 
 type Values = Record<string, unknown>;
-export const isSecret = (field: FormField) => !!field.secret || field.format === "password";
+const isSecret = (field: FormField) => !!field.secret || field.format === "password";
 const MAX_FILE = 3_000_000;
 
 /** What the server expects: numbers as numbers, lists as lists, and nothing for fields left empty. */
