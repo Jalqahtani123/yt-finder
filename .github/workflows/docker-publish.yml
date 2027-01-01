@@ -1,5 +1,6 @@
 name: Publish Docker image
-# A version tag publishes that version. "Run workflow" publishes what is on main now, as `latest`, without a release.on:
+# A version tag publishes that version. "Run workflow" publishes what is on main now, as `latest`, without a release.
+on:
   push:
     branches: ["main"]
     tags: ["v*.*.*"]
