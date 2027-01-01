@@ -1,5 +1,3 @@
-import { useMemo } from "react";
-import { useSearchParams } from "react-router";
 import { humanize } from "./entities";
 import { region } from "./format";
 import { t, tCode } from "./i18n";
@@ -66,21 +64,14 @@ export const toQuery = (filters: LeadFilters): string =>
     .map(([name, value]) => `&${name === "source" ? "platform" : name}=${encodeURIComponent(value)}`)
     .join("");
 
-/** The filters live in the address, so a view can be linked to and the back button returns to it. */
-export function useFilters(): [LeadFilters, (next: LeadFilters) => void] {
-  const [params, setParams] = useSearchParams();
-  const text = params.toString();
-  const filters = useMemo(() => fromParams(new URLSearchParams(text)), [text]);
-  const set = (next: LeadFilters) =>
-    setParams(
-      (old) => {
-        const kept = [...old].filter(([name]) => !["min_score", "contact", "notes", "tag", "attr", ...PICKS].includes(name));
-        return new URLSearchParams([...kept, ...toParams(next)]);
-      },
-      { replace: true },
-    );
-  return [filters, set];
+const NAMES = ["min_score", "contact", "notes", "tag", "attr", ...PICKS];
+
+/** Put filters into an address in place of those that are there. */
+export function putFilters(params: URLSearchParams, filters: LeadFilters): void {
+  NAMES.forEach((name) => params.delete(name));
+  for (const [name, value] of toParams(filters)) params.append(name, value);
 }
+
 
 /** The picks with one facet changed. A facet with nothing chosen is left out, so an unused filter is never on. */
 export const withPick = (picks: LeadFilters["picks"], key: string, values: string[]): LeadFilters["picks"] =>

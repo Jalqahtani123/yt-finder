@@ -577,7 +577,7 @@ export interface Advice {
 export type RateRow = Advice & { line: string; format_found: boolean };
 
 export interface Conversation {
-  creator: CreatorBrief & { ref: string; stage: Stage; timezone: string };
+  creator: CreatorBrief & { ref: string; discord: string; stage: Stage; timezone: string };
   messages: Message[];
   opt_out: string;
   follow_up_days: number[];
@@ -585,6 +585,15 @@ export interface Conversation {
   advice: Advice | null;
   blocked: boolean;
   promo_id: number | null;
+  stages: Stage[];
+  enabled: boolean;
+  simulated: boolean;
+  /** When a message approved now goes out: at once, or when their day begins. */
+  next_slot: string;
+  /** What each placeholder stands for in a message to this recipient. Empty when nothing is known. */
+  variables: Record<string, string>;
+  /** The connected AI that can reword a draft, or "". */
+  rewriter: string;
 }
 
 export interface PitchTemplate {

@@ -1,7 +1,6 @@
 import clsx from "clsx";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { t } from "../lib/i18n";
-import { Score } from "./CreatorCard";
 import { Modal } from "./Dialog";
 import { Button, Kbd, Switch, Textarea } from "./ui";
 
@@ -13,7 +12,7 @@ export interface Rejection {
   note: string;
 }
 
-export function RejectModal({ name, reasons, onClose, onSubmit }: { name: string; reasons: { code: string; label: string }[]; onClose: () => void; onSubmit: (rejection: Rejection) => void }) {
+export function RejectModal({ name = "", title = t("queue.rejectModal.title", { name }), reasons, onClose, onSubmit }: { name?: string; title?: string; reasons: { code: string; label: string }[]; onClose: () => void; onSubmit: (rejection: Rejection) => void }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [ban, setBan] = useState(false);
@@ -22,7 +21,7 @@ export function RejectModal({ name, reasons, onClose, onSubmit }: { name: string
     <Modal
       open
       onClose={onClose}
-      title={t("queue.rejectModal.title", { name: name })}
+      title={title}
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
@@ -48,7 +47,7 @@ export function RejectModal({ name, reasons, onClose, onSubmit }: { name: string
           }
         }}
       >
-        <div role="radiogroup" aria-label={t("queue.rejectModal.title", { name: name })} className="grid gap-1.5 sm:grid-cols-2">
+        <div role="radiogroup" aria-label={title} className="grid gap-1.5 sm:grid-cols-2">
           {reasons.map(({ code, label }, index) => (
             <button
               key={code}
@@ -57,7 +56,7 @@ export function RejectModal({ name, reasons, onClose, onSubmit }: { name: string
               autoFocus={index === 0}
               aria-checked={reason === code}
               onClick={() => setReason(code)}
-              className={clsx("flex h-10 items-center gap-2.5 rounded-md border px-3 text-start text-base transition-colors", reason === code ? "border-ink bg-sunken font-medium" : "border-line hover:border-line-strong")}
+              className={clsx("flex min-h-10 items-center gap-2.5 rounded-md border px-3 max-md:min-h-11 text-start text-base transition-colors", reason === code ? "border-ink bg-sunken font-medium" : "border-line hover:border-line-strong")}
             >
               <Kbd>{index + 1}</Kbd>
               {label}
@@ -119,42 +118,5 @@ export function Swipe({ enabled, onRight, onLeft, children }: { enabled: boolean
       )}
       <div style={dx ? { transform: `translateX(${dx}px) rotate(${dx / 60}deg)` } : { transition: "transform 0.2s" }}>{children}</div>
     </div>
-  );
-}
-
-export interface RailItem {
-  id: number;
-  title: string;
-  note: string;
-  score: number;
-  icon: ReactNode;
-}
-
-export function Rail({ items, current, onPick }: { items: RailItem[]; current?: number; onPick: (id: number) => void }) {
-  const active = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    void active.current?.scrollIntoView({ block: "nearest" });
-  }, [current]);
-  return (
-    <ul className="scroll-slim divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface lg:sticky lg:top-18 lg:max-h-[calc(100dvh-6rem)]">
-      {items.map((item) => (
-        <li key={item.id}>
-          <button
-            ref={item.id === current ? active : undefined}
-            type="button"
-            aria-current={item.id === current}
-            onClick={() => onPick(item.id)}
-            className={clsx("flex w-full items-center gap-3 px-3 py-2.5 text-start transition-colors", item.id === current ? "bg-sunken" : "hover:bg-sunken/60")}
-          >
-            {item.icon}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-medium">{item.title}</span>
-              <span className="block truncate text-xs text-ink-secondary">{item.note}</span>
-            </span>
-            <Score value={item.score} />
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }

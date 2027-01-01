@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..core.activity import record
 from ..core.clock import utcnow
 from ..core.events import emit
-from ..db.models import AIFeedbackRule, Creator, FeedbackEvent, Query, User, Workspace
+from ..db.models import AIFeedbackRule, Creator, FeedbackEvent, OutreachMessage, Query, User, Workspace
 from . import bandit, rules
 
 
@@ -81,7 +81,9 @@ def grade(
     reason: Reason | None = None,
     note: str = "",
     user: User | None = None,
+    alone: bool = True,
 ) -> FeedbackEvent:
+    """One of a whole selection is not `alone`: learning and the activity line then come once, for all of them."""
     negative = action in (Action.REJECT, Action.BAN)
     if negative and reason is None:
         raise FeedbackError("Choose a reason so the AI can learn from it")
@@ -102,6 +104,8 @@ def grade(
         reason_code=(reason or "") if negative else "",
         note=note.strip(),
         ai_score=creator.ai_score,
+        before=creator.status,
+        replaced_id=previous.id if previous else None,
     )
     s.add(event)
     creator.status = STATUS[action]
@@ -110,42 +114,49 @@ def grade(
     creator.reviewed_by = user.id if user else None
     s.flush()
     _count(s, event, 1)
+    text = event.note or event.reason_code.replace("_", " ").lower()
     if negative:
-        text = (reason or "").replace("_", " ").lower()
-        s.add(
-            AIFeedbackRule(
-                workspace_id=workspace.id,
-                kind="penalty",
-                source="feedback",
-                reason_code=reason,
-                pattern=creator.title,
-                description=f"{creator.title}: {note.strip() or text}",
-                creator_id=creator.id,
-                feedback_id=event.id,
-                meta={
-                    "language": creator.spoken_language,
-                    "country": creator.country,
-                    "subscribers": creator.subscribers,
-                    "shorts_ratio": creator.shorts_ratio,
-                    "engagement_rate": creator.engagement_rate,
-                    "query": creator.query.text if creator.query else "",
-                    "weight": -SCORES[action],
-                },
-            )
-        )
-        s.flush()
-        rules.learn(s, workspace)
-        record(s, workspace.id, "punished", f"Rejected {creator.title}: {note.strip() or text}", creator_id=creator.id)
+        _punish(s, creator, event)
+        if alone:
+            rules.learn(s, workspace)
+            record(s, workspace.id, "punished", f"Rejected {creator.title}: {text}", creator_id=creator.id)
     elif event.score > 0:
-        record(s, workspace.id, "approved", f"Approved {creator.title}", "success", creator_id=creator.id)
+        if alone:
+            record(s, workspace.id, "approved", f"Approved {creator.title}", "success", creator_id=creator.id)
         emit(s, workspace.id, "creator.approved", {"creator_id": creator.id, "strong": event.score == 2})
     emit(s, workspace.id, "feedback", {"creator_id": creator.id, "action": action})
     if action == Action.BAN:
-        emit(s, workspace.id, "creator.banned", {"creator_id": creator.id, "reason": note.strip() or text})
+        emit(s, workspace.id, "creator.banned", {"creator_id": creator.id, "reason": text})
     return event
 
 
+def _punish(s: Session, creator: Creator, event: FeedbackEvent) -> None:
+    s.add(
+        AIFeedbackRule(
+            workspace_id=event.workspace_id,
+            kind="penalty",
+            source="feedback",
+            reason_code=event.reason_code,
+            pattern=creator.title,
+            description=f"{creator.title}: {event.note or event.reason_code.replace('_', ' ').lower()}",
+            creator_id=creator.id,
+            feedback_id=event.id,
+            meta={
+                "language": creator.spoken_language,
+                "country": creator.country,
+                "subscribers": creator.subscribers,
+                "shorts_ratio": creator.shorts_ratio,
+                "engagement_rate": creator.engagement_rate,
+                "query": creator.query.text if creator.query else "",
+                "weight": -event.score,
+            },
+        )
+    )
+    s.flush()
+
+
 def undo(s: Session, workspace: Workspace, creator: Creator) -> None:
+    """Back to the queue, to be looked at again."""
     event = latest_event(s, creator.id)
     if not event:
         raise FeedbackError("There is no decision to undo")
@@ -153,6 +164,34 @@ def undo(s: Session, workspace: Workspace, creator: Creator) -> None:
         raise FeedbackError("This creator is already in outreach")
     _revert(s, event)
     creator.status, creator.stage, creator.reviewed_at = "pending", "", None
+    _took_back(s, workspace, creator, event)
+
+
+def take_back(s: Session, workspace: Workspace, creator: Creator, event: FeedbackEvent) -> None:
+    """Undo exactly this decision, a moment after it was made: whatever it changed is as it was before."""
+    latest = latest_event(s, creator.id)
+    if event.undone or not latest or latest.id != event.id:
+        raise FeedbackError("There is a newer decision on this one")
+    if creator.stage in LOCKED_STAGES:
+        raise FeedbackError("This creator is already in outreach")
+    _revert(s, event)
+    replaced = s.get(FeedbackEvent, event.replaced_id) if event.replaced_id else None
+    creator.status, creator.stage = event.before or "pending", ""
+    creator.reviewed_at = replaced.created_at if replaced else None
+    if creator.status == "approved":
+        written = select(OutreachMessage.id).filter_by(creator_id=creator.id, status="draft").limit(1)
+        creator.stage = "drafted" if s.scalar(written) else "approved"
+    if replaced:
+        replaced.undone = False
+        _count(s, replaced, 1)
+        if replaced.score < 0:
+            _punish(s, creator, replaced)
+    _took_back(s, workspace, creator, event)
+    if creator.status == "banned":
+        emit(s, workspace.id, "creator.banned", {"creator_id": creator.id, "reason": replaced.note if replaced else ""})
+
+
+def _took_back(s: Session, workspace: Workspace, creator: Creator, event: FeedbackEvent) -> None:
     if event.action == Action.BAN:
         emit(s, workspace.id, "creator.unbanned", {"creator_id": creator.id})
     emit(s, workspace.id, "feedback", {"creator_id": creator.id, "action": "undo"})

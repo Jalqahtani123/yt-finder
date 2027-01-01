@@ -440,3 +440,13 @@ def test_a_database_from_a_computer_without_full_text_search_is_repaired(ctx, mo
     with ctx.db.engine.begin() as connection:
         assert search_index.ensure(connection) is True
         assert connection.scalar(text(gone)) == len(search_index.triggers()) and search_index.healthy(connection)
+
+
+@pytest.mark.parametrize(("path", "sort"), [("creators?status=all", "score"), ("creators?status=all", "newest"), ("entities?type=place&status=all", "score"), ("entities?type=place&status=all", "title")])  # fmt: skip
+def test_every_order_can_be_turned_around(demo, path, sort):
+    key = {"score": "ai_score", "newest": "found_at", "title": "title"}[sort]
+    down, up = (
+        [i[key] for i in demo.get(f"/api/{path}&sort={sort}&limit=100&reverse={r}").json()["items"]] for r in ("0", "1")
+    )
+    lower = [str(v).lower() if sort == "title" else v for v in down]
+    assert lower == sorted(lower, reverse=sort != "title") and up[0] != down[0]

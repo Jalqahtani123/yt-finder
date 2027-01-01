@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from ..core.clock import iso
 from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
-from ..core.undo import Recent
+from ..core.undo import Recent, fields
 from ..db.models import AIFeedbackRule, Creator, Entity, EntityFeedback, FeedbackEvent, Query
 from ..entities import metrics as entity_metrics
 from ..entities import rules as entity_rules
@@ -240,7 +240,7 @@ def delete_rule(rule_id: int, c: Reviewer) -> None:
     rule = c.get(AIFeedbackRule, rule_id)
     if rule.kind == "penalty":
         raise HTTPException(422, "Penalties follow the review. Undo it in the queue instead.")
-    _deleted(c).put((c.ws, rule_id), {k.name: getattr(rule, k.name) for k in AIFeedbackRule.__table__.columns})
+    _deleted(c).put((c.ws, rule_id), fields(rule))
     c.db.delete(rule)
     c.audit("rule.delete", "rule", rule_id, description=rule.description)
     emit(c.db, c.ws, "rules", {})

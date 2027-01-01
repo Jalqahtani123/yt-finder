@@ -26,6 +26,7 @@ from ..db.models import (
     PromoSnapshot,
     User,
 )
+from .tags import find_tag
 
 Event = dict[str, Any]
 KINDS = ("decisions", "browser", "outreach", "notes", "checks")
@@ -125,6 +126,22 @@ class _Timeline:
                 group, type_ = AUDITED[row.action]
                 self.add(row.created_at, f"audit:{row.id}", group, type_, row.actor, **(row.detail or {}))
 
+    def selections(self) -> None:
+        """Tags that were put on many leads at once. Decisions made that way have rows of their own."""
+        kind = "creator" if self.creator else "entity"
+        mine = select(AuditLog).where(
+            AuditLog.workspace_id == self.lead.workspace_id,
+            AuditLog.action == "lead.bulk",
+            AuditLog.entity_type == kind,
+        )
+        names = {"tag": "tagged", "untag": "untagged", "undo tag": "untagged", "undo untag": "tagged"}
+        for row in self.s.scalars(mine.order_by(AuditLog.id.desc()).limit(500)):
+            detail = row.detail or {}
+            if detail.get("did") in names and self.lead.id in detail.get("ids", ()):
+                tag = find_tag(self.s, row.workspace_id, detail["tag"])
+                name = tag.name if tag else detail["tag"]
+                self.add(row.created_at, f"audit:{row.id}", "decisions", names[detail["did"]], row.actor, tag=name)
+
     def all(self) -> list[Event]:
         contact = self.lead.id if self.creator else self.lead.contact_id
         self.found()
@@ -134,6 +151,7 @@ class _Timeline:
             self.outreach(contact)
         self.notes()
         self.audit(contact)
+        self.selections()
         order = {"found": 0, "scored": 1}  # these two share a moment
         return sorted(self.events, key=lambda e: (e["at"], order.get(e["type"], 2), e["id"]), reverse=True)
 

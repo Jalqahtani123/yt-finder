@@ -16,13 +16,14 @@ from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
 from ..db.models import CONTACT_PLATFORM, Creator, DNCEntry, OutreachMessage, PitchTemplate, PromoCampaign
 from ..integrations.crm import _cell
+from ..integrations.registry import PROVIDERS
 from ..leads.filters import decorate_contacts
 from ..leads.pipeline import CONTACTED, REPLIED
 from ..outreach import ab, inbox, sender
 from ..outreach.negotiation import advise, fair_price, rate_card
-from ..outreach.pitch import PLACEHOLDERS, PitchError, create_draft, unknown_placeholders
+from ..outreach.pitch import PLACEHOLDERS, PitchError, create_draft, rewrite, unknown_placeholders, variables
 from ..outreach.stages import STAGES, StageError, set_stage
-from ..outreach.windows import zone_name
+from ..outreach.windows import next_slot, zone_name
 from ..promo.booking import book
 from .serializers import creator_brief
 
@@ -293,8 +294,10 @@ def thread(creator_id: int, c: Viewer) -> dict[str, Any]:
         .filter_by(creator_id=creator_id)
         .order_by(OutreachMessage.created_at, OutreachMessage.id)
     ).all()
-    promo = c.db.scalar(select(PromoCampaign.id).filter_by(creator_id=creator_id).limit(1))
+    promo = c.db.scalar(select(PromoCampaign).filter_by(creator_id=creator_id).limit(1))
     quote = _quote(messages)
+    values = variables(row, c.workspace, promo.tracking_code if promo else "")
+    ai, names = c.ctx.llm(c.workspace), {p.id: p.name for p in PROVIDERS}
     return {
         "creator": decorate_contacts(c.db, c.ws, [creator_brief(row)])[0]
         | {"stage": row.stage or "approved", "timezone": zone_name(row.country)},
@@ -304,8 +307,33 @@ def thread(creator_id: int, c: Viewer) -> dict[str, Any]:
         "fair": {f: fair_price(c.workspace, row, f).as_dict() for f in ("integration", "dedicated", "shorts")},
         "advice": advise(c.workspace, row, quote["price"], quote["currency"]) if quote else None,
         "blocked": bool(row.email and sender.do_not_contact(c.db, c.ws, row.email)),
-        "promo_id": promo,
+        "promo_id": promo.id if promo else None,
+        "stages": STAGES,
+        "enabled": c.ctx.flag(c.workspace, "outreach_enabled"),
+        "simulated": sender.simulating(c.ctx, c.workspace),
+        "next_slot": iso(next_slot(utcnow(), row.country)),
+        "variables": {name: value for name, value in values.items() if name != "subject"},
+        "rewriter": names.get(c.ctx.store.active_ai(c.workspace), ai.name) if ai else "",
     }
+
+
+class RewriteIn(BaseModel):
+    creator_id: int
+    subject: str = Field("", max_length=300)
+    body: str = Field(min_length=1, max_length=10_000)
+    tone: Literal["", "casual", "direct", "warm", "short"] = ""
+
+
+@router.post("/rewrite")
+def rewrite_draft(body: RewriteIn, c: Reviewer) -> dict[str, str]:
+    """Another wording from the connected AI, to compare with. The draft itself is not changed."""
+    c.get(Creator, body.creator_id)
+    c.db.rollback()  # the AI takes a while, so hold no database state meanwhile
+    try:
+        pitch = rewrite(c.ctx, c.workspace, body.creator_id, body.subject, body.body, body.tone)
+    except PitchError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"subject": pitch.subject, "body": pitch.body}
 
 
 @router.post("/{creator_id}/draft", status_code=201)

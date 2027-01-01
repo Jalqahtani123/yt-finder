@@ -245,6 +245,12 @@ def test_scouting_api(admin: TestClient):
     assert entry["value"] == "bad.example"
     assert admin.post("/api/fraud", json={"kind": "domain", "value": "bad.example"}).status_code == 409
     assert admin.delete(f"/api/fraud/{entry['id']}").status_code == 204
+    assert admin.post(f"/api/fraud/{entry['id']}/restore").json() == entry  # the same entry, not a new one
+    assert admin.get("/api/fraud").json() == [entry]
+    assert admin.post(f"/api/fraud/{entry['id']}/restore").status_code == 404  # only once
+    admin.delete(f"/api/fraud/{entry['id']}")
+    admin.post("/api/fraud", json={"kind": "domain", "value": "bad.example"})
+    assert admin.post(f"/api/fraud/{entry['id']}/restore").status_code == 409  # someone added it again by hand
     assert admin.get("/api/network").json() == {"clusters": [], "edges": []}
     assert admin.patch("/api/settings", json={"connectors": {"twitch": True}}).status_code == 409
     saved = admin.patch("/api/settings", json={"alerts": {"threshold": 90}, "vision_scoring_enabled": True}).json()

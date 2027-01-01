@@ -1,15 +1,17 @@
-import { Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useKeys } from "../hooks/useKeys";
 import { useMedia } from "../hooks/useMedia";
 import { useLiveEvents } from "../lib/events";
 import { t } from "../lib/i18n";
-import { useAuth, useWorkspace } from "../lib/session";
+import { useAuth, useWorkspace, useWorkspaces } from "../lib/session";
 import { read, write } from "../lib/storage";
 import { CommandPalette } from "./CommandPalette";
+import { QuickSearch } from "./QuickSearch";
+import { ShortcutSheet } from "./ShortcutSheet";
 import { MenuDrawer, Sidebar, TabBar } from "./Sidebar";
-import { Badge, IconButton, Kbd } from "./ui";
+import { Badge, IconButton, PageSkeleton } from "./ui";
 import { UpdateBanner } from "./Updates";
 
 const COLLAPSED = "scoutos.sidebar.collapsed";
@@ -17,14 +19,18 @@ const COLLAPSED = "scoutos.sidebar.collapsed";
 export function Shell({ children }: { children: ReactNode }) {
   const { data: auth } = useAuth();
   const workspace = useWorkspace();
+  const workspaces = useWorkspaces();
   const connected = useLiveEvents(workspace?.id);
   const { pathname } = useLocation();
   const roomy = useMedia("(min-width: 64rem)");
   const [collapsed, setCollapsed] = useState(() => read(COLLAPSED) === "true");
   const [menu, setMenu] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [keys, setKeys] = useState(false);
   const rail = !roomy || collapsed;
-  const mac = /Mac|iP/.test(navigator.userAgent);
+  const openPalette = useCallback(() => setPalette(true), []);
+  const openKeys = useCallback(() => setKeys(true), []);
+  const closeKeys = useCallback(() => setKeys(false), []);
 
   const collapse = useCallback(
     () =>
@@ -35,8 +41,9 @@ export function Shell({ children }: { children: ReactNode }) {
     [],
   );
   useKeys((event) => {
-    if (event.key !== "[" || !roomy) return false;
-    collapse();
+    if (event.key === "?") setKeys(true);
+    else if (event.key === "[" && roomy) collapse();
+    else return false;
     return true;
   });
   useEffect(() => {
@@ -62,17 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <IconButton className="-ms-1.5 md:hidden" label={t("common.menu")} aria-haspopup="dialog" onClick={() => setMenu(true)}>
           <Menu className="size-5" />
         </IconButton>
-        <button
-          type="button"
-          onClick={() => setPalette(true)}
-          className="press flex h-(--control-h) min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm text-ink-muted hover:border-line-strong sm:max-w-80 md:h-8"
-        >
-          <Search className="size-3.5 shrink-0" aria-hidden />
-          <span className="flex-1 truncate text-start">{t("common.palette.open")}</span>
-          <span className="hidden sm:block">
-            <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
-          </span>
-        </button>
+        <QuickSearch onCommands={openPalette} />
         <div className="ms-auto flex items-center gap-2">
           {workspace?.is_demo && <Badge tone="accent">{t("common.demo")}</Badge>}
           {auth?.dry_run && (
@@ -84,18 +81,20 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
       <UpdateBanner />
       <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-3 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:px-5 md:pb-10">
-        {children}
+        {/* Money, languages and how a page was left all depend on the workspace. */}
+        {workspaces.data || workspaces.error ? children : <PageSkeleton />}
       </main>
       <TabBar onMore={() => setMenu(true)} />
       {menu && <MenuDrawer key={pathname} connected={connected} onClose={() => setMenu(false)} />}
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} onShortcuts={openKeys} onSidebar={roomy ? collapse : undefined} />
+      {keys && <ShortcutSheet onClose={closeKeys} />}
     </div>
   );
 }
 
 export function PageHeader({ title, lead, actions }: { title: string; lead?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className={`mb-5 flex flex-wrap justify-between gap-3 ${lead ? "items-end" : "items-center"}`}>
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold">{title}</h1>
         {lead && <p className="mt-1 max-w-2xl text-ink-secondary">{lead}</p>}

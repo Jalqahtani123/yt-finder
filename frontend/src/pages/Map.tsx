@@ -13,18 +13,20 @@ import { RejectModal } from "../components/review";
 import { Button, IconButton, Input, PageSkeleton, Select } from "../components/ui";
 import { useKeys } from "../hooks/useKeys";
 import { useMedia } from "../hooks/useMedia";
+import { useFilters } from "../hooks/useSavedView";
 import { api } from "../lib/api";
 import { useSetCurrent } from "../lib/current";
 import { REASON_CHOICES, typeName, useEntityTypes } from "../lib/entities";
 import { onServerEvent } from "../lib/events";
 import { useTags } from "../lib/facets";
-import { toQuery, useFilters } from "../lib/filters";
+import { toQuery } from "../lib/filters";
 import { whole } from "../lib/format";
 import { t } from "../lib/i18n";
 import { canRun, isActive, usePlugins, useRuns } from "../lib/plugins";
 import { useReview, type Action } from "../lib/review";
-import { useCan } from "../lib/session";
+import { useCan, useWorkspace } from "../lib/session";
 import type { Entity, EntityKind, MapPin, PluginRun } from "../lib/types";
+import { remember, viewOf } from "../lib/viewState";
 import { AreaPanel, distance, MIN_RADIUS } from "./map/AreaPanel";
 import { PinList } from "./map/PinList";
 import { PinPreview } from "./map/PinPreview";
@@ -74,14 +76,16 @@ export default function WorldMap() {
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useFilters();
   const tags = useTags();
+  const workspace = useWorkspace()?.id;
+  const [left] = useState(() => viewOf(workspace ?? 0).map); // how it was left. It only matters at the start
   const [type, setType] = useState<EntityKind | "">("");
   const [search, setSearch] = useState("");
-  const [hidden, setHidden] = useState<ReadonlySet<PinLook>>(new Set());
+  const [hidden, setHidden] = useState<ReadonlySet<PinLook>>(() => new Set(LEGEND.filter((look) => left.hidden.includes(look))));
   const [area, setArea] = useState<Area | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [lit, setLit] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [listed, setListed] = useState<boolean | null>(null); // until someone decides, open where there is room
+  const [listed, setListedState] = useState(left.list); // until someone decides, open where there is room
   const [view, setView] = useState<LeafletMap | null>(null);
   const [bounds, setBounds] = useState<LatLngBounds | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -147,9 +151,23 @@ export default function WorldMap() {
     setView(map);
     const update = () => setBounds(map.getBounds());
     map.on("moveend resize", update);
+    map.on("moveend", () => {
+      const at = map.getCenter().wrap();
+      remember(workspace, "map", { at: { lat: near(at.lat), lng: near(at.lng), zoom: map.getZoom() } });
+    });
     update();
-  }, []);
-  const place = useCallback((centre: { lat: number; lng: number }) => setArea((old) => ({ lat: near(centre.lat), lng: near(centre.lng), radius_m: old?.radius_m ?? 1500 })), []);
+  }, [workspace]);
+  const setListed = (open: boolean) => {
+    setListedState(open);
+    if (wide) remember(workspace, "map", { list: open });
+  };
+  const toggleLook = (look: PinLook) => {
+    const next = new Set(hidden);
+    if (!next.delete(look)) next.add(look);
+    setHidden(next);
+    remember(workspace, "map", { hidden: [...next] });
+  };
+  const place = useCallback((centre: { lat: number; lng: number }) => setArea((old) => ({ lat: near(centre.lat), lng: near(centre.lng), radius_m: old?.radius_m ?? left.radius })), [left.radius]);
   const searchView = () => {
     if (!view) return;
     close();
@@ -211,7 +229,7 @@ export default function WorldMap() {
               key={tone}
               type="button"
               aria-pressed={!hidden.has(tone)}
-              onClick={() => setHidden((old) => new Set(old.has(tone) ? [...old].filter((item) => item !== tone) : [...old, tone]))}
+              onClick={() => toggleLook(tone)}
               className={clsx("press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm max-md:h-11 max-md:px-3.5", hidden.has(tone) ? "text-ink-muted line-through opacity-70" : "hover:border-line-strong")}
             >
               <span className={`map-${tone} size-2.5 rounded-full bg-(--pin)`} aria-hidden />
@@ -228,14 +246,17 @@ export default function WorldMap() {
       <div className="flex min-h-0 flex-1 gap-3">
         {wide && list}
         <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-line">
-          <MapCanvas pins={pins} fresh={fresh} selected={current?.ref} lit={lit} onHover={setHovered} onSelect={pick} picking={!!area} area={area} onArea={place} scanning={scanning} tiles={tiles} focus={focus} onReady={ready} />
+          <MapCanvas pins={pins} fresh={fresh} selected={current?.ref} lit={lit} onHover={setHovered} onSelect={pick} picking={!!area} area={area} onArea={place} scanning={scanning} tiles={tiles} focus={focus} start={focusId ? null : left.at} onReady={ready} />
           {view && <MapControls map={view} className={current && !wide ? "max-md:top-8 max-md:bottom-auto bottom-3" : "bottom-3"} />}
           {!wide && !open && !current && !area && (
             <Button className="absolute start-3 bottom-3 z-[1000] shadow-overlay" icon={<List className="size-4" />} onClick={() => setListed(true)}>
               {t("map.list")} <span className="text-ink-secondary tnum">{whole(inView.length)}</span>
             </Button>
           )}
-          {area && <AreaPanel finders={finders} area={area} onRadius={(metres) => setArea((old) => old && { ...old, radius_m: metres })} onFit={searchView} onClose={() => setArea(null)} />}
+          {area && <AreaPanel finders={finders} area={area} onRadius={(metres) => {
+                setArea((old) => old && { ...old, radius_m: metres });
+                remember(workspace, "map", { radius: metres });
+              }} onFit={searchView} onClose={() => setArea(null)} />}
           {!items.length && !checking.size && !area && (
             <div className="absolute inset-0 z-[900] grid place-items-center p-(--card-p)">
               <div className="rounded-lg bg-elevated shadow-overlay">

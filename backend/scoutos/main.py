@@ -22,6 +22,7 @@ from .api import (
     browser,
     creators,
     dashboard,
+    decisions,
     entities,
     integrations,
     leads,
@@ -33,6 +34,7 @@ from .api import (
     plugins,
     promos,
     scouting,
+    search,
     system,
 )
 from .api import settings as settings_api
@@ -66,6 +68,7 @@ ROUTERS = [
         auth,
         onboarding,
         dashboard,
+        decisions,
         creators,
         entities,
         browser,
@@ -78,6 +81,7 @@ ROUTERS = [
         plugins,
         promos,
         scouting,
+        search,
         settings_api,
         system,
         transfer_api,

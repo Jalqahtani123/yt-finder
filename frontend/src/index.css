@@ -54,6 +54,10 @@
   }
 }
 
+/* Messages stand above the bar for marked rows, never behind it. Outside the layers, so it beats their own place. */
+body:has([data-bulkbar]) .toaster { bottom: calc(var(--nav-h) + 5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 48rem) { body:has([data-bulkbar]) .toaster { bottom: 5.5rem; } }
+
 /* As utilities, so they work behind md: and max-md: too. */
 @utility tnum { font-variant-numeric: tabular-nums lining-nums; }
 @utility reading-surface { max-inline-size: 68ch; font-size: var(--text-reading); line-height: var(--text-reading--line-height); letter-spacing: 0; }

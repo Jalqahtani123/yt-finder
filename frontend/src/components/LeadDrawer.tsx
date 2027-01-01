@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { useKeys } from "../hooks/useKeys";
 import { api } from "../lib/api";
 import { typeName } from "../lib/entities";
 import { ago, compact, languageName } from "../lib/format";
@@ -19,6 +20,7 @@ import { LinkStatus } from "./LinkStatus";
 import { RejectModal } from "./review";
 import { Sparkline } from "./Sparkline";
 import { Avatar, Badge, IconButton, Skeleton, type Tone } from "./ui";
+import { useWriter } from "./Writer";
 
 const STATUS_TONE: Record<string, Tone> = { pending: "warning", approved: "positive", rejected: "danger", banned: "danger", skipped: "neutral", filtered: "neutral" };
 
@@ -77,10 +79,21 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
   const { data: lead, error, refetch } = useLead(ref);
   const { decide, undo } = useReview<Lead>(path);
   const [rejecting, setRejecting] = useState(false);
+  const writer = useWriter();
+  const id = useId();
+  useKeys((event) => {
+    if (event.key.toLowerCase() !== "d") return false;
+    onClose(); // D opened it, so D closes it
+    return true;
+  }, id);
   const about = lead && (isEntity(lead) ? [lead.subtitle, placeLine(lead)] : [lead.handle, `${compact(lead.subscribers)} ${t("queue.stats.subscribers").toLowerCase()}`, languageName(lead.spoken_language)]).filter(Boolean).join(" · ");
   return (
     <Drawer side="end" onClose={onClose} label={lead ? t("queue.detailsFor", { name: lead.title }) : t("queue.details")} className="w-full bg-surface sm:max-w-xl">
-      <div className="flex h-dvh flex-col" data-part="lead">
+      <div
+        id={id}
+        className="flex h-dvh flex-col"
+        data-part="lead"
+      >
         <header className="flex items-start gap-3 border-b border-line pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 ps-(--card-p) pe-2">
           {lead && (isEntity(lead) ? <KindTile type={lead.entity_type} size={40} /> : <Avatar name={lead.title} src={lead.avatar_url} size={40} />)}
           <div className="min-w-0 flex-1">
@@ -120,10 +133,11 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
         </div>
         {lead && (
           <footer className="@container flex flex-wrap items-center gap-2 border-t border-line px-(--card-p) pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <LeadActions compact lead={lead} busy={decide.isPending} undoing={undo.isPending} undo={() => undo.mutate(lead)} act={(action) => (action === "reject" ? setRejecting(true) : decide.mutate({ item: lead, action }))} />
+            <LeadActions compact writer={writer} lead={lead} busy={decide.isPending} undoing={undo.isPending} undo={() => undo.mutate(lead)} act={(action) => (action === "reject" ? setRejecting(true) : decide.mutate({ item: lead, action }))} />
           </footer>
         )}
       </div>
+      {writer.dialog}
       {rejecting && lead && (
         <RejectModal
           name={lead.title}
@@ -140,7 +154,7 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
 }
 
 /** Opens the drawer for a lead and closes it again. */
-export function useLeadDrawer(): [ReactNode, (ref: string) => void] {
-  const [ref, setRef] = useState<string | null>(null);
+export function useLeadDrawer(first: string | null = null): [ReactNode, (ref: string) => void] {
+  const [ref, setRef] = useState(first);
   return [ref && <LeadDrawer key={ref} lead={ref} onClose={() => setRef(null)} />, setRef];
 }

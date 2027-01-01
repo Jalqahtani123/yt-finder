@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { DataTable } from "../../components/DataTable";
 import { Modal } from "../../components/Dialog";
 import { LoadError } from "../../components/Empty";
 import { Badge, Button, Field, Input, PageSkeleton, Panel, Select } from "../../components/ui";
@@ -77,18 +78,29 @@ function Members({ me }: { me: User }) {
   return (
     <>
       <Panel flush title={t("settings.team.title")} hint={t("settings.team.hint")} actions={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t("settings.team.add")}</Button>}>
-        <ul>
-          {data.map((user) => (
-            <li key={user.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line row">
-              <span className="min-w-32 flex-1">
-                <span className="font-medium">{user.username}</span> {user.id === me.id && <Badge>{t("settings.team.you")}</Badge>} {!user.is_active && <Badge tone="warning">{t("settings.team.blocked")}</Badge>}
-                <span className="block text-xs text-ink-muted">{user.last_login_at ? t("settings.team.lastLogin", { when: ago(user.last_login_at) }) : t("settings.team.never")}</span>
+        <DataTable
+          label={t("settings.team.title")}
+          rows={data}
+          rowKey={(user) => user.id}
+          head={{
+            id: "name",
+            label: t("settings.team.username"),
+            cell: (user) => (
+              <span className="flex flex-wrap items-center gap-2">
+                {user.username} {user.id === me.id && <Badge>{t("settings.team.you")}</Badge>} {!user.is_active && <Badge tone="warning">{t("settings.team.blocked")}</Badge>}
               </span>
-              <span className="w-36"><RoleSelect label={`${t("settings.team.role")}: ${user.username}`} value={user.role} onChange={(role) => change.mutate(() => api.patch(`/auth/users/${user.id}`, { role }))} /></span>
-              <Button size="sm" className="w-20" disabled={user.id === me.id} onClick={() => change.mutate(() => api.patch(`/auth/users/${user.id}`, { is_active: !user.is_active }))}>{t(user.is_active ? "settings.team.block" : "settings.team.unblock")}</Button>
-            </li>
-          ))}
-        </ul>
+            ),
+          }}
+          columns={[
+            { id: "login", label: t("settings.team.login"), cell: (user) => (user.last_login_at ? ago(user.last_login_at) : t("settings.team.never")), className: "text-ink-secondary" },
+            { id: "role", label: t("settings.team.role"), cell: (user) => <span className="block max-w-40"><RoleSelect label={`${t("settings.team.role")}: ${user.username}`} value={user.role} onChange={(role) => change.mutate(() => api.patch(`/auth/users/${user.id}`, { role }))} /></span> },
+          ]}
+          actions={(user) => (
+            <Button size="sm" className="max-md:my-2 max-md:me-2" disabled={user.id === me.id} onClick={() => change.mutate(() => api.patch(`/auth/users/${user.id}`, { is_active: !user.is_active }))}>
+              {t(user.is_active ? "settings.team.block" : "settings.team.unblock")}
+            </Button>
+          )}
+        />
       </Panel>
       {adding && <AddUser onClose={() => setAdding(false)} />}
     </>

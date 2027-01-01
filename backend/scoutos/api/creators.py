@@ -17,10 +17,10 @@ from .serializers import add_linked, creator_brief, creator_out
 
 router = APIRouter(prefix="/api/creators", tags=["review queue"])
 SORTS = {
-    "score": Creator.ai_score.desc(),
-    "promo": Creator.promo_score.desc(),
-    "newest": Creator.found_at.desc(),
-    "subscribers": Creator.subscribers.desc(),
+    "score": Creator.ai_score,
+    "promo": Creator.promo_score,
+    "newest": Creator.found_at,
+    "subscribers": Creator.subscribers,
 }
 
 
@@ -39,6 +39,7 @@ def list_creators(
     q: Leads,
     status: Status = "pending",
     sort: Literal["score", "promo", "newest", "subscribers"] = "score",
+    reverse: bool = False,
     search: str = Query("", max_length=100),
     platform: list[str] = Query([], max_length=20),
     integrity: list[Integrity] = Query([]),
@@ -56,7 +57,7 @@ def list_creators(
     rows = c.db.scalars(
         select(Creator)
         .where(*where)
-        .order_by(SORTS[sort], Creator.id.desc())
+        .order_by(SORTS[sort].asc() if reverse else SORTS[sort].desc(), Creator.id.desc())
         .options(selectinload(Creator.videos), selectinload(Creator.query))
         .limit(limit)
         .offset(offset)
@@ -124,12 +125,12 @@ def creator_timeline(
 def give_feedback(creator_id: int, body: FeedbackIn, c: Reviewer) -> dict[str, Any]:
     creator = c.get(Creator, creator_id)
     try:
-        grade(c.db, c.workspace, creator, body.action, body.reason, body.note, c.user)
+        event = grade(c.db, c.workspace, creator, body.action, body.reason, body.note, c.user)
     except FeedbackError as exc:
         raise HTTPException(422, str(exc)) from exc
     c.audit(f"creator.{body.action}", "creator", creator.id, reason=body.reason, note=body.note)
     c.db.commit()
-    return _full(c, [creator])[0]
+    return _full(c, [creator])[0] | {"event_id": event.id}
 
 
 @router.post("/{creator_id}/undo")

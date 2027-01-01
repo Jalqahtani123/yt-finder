@@ -14,9 +14,18 @@ from ..context import AppContext
 from ..core.activity import record
 from ..core.clock import day_start_utc, utcnow
 from ..core.events import emit
-from ..db.models import Creator, DNCEntry, OutreachMessage, PitchTemplate, SystemState, User, Workspace
+from ..db.models import (
+    Creator,
+    DNCEntry,
+    OutreachMessage,
+    PitchTemplate,
+    PromoCampaign,
+    SystemState,
+    User,
+    Workspace,
+)
 from . import mailers
-from .pitch import render, tracking_code, unknown_placeholders
+from .pitch import render, tracking_code, unfilled, variables
 from .stages import advance
 from .windows import next_slot
 
@@ -100,10 +109,11 @@ def approve(ctx: AppContext, s: Session, workspace: Workspace, message: Outreach
         raise OutreachError("Add a valid email address first")
     if not message.subject.strip() or not message.body.strip():
         raise OutreachError("Write a subject and a message first")
-    if missing := unknown_placeholders(message.subject, message.body) or re.findall(
-        r"\{\{.*?\}\}", message.subject + message.body
-    ):
-        raise OutreachError(f"Fill in {missing[0]} first")
+    code = s.scalar(select(PromoCampaign.tracking_code).filter_by(creator_id=creator.id).limit(1)) or ""
+    if missing := unfilled(variables(creator, workspace, code), message.subject, message.body):
+        raise OutreachError(f"Fill in {{{{{missing[0]}}}}} first")
+    message.subject = render(message.subject, creator, workspace, code)[:300]  # the exact text the preview showed
+    message.body = render(message.body, creator, workspace, code)
     if do_not_contact(s, workspace.id, message.to_email):
         raise OutreachError("This address is on the do-not-contact list")
     is_reply = message.step >= REPLY_STEP

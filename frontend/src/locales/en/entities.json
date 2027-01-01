@@ -15,7 +15,6 @@
   "open": "Open website",
   "outreach": "Draft outreach",
   "drafted": "Drafted a first email to {name}",
-  "shortcuts": "A approve · Shift A strong fit · R reject · S skip · Space open website · J and K move",
   "reasons": {
     "WRONG_CATEGORY": "Wrong kind", "WRONG_LOCATION": "Wrong location", "LOW_QUALITY": "Low quality",
     "CLOSED_OR_DEAD": "Closed or gone", "TOO_BIG_OR_SMALL": "Too big or too small", "NO_CONTACT_INFO": "No contact info",

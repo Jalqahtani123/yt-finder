@@ -1,16 +1,17 @@
 import clsx from "clsx";
 import { Check, Globe, LoaderCircle, Mail, MessageCircle, Phone, Send, SkipForward, Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Handle, usePull } from "../../components/BottomSheet";
 import { LoadError } from "../../components/Empty";
 import { FieldValue, KindTile, placeLine, present } from "../../components/EntityCard";
 import { canDecide } from "../../components/LeadActions";
 import { lookOf } from "../../components/MapCanvas";
 import { Badge, Bar, Button, IconButton, Kbd, Skeleton } from "../../components/ui";
+import { useWriter } from "../../components/Writer";
 import { useFields } from "../../lib/entities";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
-import { useDraft, type Action } from "../../lib/review";
+import type { Action } from "../../lib/review";
 import { scoreTone, TONE_TEXT } from "../../lib/score";
 import { useCan } from "../../lib/session";
 import type { Entity, EntityField, MapPin } from "../../lib/types";
@@ -62,8 +63,8 @@ function Contacts({ entity }: { entity: Entity }) {
 /** What a pin is, and the quick decision. Everything else is one click further, in the details. */
 export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetails, onClose }: { pin: MapPin; entity?: Entity; error: unknown; retry: () => void; act: (action: Action) => void; undo: () => void; busy: boolean; onDetails: () => void; onClose: () => void }) {
   const canReview = useCan("REVIEWER");
-  const navigate = useNavigate();
-  const draft = useDraft();
+  const writer = useWriter();
+  const pull = usePull(onClose);
   const look = lookOf(pin);
   const score = entity?.ai_score ?? pin.score;
   const tone = scoreTone(score ?? 0, pin.status === "banned");
@@ -71,9 +72,11 @@ export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetai
     <section
       aria-label={pin.title}
       data-part="preview"
-      className="rise absolute z-[1200] grid gap-3 bg-elevated p-(--card-p) shadow-overlay max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-xl md:start-3 md:bottom-3 md:w-80 md:rounded-lg lg:bottom-9"
+      style={pull.style}
+      className="rise scroll-slim absolute z-[1200] grid gap-3 bg-elevated p-(--card-p) shadow-overlay max-md:inset-x-0 max-md:bottom-0 max-md:max-h-full max-md:overflow-y-auto max-md:rounded-t-2xl max-md:pt-5 md:start-3 md:bottom-3 md:w-80 md:rounded-lg lg:bottom-9"
     >
-      <header className="flex items-start gap-3">
+      <header {...pull.handle} className="flex items-start gap-3 max-md:touch-none">
+        <Handle />
         <KindTile type={pin.entity_type} size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="leading-tight font-semibold break-words">{pin.title}</h2>
@@ -128,7 +131,7 @@ export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetai
               ) : (
                 <>
                   {entity.status === "approved" && (
-                    <Button variant="primary" className="flex-1" icon={<Send className="size-4" />} busy={draft.isPending} onClick={() => (entity.contact_id ? void navigate(`/outreach?creator=${entity.contact_id}`) : draft.mutate(entity))}>
+                    <Button variant="primary" className="flex-1" icon={<Send className="size-4" />} busy={writer.busy} onClick={() => writer.start(entity)}>
                       {t(entity.contact_id ? "queue.openOutreach" : "entities.outreach")}
                     </Button>
                   )}
@@ -141,6 +144,7 @@ export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetai
           )}
         </>
       )}
+      {writer.dialog}
     </section>
   );
 }

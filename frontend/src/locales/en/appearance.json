@@ -15,6 +15,10 @@
     "midnight": "Midnight Ink",
     "midnightHelp": "Near black, for OLED screens"
   },
+  "layout": "Layout",
+  "layoutHelp": "Pages open the way you left them on this device: tabs, filters, columns and the map. Your theme and data are not touched by a reset.",
+  "resetLayout": "Reset saved layout",
+  "layoutReset": "Every page looks as it did at first",
   "density": "Density",
   "densityHelp": "How much fits on the screen. On a phone, everything you tap stays large either way.",
   "comfortable": "Comfortable",

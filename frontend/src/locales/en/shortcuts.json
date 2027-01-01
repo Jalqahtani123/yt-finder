@@ -1,0 +1,10 @@
+{
+  "title": "Keyboard shortcuts",
+  "note": "Single keys work while nobody is typing and no dialog is open.",
+  "groups": { "navigation": "Navigation", "queue": "Review queue", "bulk": "Bulk selection", "general": "General" },
+  "next": "Next lead", "previous": "Previous lead", "search": "Search", "palette": "Every command",
+  "approve": "Approve", "strong": "Approve as a strong fit", "reject": "Reject, then 1 to 8 for the reason", "skip": "Skip", "details": "Open or close the details", "write": "Write to an approved lead", "open": "Open the channel or website",
+  "mark": "Select or unselect", "stretch": "Select everything in between", "clear": "Clear the selection",
+  "help": "Show this list", "sidebar": "Fold or unfold the menu", "close": "Close what is open",
+  "click": "click"
+}

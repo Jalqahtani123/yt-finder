@@ -12,5 +12,6 @@ import outreach from "./outreach.json";
 import plugins from "./plugins.json";
 import queue from "./queue.json";
 import settings from "./settings.json";
+import shortcuts from "./shortcuts.json";
 
-export default { appearance, browser, common, dashboard, entities, integrations, learning, map, mcp, onboarding, outreach, plugins, queue, settings };
+export default { appearance, browser, common, dashboard, entities, integrations, learning, map, mcp, onboarding, outreach, plugins, queue, settings, shortcuts };

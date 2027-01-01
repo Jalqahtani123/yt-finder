@@ -8,12 +8,13 @@ import { api } from "../lib/api";
 import { useBadges, type Badges } from "../lib/badges";
 import { t } from "../lib/i18n";
 import { useAuth, useCan, useWorkspaces } from "../lib/session";
+import { forget } from "../lib/storage";
 import { useTheme } from "../lib/theme";
 import { toastError } from "../lib/toast";
 import { Drawer } from "./Dialog";
 import { Mark } from "./Logo";
 import { ThemeSwatches } from "./ThemePicker";
-import { IconButton, Kbd, Tip } from "./ui";
+import { IconButton, Tip } from "./ui";
 
 function WorkspaceSwitcher({ rail }: { rail?: boolean }) {
   const { data } = useWorkspaces();
@@ -123,6 +124,7 @@ function useSignOut() {
   return async () => {
     await api.post("/auth/logout").catch(toastError);
     client.clear();
+    forget("scoutos.palette.recents", "scoutos.noteDraft."); // a shared computer keeps nothing of this person
     location.assign("/login");
   };
 }
@@ -266,5 +268,3 @@ export function TabBar({ onMore }: { onMore: () => void }) {
     </nav>
   );
 }
-
-export const ShortcutHint = ({ keys }: { keys: string }) => <Kbd className="pointer-coarse:hidden max-lg:hidden">{keys}</Kbd>;

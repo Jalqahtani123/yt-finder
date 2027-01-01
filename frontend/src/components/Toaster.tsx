@@ -30,7 +30,11 @@ function Item({ item }: { item: Toast }) {
       onPointerLeave={(event) => !event.currentTarget.contains(document.activeElement) && setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setHeld(false)}
-      onKeyDown={(event) => event.key === "Escape" && dismiss(item.id)}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault(); // it closes this message and nothing else
+        dismiss(item.id);
+      }}
       className="toast pointer-events-auto relative flex max-w-sm items-center gap-2.5 overflow-hidden rounded-md bg-elevated py-1.5 ps-3 pe-1.5 text-base shadow-overlay"
     >
       <span className="shrink-0">{ICON[item.tone]}</span>

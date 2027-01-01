@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
-import { useSearchParams } from "react-router";
 import { api } from "./api";
 import { t } from "./i18n";
 import type { EntityField, EntityKind, EntityTypeInfo } from "./types";
@@ -11,14 +9,6 @@ export const ENTITY_REASONS = ["WRONG_CATEGORY", "WRONG_LOCATION", "LOW_QUALITY"
 export const REASON_CHOICES = ENTITY_REASONS.map((code) => ({ code, label: t(`entities.reasons.${code}`) }));
 
 export const useEntityTypes = () => useQuery({ queryKey: ["entities", "types"], queryFn: () => api.get<EntityTypeInfo[]>("/entities/types") });
-
-/** The type a page is showing, kept in the address so links and the back button work. */
-export function useEntityType(): [EntityKind, (next: EntityKind) => void] {
-  const [params, setParams] = useSearchParams();
-  const type = KINDS.find((kind) => kind === params.get("type")) ?? "creator";
-  const set = useCallback((next: EntityKind) => setParams(next === "creator" ? {} : { type: next }), [setParams]);
-  return [type, set];
-}
 
 /** "Places". Plugins name their own custom type. */
 export const typeName = (type: EntityKind, info?: EntityTypeInfo, one = false): string =>

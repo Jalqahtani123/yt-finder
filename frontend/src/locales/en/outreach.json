@@ -34,6 +34,18 @@
   "emptyHelp": "Approve a lead in the queue to start drafting a pitch.",
   "openQueue": "Open Review queue",
   "emptyColumn": "Nothing in this stage yet",
+  "moveCard": "Move {name} to another stage",
+  "composer": {
+    "view": "View", "write": "Write", "preview": "Preview", "dryRun": "Dry run — simulated approval",
+    "from": "From", "footer": "Added by ScoutOS to every first email and follow-up",
+    "awake": "{time} for them, so it goes out soon after you approve", "asleep": "{time} for them — queued for {day} {hour}",
+    "changeTo": "Change the address", "useEmail": "Use email instead", "dm": "ScoutOS never writes on Discord by itself. Copy the message and send it yourself.",
+    "insert": "Insert", "chips": { "first_name": "First name", "creator_name": "Full name", "recent_video": "Recent video", "hook": "Opening line", "product_name": "Product", "tracking_code": "Tracking code", "sender_name": "Your name" },
+    "tone": "Tone", "tones": { "casual": "Casual", "direct": "Direct", "warm": "Warm", "short": "Short" }, "tie": "Your recent video “{video}” is what made me write.",
+    "rewrite": "Rewrite with {name}", "revert": "Revert", "same": "There was nothing to change",
+    "counts": "{words} words · {characters} characters", "seconds": "~{count} sec read", "minutes": "~{count} min read", "long": "Longer than most replies favor — try Short",
+    "missing": "Nothing is known for {names}. Write it yourself or take it out.", "copy": "Copy message", "copyMore": "More ways to copy", "copyBody": "Body only"
+  },
   "conversation": {
     "write": "Write a pitch",
     "rewrite": "Write another version",
@@ -42,15 +54,13 @@
     "none": "No messages yet",
     "noneHelp": "ScoutOS drafts a pitch from this creator's videos. You approve it before anything is sent.",
     "to": "To", "subject": "Subject", "message": "Message",
-    "footer": "Added to every first email and follow-up",
     "followUps": "Send follow-ups after {days} days if there is no answer",
     "approve": "Approve and queue", "approveDry": "Approve (simulated)", "approved": "Approved. It is sent in the creator's daytime.",
     "sendsAt": "Goes out {when}", "takeBack": "Take back", "first": "First email", "followUp": "Follow-up {n}", "answer": "Answer", "from": "From {name}",
     "logReply": "Log a reply", "logHelp": "Paste an answer you got elsewhere. ScoutOS sorts it and reads the price.", "logSave": "Save reply",
     "writeAnswer": "Write an answer", "answerHelp": "Saved as a draft in the same conversation. It is sent once you approve it.", "answerSave": "Save draft",
     "blocked": "This address is on the do-not-contact list.",
-    "book": "Book promo", "viewPromo": "Open promo", "channel": "Open channel",
-    "localTime": "{time} for them"
+    "book": "Book promo", "viewPromo": "Open promo", "channel": "Open channel"
   },
   "negotiation": {
     "fair": "Fair price", "for": "for about {views} views", "cpm": "{low} to {high} per 1,000 views",

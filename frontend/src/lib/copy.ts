@@ -1,17 +1,24 @@
 import { t } from "./i18n";
 import { toast, toastError } from "./toast";
 
+/** The clipboard API needs HTTPS. A home server is often plain HTTP, where a marked text can still be copied. */
+export async function toClipboard(text: string): Promise<void> {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const back = document.activeElement;
+  const area = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
+  area.setAttribute("aria-hidden", "true");
+  Object.assign(area.style, { position: "fixed", top: "0", opacity: "0" });
+  ([...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body).append(area); // behind an open dialog nothing can be marked
+  area.select();
+  const done = document.execCommand("copy");
+  area.remove();
+  if (back instanceof HTMLElement) back.focus({ preventScroll: true });
+  if (!done) throw new Error(t("common.copyFailed"));
+}
+
 export async function copyText(text: string): Promise<void> {
   try {
-    if (navigator.clipboard) await navigator.clipboard.writeText(text);
-    else {
-      // The clipboard API needs HTTPS; a home server is often plain HTTP.
-      const area = Object.assign(document.createElement("textarea"), { value: text });
-      (document.querySelector("dialog[open]") ?? document.body).append(area);
-      area.select();
-      document.execCommand("copy");
-      area.remove();
-    }
+    await toClipboard(text);
     toast(t("common.copied"));
   } catch (error) {
     toastError(error);

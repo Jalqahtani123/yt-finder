@@ -369,6 +369,13 @@ export function Avatar({ name, src, size = 40 }: { name: string; src?: string; s
   );
 }
 
+/** A key next to what it does. Only where there is room and a real keyboard is likely. */
+export const ShortcutHint = ({ keys }: { keys: string }) => (
+  <kbd aria-hidden className="ms-0.5 rounded-sm border border-current/25 px-1 font-mono text-xs leading-4 font-normal opacity-80 max-lg:hidden pointer-coarse:hidden">
+    {keys}
+  </kbd>
+);
+
 export const Kbd = ({ children, className }: { children: ReactNode; className?: string }) => (
   <kbd className={clsx("rounded border border-line bg-sunken px-1.5 font-mono text-xs leading-5 text-ink-secondary", className)}>{children}</kbd>
 );

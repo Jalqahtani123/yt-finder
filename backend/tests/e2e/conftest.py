@@ -29,7 +29,9 @@ ROUTES = (
     "/settings/team", "/settings/backups", "/settings/health", "/settings/audit",
 )  # fmt: skip
 PHONE = {"width": 390, "height": 844}
+SMALL_PHONE = {"width": 360, "height": 800}
 DESKTOP = {"width": 1280, "height": 800}
+HOME_SERVER = "scoutos.test"  # the same server under a name that is not this computer, so plain HTTP is not trusted
 expect.set_options(timeout=8000)
 
 
@@ -39,7 +41,10 @@ def chromium() -> Iterator[Browser]:
         reason = "the web app is not built"
         pytest.fail(reason) if os.environ.get("SCOUTOS_E2E") == "required" else pytest.skip(reason)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ.get("BROWSER_EXECUTABLE_PATH") or None)
+        browser = playwright.chromium.launch(
+            executable_path=os.environ.get("BROWSER_EXECUTABLE_PATH") or None,
+            args=[f"--host-resolver-rules=MAP {HOME_SERVER} 127.0.0.1"],
+        )
         yield browser
         browser.close()
 

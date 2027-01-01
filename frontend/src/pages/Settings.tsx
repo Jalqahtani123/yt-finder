@@ -2,9 +2,10 @@ import clsx from "clsx";
 import { NavLink, Navigate, useNavigate, useParams } from "react-router";
 import { PageHeader } from "../components/Shell";
 import { Select } from "../components/ui";
-import { t, type MessageKey } from "../lib/i18n";
+import { t } from "../lib/i18n";
 import { useCan } from "../lib/session";
-import { SECTIONS } from "./settings/sections";
+import { forAdmins, SECTIONS, type SectionId } from "./settings/list";
+import { PAGES } from "./settings/sections";
 
 const GROUPS = ["scouting", "promotion", "system"] as const;
 
@@ -12,10 +13,11 @@ export default function Settings() {
   const { section = "workspace" } = useParams();
   const navigate = useNavigate();
   const isAdmin = useCan("ADMIN");
-  const visible = SECTIONS.filter((item) => isAdmin || !item.admin);
+  const visible = SECTIONS.filter((item) => isAdmin || !forAdmins(item));
   const current = visible.find((item) => item.id === section);
   if (!current) return <Navigate to="/settings" replace />;
-  const label = (id: string) => t(`settings.sections.${id}` as MessageKey);
+  const label = (id: SectionId) => t(`settings.sections.${id}`);
+  const Page = PAGES[current.id];
   return (
     <>
       <PageHeader title={t("settings.title")} />
@@ -49,7 +51,7 @@ export default function Settings() {
           ))}
         </nav>
         <div className="grid min-w-0 content-start gap-(--card-gap)">
-          <current.component />
+          <Page />
         </div>
       </div>
     </>

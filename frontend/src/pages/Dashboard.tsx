@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CircleAlert, CircleCheck, Dot, Pause, Play, RotateCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { ChartPanel, DailyBars, Meter, PercentLine, RankedBars } from "../components/charts";
 import { Discover } from "../components/Discover";
 import { PipelinePulseStrip } from "../components/PipelinePulseStrip";
@@ -10,9 +10,10 @@ import { PageHeader } from "../components/Shell";
 import { Sparkline } from "../components/Sparkline";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Empty, LoadError } from "../components/Empty";
-import { Button, LinkButton, PageSkeleton, Panel } from "../components/ui";
+import { Button, LinkButton, PageSkeleton, Panel, Segmented } from "../components/ui";
 import { api } from "../lib/api";
-import { humanize, useEntityType } from "../lib/entities";
+import { useEntityType, useSavedView, useViewParams } from "../hooks/useSavedView";
+import { humanize } from "../lib/entities";
 import { ago, clock, languageName, region, shortDay, whole } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { useCan } from "../lib/session";
@@ -108,12 +109,17 @@ const nameOf = (key: string, format: (code: string) => string) =>
   key === "unknown" ? t("common.unknown") : key === "other" ? t("common.other") : format(key) || key;
 
 export default function Dashboard() {
-  const [type] = useEntityType();
+  const saved = useSavedView("dashboard");
+  const [type] = useEntityType("dashboard");
+  const [params, change] = useViewParams("dashboard");
+  const days = params.get("days") === "7" ? 7 : 30;
   const creators = type === "creator";
   const { data, error, refetch } = useQuery({ queryKey: ["dashboard", type], queryFn: () => api.get<Data>(`/dashboard?entity_type=${type}`), refetchInterval: 60_000 });
+  if (saved) return <Navigate to={{ search: saved }} replace />;
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   const { kpis, quota, trends } = data;
+  const range = trends.slice(-days);
   const hasFound = trends.some((row) => row.found);
   const sum = (key: "found" | "approved" | "punished") => trends.map((_, index) => trends.slice(0, index + 1).reduce((total, row) => total + row[key], 0));
   const hasPrecision = trends.some((row) => row.precision !== null);
@@ -123,13 +129,13 @@ export default function Dashboard() {
         title={t("dashboard.title")}
         actions={
           kpis.pending > 0 && (
-            <Link to={creators ? "/queue" : `/queue?type=${type}`} className="tap text-sm font-medium text-accent hover:underline">
+            <Link to={`/queue?${creators ? "" : `type=${type}&`}tab=pending`} className="tap text-sm font-medium text-accent hover:underline">
               {t("dashboard.kpi.pending", { count: whole(kpis.pending) })}
             </Link>
           )
         }
       />
-      <TypeSwitch />
+      <TypeSwitch page="dashboard" />
       <div className="grid gap-(--card-gap)">
         <PipelinePulseStrip counts={data.pipeline} type={type} />
         <Discover />
@@ -163,22 +169,29 @@ export default function Dashboard() {
         )}
         <div className="grid gap-(--card-gap) lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <div className="grid content-start gap-(--card-gap)">
+            <Segmented
+              className="justify-self-end"
+              label={t("dashboard.charts.range")}
+              value={String(days)}
+              onChange={(next) => change((address) => (next === "30" ? address.delete("days") : address.set("days", next)))}
+              items={["7", "30"].map((count) => ({ id: count, label: t("dashboard.charts.days", { count }) }))}
+            />
             <ChartPanel
               title={t("dashboard.charts.precision")}
               hint={t(creators ? "dashboard.charts.precisionHint" : "dashboard.charts.precisionHintAny")}
               columns={[t("dashboard.charts.day"), t("dashboard.charts.precision")]}
-              rows={trends.map((row) => [shortDay(row.day), row.precision === null ? "–" : `${row.precision}%`])}
+              rows={range.map((row) => [shortDay(row.day), row.precision === null ? "–" : `${row.precision}%`])}
               empty={hasPrecision ? undefined : t("dashboard.charts.noPrecision")}
             >
-              <PercentLine data={trends.map((row) => ({ day: row.day, value: row.precision }))} series={t("dashboard.charts.precision")} />
+              <PercentLine data={range.map((row) => ({ day: row.day, value: row.precision }))} series={t("dashboard.charts.precision")} />
             </ChartPanel>
             <ChartPanel
               title={t(creators ? "dashboard.charts.found" : "dashboard.charts.foundAny")}
               columns={[t("dashboard.charts.day"), t("dashboard.charts.foundSeries")]}
-              rows={trends.map((row) => [shortDay(row.day), row.found])}
+              rows={range.map((row) => [shortDay(row.day), row.found])}
               empty={hasFound ? undefined : t(creators ? "dashboard.charts.empty" : "dashboard.charts.emptyAny")}
             >
-              <DailyBars data={trends.map((row) => ({ day: row.day, value: row.found }))} series={t("dashboard.charts.foundSeries")} />
+              <DailyBars data={range.map((row) => ({ day: row.day, value: row.found }))} series={t("dashboard.charts.foundSeries")} />
             </ChartPanel>
           </div>
           <div className="relative">

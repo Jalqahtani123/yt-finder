@@ -1,4 +1,4 @@
-"""notes, tags, reminders, duplicate decisions, what a score is made of, and full-text search
+"""notes, tags, reminders, duplicate decisions, what a score is made of, exact undo and full-text search
 
 Only adds: new tables, and new columns that may be empty.
 
@@ -20,6 +20,10 @@ ADDED = (
     ("creators", "snoozed_until", "DATETIME"),
     ("entities", "snoozed_until", "DATETIME"),
     ("entities", "score_parts", "JSON"),
+    ("feedback_events", "before", "VARCHAR(20)"),
+    ("feedback_events", "replaced_id", "INTEGER"),
+    ("entity_feedback", "before", "VARCHAR(20)"),
+    ("entity_feedback", "replaced_id", "INTEGER"),
 )
 ONE_LEAD = "(creator_id IS NULL) <> (entity_id IS NULL)"
 

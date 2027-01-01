@@ -1,8 +1,10 @@
-import { MonitorCog } from "lucide-react";
+import { MonitorCog, RotateCcw } from "lucide-react";
 import { ThemeCards } from "../../components/ThemePicker";
 import { Avatar, Badge, Button, Panel, Segmented } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import { useTheme } from "../../lib/theme";
+import { toast } from "../../lib/toast";
+import { resetViews } from "../../lib/viewState";
 
 /** Two real rows, so the spacing can be judged before leaving the page. */
 const Specimen = () => (
@@ -43,6 +45,18 @@ export function Appearance() {
         actions={<Segmented label={t("appearance.density")} value={density} onChange={setDensity} items={(["comfortable", "compact"] as const).map((id) => ({ id, label: t(`appearance.${id}`) }))} />}
       >
         <Specimen />
+      </Panel>
+      <Panel title={t("appearance.layout")} hint={t("appearance.layoutHelp")}>
+        <Button
+          size="sm"
+          icon={<RotateCcw className="size-4" />}
+          onClick={() => {
+            resetViews();
+            toast(t("appearance.layoutReset"));
+          }}
+        >
+          {t("appearance.resetLayout")}
+        </Button>
       </Panel>
     </>
   );

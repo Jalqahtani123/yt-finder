@@ -38,12 +38,12 @@
   },
   "dnc": {
     "title": "Do not contact", "hint": "Nothing is ever sent to these. Anyone who answers STOP is added for you.",
-    "value": "Email or domain", "placeholder": "name@example.com or @example.com", "empty": "Nobody is blocked", "emptyHelp": "People who opt out appear here."
+    "value": "Email or domain", "placeholder": "name@example.com or @example.com", "empty": "Nobody is blocked", "emptyHelp": "People who opt out appear here.", "removed": "{value} can be written to again"
   },
   "team": {
     "title": "People", "hint": "Everyone here can sign in to this server.", "add": "Add person", "username": "Username", "password": "First password",
     "passwordHelp": "At least 10 characters. They can change it after signing in.", "role": "Role", "you": "You", "blocked": "Blocked", "block": "Block", "unblock": "Unblock",
-    "lastLogin": "Signed in {when}", "never": "Never signed in",
+    "login": "Last signed in", "never": "Never",
     "roles": { "ADMIN": "Admin", "REVIEWER": "Reviewer", "READ_ONLY": "Read only" },
     "roleHelp": { "ADMIN": "Can change everything, including people, keys and backups.", "REVIEWER": "Can review creators, run outreach and manage promos.", "READ_ONLY": "Can look at everything except admin pages." },
     "changePassword": "Your password", "changeHint": "Changing it signs you out on other devices.", "current": "Current password", "new": "New password", "changed": "Password changed."
@@ -84,7 +84,7 @@
     "banner": "ScoutOS {version} is available.", "see": "See how to update", "hide": "Hide until the next version",
     "progress": { "backing_up": "Making a backup", "checking": "Checking the update", "downloading": "Downloading", "installing": "Installing. ScoutOS opens again by itself", "current": "You already have the newest version" }
   },
-  "audit": { "title": "Audit log", "hint": "Who changed what, newest first.", "empty": "Nothing recorded yet", "emptyHelp": "Sign-ins, decisions and changed settings appear here.", "more": "Show older" },
+  "audit": { "title": "Audit log", "hint": "Who changed what, newest first.", "action": "What", "who": "Who", "when": "When", "detail": "Details", "empty": "Nothing recorded yet", "emptyHelp": "Sign-ins, decisions and changed settings appear here.", "more": "Show older" },
   "features": {
     "title": "Features",
     "vision": "Thumbnail scoring", "visionHelp": "Shows recent thumbnails to the Scout, which rates them from 1 to 10. Uses more AI tokens.",
@@ -129,8 +129,8 @@
   },
   "blacklist": {
     "title": "Fraud shield", "hint": "New finds that match any of these are blocked. Banning one adds its details here.",
-    "kind": "Type", "value": "Value", "kinds": { "handle": "Handle", "email": "Email", "discord": "Discord", "domain": "Domain", "avatar": "Avatar", "phone": "Phone", "fingerprint": "Listing" },
+    "kind": "Type", "value": "Value", "reason": "Why", "added": "Added", "kinds": { "handle": "Handle", "email": "Email", "discord": "Discord", "domain": "Domain", "avatar": "Avatar", "phone": "Phone", "fingerprint": "Listing" },
     "examples": { "handle": "@channel", "email": "name@example.com", "discord": "discord.gg/invite", "domain": "example.com" },
-    "empty": "Nothing is blocked", "emptyHelp": "Ban a creator in the queue, or add a detail above."
+    "empty": "Nothing is blocked", "emptyHelp": "Ban a creator in the queue, or add a detail above.", "removed": "{value} is no longer blocked"
   }
 }

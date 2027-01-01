@@ -105,7 +105,9 @@ def test_each_stage_opens_the_list_behind_its_number(visit, viewport):
         if goal.startswith("/queue"):
             expect(page.get_by_role("tab", selected=True)).to_contain_text(count)
         else:
-            expect(page.locator("main tbody tr")).to_have_count(int(count))
+            # Rows where there is room, cards on a phone.
+            rows = page.get_by_label("Pipeline", exact=True).locator("li" if viewport else "tbody tr")
+            expect(rows).to_have_count(int(count))
 
 
 def test_filters_are_pills_that_can_be_undone(visit):

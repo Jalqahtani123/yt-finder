@@ -1,11 +1,12 @@
 import clsx from "clsx";
-import { typeName, useEntityType, useEntityTypes } from "../lib/entities";
+import { useEntityType } from "../hooks/useSavedView";
+import { typeName, useEntityTypes } from "../lib/entities";
 import { t } from "../lib/i18n";
 import type { EntityKind } from "../lib/types";
 
 /** Chooses which kind of thing a page shows. Hidden until there is more than one. */
-export function TypeSwitch({ counts = "pending" }: { counts?: "pending" | "none" }) {
-  const [type, setType] = useEntityType();
+export function TypeSwitch({ counts = "pending", page }: { counts?: "pending" | "none"; page: "queue" | "learning" | "dashboard" }) {
+  const [type, setType] = useEntityType(page);
   const { data = [] } = useEntityTypes();
   const known = data.filter((item) => item.type === "creator" || item.type === type || Object.keys(item.counts).length > 0);
   const shown = known.some((item) => item.type === type) ? known : [...known, { type, label: null, counts: {}, fields: [] }];

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, CircleAlert, Download, Save } from "lucide-react";
+import { DataTable } from "../../components/DataTable";
 import { Empty, LoadError } from "../../components/Empty";
 import { Badge, Button, PageSkeleton, Panel } from "../../components/ui";
 import { ExportButton, ImportButton } from "../../components/Transfer";
@@ -113,16 +114,17 @@ export function Audit() {
   if (!data) return <PageSkeleton />;
   return (
     <Panel flush title={t("settings.audit.title")} hint={t("settings.audit.hint")}>
-      <ul>
-        {data.pages.flatMap((page) => page.items).map((entry) => (
-          <li key={entry.id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-line row sm:grid-cols-[7rem_8rem_12rem_1fr]">
-            <span className="truncate font-medium sm:order-2">{entry.actor}</span>
-            <time dateTime={entry.created_at} title={dateTime(entry.created_at)} className="text-ink-secondary sm:order-1">{ago(entry.created_at)}</time>
-            <span className="col-span-2 font-mono text-xs leading-5 sm:order-3 sm:col-span-1">{entry.action}</span>
-            <span className="col-span-2 text-ink-secondary [overflow-wrap:anywhere] sm:order-4 sm:col-span-1">{detail(entry)}</span>
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label={t("settings.audit.title")}
+        rows={data.pages.flatMap((page) => page.items)}
+        rowKey={(entry) => entry.id}
+        head={{ id: "action", label: t("settings.audit.action"), cell: (entry) => <span className="font-mono text-sm font-normal">{entry.action}</span> }}
+        columns={[
+          { id: "who", label: t("settings.audit.who"), cell: (entry) => entry.actor },
+          { id: "when", label: t("settings.audit.when"), cell: (entry) => <time dateTime={entry.created_at} title={dateTime(entry.created_at)}>{ago(entry.created_at)}</time>, className: "text-ink-secondary whitespace-nowrap" },
+          { id: "detail", label: t("settings.audit.detail"), cell: (entry) => detail(entry), className: "w-1/2 text-sm text-ink-secondary [overflow-wrap:anywhere]" },
+        ]}
+      />
       {!data.pages[0]?.items.length && <Empty title={t("settings.audit.empty")}>{t("settings.audit.emptyHelp")}</Empty>}
       {hasNextPage && <div className="border-t border-line p-2 text-center"><Button size="sm" variant="ghost" busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>{t("settings.audit.more")}</Button></div>}
     </Panel>

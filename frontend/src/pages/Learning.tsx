@@ -1,16 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pause, Play, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { ChartPanel, DailyBars, PercentLine } from "../components/charts";
 import { RunRow } from "../components/RunDialog";
 import { PageHeader } from "../components/Shell";
 import { TypeSwitch } from "../components/TypeSwitch";
+import { DataTable } from "../components/DataTable";
 import { Empty, LoadError } from "../components/Empty";
 import { Sparkline } from "../components/Sparkline";
 import { Badge, Button, IconButton, LinkButton, PageSkeleton, Panel, Tabs } from "../components/ui";
 import { api } from "../lib/api";
-import { useEntityType } from "../lib/entities";
+import { useEntityType, useSavedView, useViewParams } from "../hooks/useSavedView";
 import { ago, languageName, region, shortDay, whole } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { usePlugins, useRuns } from "../lib/plugins";
@@ -49,67 +50,61 @@ function Searches({ queries }: { queries: SearchQuery[] }) {
         </form>
       )}
       {queries.length ? (
-        <div className="scroll-slim overflow-x-auto">
-          <table className="w-full min-w-[42rem] text-base">
-            <thead>
-              <tr className="border-y border-line text-start text-sm text-ink-secondary [&>th]:px-(--row-px) [&>th]:py-(--row-py) [&>th]:font-medium">
-                <th>{t("learning.searches.search")}</th>
-                <th>{t("learning.searches.precision")}</th>
-                <th className="text-end">{t("learning.searches.found")}</th>
-                <th className="text-end">{t("learning.searches.runs")}</th>
-                <th>{t("learning.searches.status")}</th>
-                <th className="w-24" />
-              </tr>
-            </thead>
-            <tbody>
-              {queries.map((query) => (
-                <tr key={query.id} className="border-b border-line last:border-0 [&>td]:px-(--row-px) [&>td]:py-(--row-py)">
-                  <td className="font-medium">
-                    {query.text}
-                    {(query.region || query.language) && (
-                      <span className="ms-2 text-xs font-normal text-ink-muted">{[region(query.region), languageName(query.language)].filter(Boolean).join(", ")}</span>
-                    )}
-                  </td>
-                  <td>
-                    {query.precision === null ? (
-                      <span className="text-ink-muted">–</span>
-                    ) : (
-                      <span className="flex items-center gap-3">
-                        <Sparkline values={query.trend} tone={query.precision >= 50 ? "positive" : "warning"} area />
-                        <span className="tnum text-sm">
-                          <span className="font-medium">{query.precision.toFixed(0)}%</span>{" "}
-                          <span className="text-ink-muted" title={`${t("learning.searches.approved")} / ${t("learning.searches.rejected")}`}>
-                            {query.approved}/{query.approved + query.rejected}
-                          </span>
-                        </span>
+        <DataTable
+          label={t("learning.searches.title")}
+          rows={queries}
+          rowKey={(query) => query.id}
+          head={{
+            id: "text",
+            label: t("learning.searches.search"),
+            cell: (query) => (
+              <>
+                {query.text}
+                {(query.region || query.language) && <span className="ms-2 text-xs font-normal text-ink-muted">{[region(query.region), languageName(query.language)].filter(Boolean).join(", ")}</span>}
+              </>
+            ),
+          }}
+          columns={[
+            {
+              id: "rate",
+              label: t("learning.searches.precision"),
+              cell: (query) =>
+                query.precision === null ? (
+                  <span className="text-ink-muted">–</span>
+                ) : (
+                  <span className="flex items-center gap-3">
+                    <Sparkline values={query.trend} tone={query.precision >= 50 ? "positive" : "warning"} area />
+                    <span className="tnum text-sm">
+                      <span className="font-medium">{query.precision.toFixed(0)}%</span>{" "}
+                      <span className="text-ink-muted" title={`${t("learning.searches.approved")} / ${t("learning.searches.rejected")}`}>
+                        {query.approved}/{query.approved + query.rejected}
                       </span>
-                    )}
-                  </td>
-                  <td className="tnum text-end">{query.found}</td>
-                  <td className="tnum text-end">{query.runs}</td>
-                  <td>
-                    <Badge tone={QUERY_TONE[query.status]}>{t(`learning.searches.statuses.${query.status}`)}</Badge>
-                  </td>
-                  <td className="text-end whitespace-nowrap">
-                    {canEdit && (
-                      <>
-                        <IconButton
-                          label={t(query.status === "active" || query.status === "boosted" ? "learning.searches.pause" : "learning.searches.resume")}
-                          onClick={() => change.mutate(() => api.patch(`/learning/queries/${query.id}`, { status: query.status === "active" || query.status === "boosted" ? "paused" : "active" }))}
-                        >
-                          {query.status === "active" || query.status === "boosted" ? <Pause className="size-4" /> : <Play className="size-4" />}
-                        </IconButton>
-                        <IconButton label={t("common.delete")} onClick={() => change.mutate(() => api.delete(`/learning/queries/${query.id}`))}>
-                          <Trash2 className="size-4" />
-                        </IconButton>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </span>
+                  </span>
+                ),
+            },
+            { id: "found", label: t("learning.searches.found"), cell: (query) => query.found, end: true },
+            { id: "runs", label: t("learning.searches.runs"), cell: (query) => query.runs, end: true },
+            { id: "status", label: t("learning.searches.status"), cell: (query) => <Badge tone={QUERY_TONE[query.status]}>{t(`learning.searches.statuses.${query.status}`)}</Badge> },
+          ]}
+          actions={
+            canEdit
+              ? (query) => {
+                  const on = query.status === "active" || query.status === "boosted";
+                  return (
+                    <>
+                      <IconButton label={`${t(on ? "learning.searches.pause" : "learning.searches.resume")}: ${query.text}`} onClick={() => change.mutate(() => api.patch(`/learning/queries/${query.id}`, { status: on ? "paused" : "active" }))}>
+                        {on ? <Pause className="size-4" /> : <Play className="size-4" />}
+                      </IconButton>
+                      <IconButton label={`${t("common.delete")}: ${query.text}`} onClick={() => change.mutate(() => api.delete(`/learning/queries/${query.id}`))}>
+                        <Trash2 className="size-4" />
+                      </IconButton>
+                    </>
+                  );
+                }
+              : undefined
+          }
+        />
       ) : (
         <Empty mark="list-lines" title={t("learning.searches.empty")} action={canEdit && <Button onClick={() => field.current?.focus()}>{t("learning.searches.add")}</Button>}>{t("learning.searches.emptyHelp")}</Empty>
       )}
@@ -172,11 +167,15 @@ function Penalties({ items }: { items: Rule[] }) {
   );
 }
 
+const TABS = ["rules", "searches", "examples", "penalties"] as const;
+
 export default function Learning() {
-  const [type] = useEntityType();
+  const saved = useSavedView("learning");
+  const [type] = useEntityType("learning");
+  const [params, change] = useViewParams("learning");
   const { data, error, refetch } = useQuery({ queryKey: ["learning", type], queryFn: () => api.get<Data>(`/learning?entity_type=${type}`) });
-  const [chosen, setTab] = useState<"rules" | "searches" | "examples" | "penalties">("rules");
-  const tab = chosen;
+  const tab = TABS.find((id) => id === params.get("tab")) ?? "rules";
+  if (saved) return <Navigate to={{ search: saved }} replace />;
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   const { summary, trends } = data;
@@ -184,7 +183,7 @@ export default function Learning() {
   return (
     <>
       <PageHeader title={t("learning.title")} lead={t("learning.lead")} />
-      <TypeSwitch counts="none" />
+      <TypeSwitch page="learning" counts="none" />
       <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">
         {[
           [t("learning.summary.precision"), summary.precision === null ? "–" : `${summary.precision}%`],
@@ -227,7 +226,7 @@ export default function Learning() {
         <Tabs
           label={t("learning.tabs.label")}
           value={tab}
-          onChange={setTab}
+          onChange={(id) => change((next) => (id === "rules" ? next.delete("tab") : next.set("tab", id)), false)}
           items={[
             { id: "rules", label: t("learning.tabs.rules"), count: data.filters.length + data.guidance.length },
             { id: "searches", label: t("learning.tabs.searches"), count: type === "creator" ? data.queries.length : undefined },

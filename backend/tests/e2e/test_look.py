@@ -104,7 +104,7 @@ def test_the_menu_folds_to_icons_and_stays_that_way(visit):
     expect(page.locator("body > span", has_text="Review queue")).to_be_visible()
     page.reload()
     expect(menu).to_have_css("width", "64px")
-    page.get_by_role("button", name="Search or jump to").click()
+    page.get_by_role("combobox", name="Search").click()
     page.keyboard.type("[")  # typing is never a command
     page.keyboard.press("Escape")
     expect(menu).to_have_css("width", "64px")

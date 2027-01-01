@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from ..core.clock import iso
 from ..core.deps import Admin, Reviewer, Viewer
+from ..core.undo import Recent, fields
 from ..db.models import Campaign, Competitor, Creator, FraudEntry, PromoCampaign
 from ..db.models import Query as SearchQuery
 from ..discovery import fraud
@@ -230,9 +231,31 @@ def add_fraud(body: FraudIn, c: Reviewer) -> dict[str, Any]:
 @router.delete("/fraud/{entry_id}", status_code=204)
 def delete_fraud(entry_id: int, c: Admin) -> None:
     row = c.get(FraudEntry, entry_id)
+    _removed(c).put((c.ws, entry_id), fields(row))
     c.audit("fraud.delete", "fraud", row.id, kind=row.kind, value=row.value)
     c.db.delete(row)
     c.db.commit()
+
+
+def _removed(c: Viewer) -> Recent:
+    return c.ctx.services.setdefault("removed_fraud", Recent())
+
+
+@router.post("/fraud/{entry_id}/restore", status_code=201)
+def restore_fraud(entry_id: int, c: Admin) -> dict[str, Any]:
+    """Undo a removal: the same entry, still tied to the creator it came from."""
+    row = _removed(c).take((c.ws, entry_id))
+    if not row:
+        raise HTTPException(404, "That entry can no longer be brought back")
+    same = select(FraudEntry.id).filter_by(workspace_id=c.ws, kind=row["kind"], value=row["value"])
+    if c.db.scalar(same):
+        raise HTTPException(409, "That is already on the blacklist")
+    entry = FraudEntry(**row)
+    c.db.add(entry)
+    c.db.flush()
+    c.audit("fraud.restore", "fraud", entry.id, kind=entry.kind, value=entry.value)
+    c.db.commit()
+    return _fraud(entry)
 
 
 @router.get("/network")

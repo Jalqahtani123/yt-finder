@@ -23,7 +23,7 @@ from ..learning.feedback import Action, FeedbackError
 from ..outreach.pitch import PitchError, create_draft
 
 router = APIRouter(prefix="/api/entities", tags=["entities"])
-SORTS = {"score": Entity.ai_score.desc(), "newest": Entity.discovered_at.desc(), "title": func.lower(Entity.title)}
+SORTS = {"score": Entity.ai_score, "newest": Entity.discovered_at, "title": func.lower(Entity.title)}
 MAX_PINS = 5000
 _FIELDS = (
     "id", "entity_type", "external_id", "title", "subtitle", "url", "lat", "lng", "city", "country", "ai_score",
@@ -101,6 +101,7 @@ def list_entities(
     type: EntityType,
     status: Status = "pending",
     sort: Literal["score", "newest", "title"] = "score",
+    reverse: bool = False,
     search: str = Query("", max_length=100),
     city: str = Query("", max_length=120),
     country: str = Query("", max_length=2),
@@ -116,9 +117,9 @@ def list_entities(
     where = [*_filters(c, type, search, city, country, source, attributes), *conditions(Entity, c.ws, status, q)]
     if platform:
         where.append(Entity.source_plugin.in_(platform))
-    rows = c.db.scalars(
-        select(Entity).where(*where).order_by(SORTS[sort], Entity.id.desc()).limit(limit).offset(offset)
-    )
+    up = reverse != (sort == "title")  # names start with A, everything else with the most
+    order = SORTS[sort].asc() if up else SORTS[sort].desc()
+    rows = c.db.scalars(select(Entity).where(*where).order_by(order, Entity.id.desc()).limit(limit).offset(offset))
     return {
         "items": decorate(c.db, c.ws, Entity, [entity_out(r) for r in rows]),
         "total": c.db.scalar(select(func.count(Entity.id)).where(*where)),
@@ -196,12 +197,12 @@ class ReviewIn(BaseModel):
 def review(entity_id: int, body: ReviewIn, c: Reviewer) -> dict[str, Any]:
     row = c.get(Entity, entity_id)
     try:
-        grade(c.db, c.workspace, row, body.action, body.reason, body.note, c.user)
+        event = grade(c.db, c.workspace, row, body.action, body.reason, body.note, c.user)
     except FeedbackError as exc:
         raise HTTPException(422, str(exc)) from exc
     c.audit(f"entity.{body.action}", row.entity_type, row.id, reason=body.reason, note=body.note)
     c.db.commit()
-    return entity_out(row)
+    return entity_out(row) | {"event_id": event.id}
 
 
 @router.post("/{entity_id}/undo")

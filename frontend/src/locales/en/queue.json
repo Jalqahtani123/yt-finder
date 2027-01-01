@@ -19,12 +19,13 @@
   "openChannel": "Open channel",
   "check": "Check in browser",
   "backToList": "Back to queue",
-  "shortcuts": "A approve · Shift A strong fit · R reject · S skip · Space open channel · J and K move",
+  "pressHelp": "Press ? for every keyboard shortcut",
   "approved": "Approved {name}",
   "rejected": "Rejected {name}",
   "banned": "Banned {name}",
   "skipped": "Skipped {name}",
   "undone": "{name} is back in the queue",
+  "undoneTo": "{name} is {status} again",
   "undo": "Undo decision",
   "stats": {
     "subscribers": "Subscribers", "views": "Average views", "ofSubs": "{percent} of subs", "engagement": "Engagement",
@@ -85,6 +86,7 @@
     "WRONG_NICHE": "Wrong niche", "TOO_BIG_OR_SMALL": "Too big or too small", "NO_CONTACT_INFO": "No contact info",
     "BAD_PROMO_FIT": "Bad promo fit", "CUSTOM_NOTE": "Something else"
   },
+  "tags": { "find": "Find or create a tag", "create": "Create “{name}”", "none": "No tags yet. Type a name to make one." },
   "filters": {
     "label": "Filters", "count": "Filters ({count})", "clear": "Clear all", "cleared": "Filters cleared", "show": "Show {count} results", "remove": "Remove filter: {name}", "any": "Any",
     "score": "Min score", "scoreAt": "Score ≥ {score}", "scoreFrom": "{score}+",
@@ -109,8 +111,15 @@
       "note": "Note added", "note_edited": "Note edited"
     }
   },
+  "select": {
+    "start": "Select", "done": "Done", "all": "Select all in the list", "one": "Select {name}", "shown": "{count} of {total}", "count": "{count} selected", "bar": "Selection", "clear": "Clear selection",
+    "approved": "Approved {count}", "rejected": "Rejected {count}", "banned": "Banned {count}", "tagged": "Tagged {count} with {tag}", "left": "{done}. {count} unchanged ({reason})", "nothing": "Nothing changed ({reason})", "undone": "All {count} are as they were", "addTag": "Add tag"
+  },
+  "reverse": "Reverse the order",
+  "approveFirst": "Approve {name} first, then write to them.",
   "rejectModal": {
     "title": "Why reject {name}?",
+    "titleMany": "Why reject these {count}?",
     "note": "Note for the AI",
     "notePlaceholder": "What should it notice next time?",
     "ban": "Ban for good",

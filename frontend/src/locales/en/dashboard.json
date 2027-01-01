@@ -52,6 +52,8 @@
     "languages": "Spoken languages",
     "reasons": "Why creators were rejected",
     "day": "Day",
+    "range": "How far back",
+    "days": "{count} days",
     "foundSeries": "Found",
     "empty": "The chart fills in after the first cycle.",
     "noPrecision": "Review a few creators to see precision.",

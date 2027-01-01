@@ -1,5 +1,6 @@
 import { Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -35,12 +36,14 @@ async function restarted(before: string): Promise<Status["last_import"]> {
 }
 
 export function ExportButton() {
-  const [open, setOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(params.has("export")); // the command palette opens it this way
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const close = () => {
     setOpen(false);
     setPassword("");
+    if (params.has("export")) setParams({}, { replace: true });
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();

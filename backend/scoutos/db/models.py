@@ -295,6 +295,8 @@ class FeedbackEvent(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     ai_score: Mapped[int] = mapped_column(default=0)
     undone: Mapped[bool] = mapped_column(default=False)
+    before: Mapped[str | None] = mapped_column(String(20))  # the status it changed
+    replaced_id: Mapped[int | None]  # the decision it took the place of
     created_at: Mapped[datetime] = _created()
 
 
@@ -566,6 +568,8 @@ class EntityFeedback(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     ai_score: Mapped[int] = mapped_column(default=0)
     undone: Mapped[bool] = mapped_column(default=False)
+    before: Mapped[str | None] = mapped_column(String(20))  # the status it changed
+    replaced_id: Mapped[int | None]  # the decision it took the place of
     created_at: Mapped[datetime] = _created()
 
 

@@ -7,6 +7,11 @@ import time
 from typing import Any
 
 
+def fields(row: Any) -> dict[str, Any]:
+    """Every column of a database row, to make the same row again."""
+    return {column.name: getattr(row, column.name) for column in row.__table__.columns}
+
+
 class Recent:
     def __init__(self, seconds: float = 600, most: int = 200) -> None:
         self.seconds, self.most = seconds, most
