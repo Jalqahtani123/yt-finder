@@ -21,8 +21,8 @@ export function ServiceNotice({ plugin }: { plugin: PluginItem }) {
       <p>
         {plugin.notice}{" "}
         {plugin.notice_url && (
-          <a href={plugin.notice_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
-            {t("plugins.readTerms")} <ExternalLink className="size-3" aria-hidden />
+          <a href={plugin.notice_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+            {t("plugins.readTerms")} <ExternalLink className="inline size-3" aria-hidden />
           </a>
         )}
       </p>

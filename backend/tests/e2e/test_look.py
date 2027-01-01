@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import DESKTOP, PHONE, ROUTES, settled, until
+from e2e.conftest import DESKTOP, PHONE, ROUTES, misfits, settled, until
 
 THEMES = ("graphite", "paper", "forest", "midnight-ink")
 # When the theme was set and when the first pixel was drawn, both measured by the browser.
@@ -132,17 +132,6 @@ def test_the_phone_menu_keeps_the_keyboard_inside_and_gives_it_back(visit):
 
 # Every page ------------------------------------------------------------------------------
 
-# A control may look small if the area that reacts to a finger is large enough. Links inside a sentence are exempt.
-SMALL = """() => [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=switch], [role=radio], [role=tab]')].flatMap((node) => {
-  const box = node.getBoundingClientRect(); let { width, height } = box; const style = getComputedStyle(node);
-  if (width < 2 || height < 2 || style.visibility === 'hidden' || node.closest('[inert], .leaflet-container, .sr-only') || (node.matches('a') && style.display === 'inline')) return [];
-  const around = getComputedStyle(node, '::after');
-  if (around.content !== 'none' && around.position === 'absolute') { width = Math.max(width, parseFloat(around.width) || 0); height = Math.max(height, parseFloat(around.height) || 0); }
-  const label = node.matches('input') && node.closest('label')?.getBoundingClientRect();
-  if (label) { width = Math.max(width, label.width); height = Math.max(height, label.height); }
-  return width >= 43.5 && height >= 43.5 ? [] : [`${node.tagName.toLowerCase()} "${(node.getAttribute('aria-label') || node.textContent).trim().slice(0, 30)}" ${Math.round(width)}x${Math.round(height)}`];
-})"""
-
 
 @pytest.mark.parametrize("viewport", [PHONE, {"width": 768, "height": 1024}, DESKTOP, {"width": 1920, "height": 1080}], ids=lambda v: str(v["width"]))  # fmt: skip
 def test_every_page_fits(visit, viewport):
@@ -154,8 +143,5 @@ def test_every_page_fits(visit, viewport):
         page.evaluate("(theme) => localStorage.setItem('scoutos.theme', theme)", THEMES[number % 4])
         page.goto(route)
         settled(page)
-        if (over := page.evaluate("document.documentElement.scrollWidth - innerWidth")) > 0:
-            wrong.append(f"{route} is {over}px too wide")
-        if phone and (small := page.evaluate(SMALL)):
-            wrong.append(f"{route}: {small[:6]}")
+        wrong += [f"{route}: {problem}" for problem in misfits(page)]
     assert not wrong, "\n".join(wrong)

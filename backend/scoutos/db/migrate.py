@@ -9,6 +9,7 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 
+from . import search_index
 from .session import Database
 
 MIGRATIONS = Path(__file__).parent / "migrations"
@@ -33,3 +34,4 @@ def upgrade(db: Database) -> None:
     with db.engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
+        search_index.ensure(connection)

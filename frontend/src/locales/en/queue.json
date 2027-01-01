@@ -1,6 +1,6 @@
 {
   "title": "Review queue",
-  "tabs": { "label": "Status", "pending": "To review", "approved": "Approved", "rejected": "Rejected", "banned": "Banned", "skipped": "Skipped", "filtered": "Filtered out" },
+  "tabs": { "label": "Status", "pending": "To review", "approved": "Approved", "rejected": "Rejected", "banned": "Banned", "skipped": "Skipped", "filtered": "Filtered out", "screened": "Screened", "all": "All" },
   "sort": { "label": "Sort by", "score": "Fit score", "promo": "Promo score", "newest": "Newest", "subscribers": "Subscribers" },
   "search": "Find by name, handle or email",
   "empty": "Queue is clear",
@@ -39,23 +39,75 @@
   "fairPrice": "Fair price",
   "hook": "Pitch hook",
   "recent": "Recent videos",
+  "viewsTrend": "Views of the last {count} videos. The latest has {latest}, the average is {average}.",
+  "foundWhen": "Found {when}",
   "promotes": "Promotes {name}",
   "alsoOn": "Also {title} on {platform}",
   "foundBy": "Found by searching “{query}”",
-  "committee": {
-    "scout": "Scout", "auditor": "Auditor", "closer": "Closer",
-    "niche": "Niche", "language": "Language", "region": "Region", "thumbnails": "Thumbnails", "risk": "Risk", "score": "Score", "promo": "Promo",
-    "similar": "Resembles {name}, who you rejected",
-    "llm": "Scored by {model}", "heuristic": "Scored by rules"
+  "committee": { "similar": "Resembles {name}, who you rejected", "llm": "Scored by {model}" },
+  "byCommittee": "Scored by Scout, Auditor & Closer with {model}",
+  "byRules": "Scored by workspace rules",
+  "byFinder": "Scored by the finder that found it",
+  "verdicts": { "positive": "Strong fit", "warning": "Worth a look", "plain": "Weak fit", "danger": "Failed a check" },
+  "factors": {
+    "niche": "Niche match", "language": "Language", "region": "Region", "reach": "Reach and engagement", "promo": "Promo potential", "risk": "Concerns", "rival": "Competitor match",
+    "match": "Category match", "location": "Location relevance", "contact": "Contact completeness", "details": "Details & hours", "taste": "Your past decisions", "rule": "Rule deductions", "earlier": "Match with your goal"
+  },
+  "why": {
+    "start": "Every find starts at {points} points", "limit": "Scores stay between 0 and 100", "marks": "Each mark is out of 100, and the Closer weighs them",
+    "language": "Speaks {language}, {percent} sure from the captions", "noCaptions": "Language check skipped — no captions found", "declared": "Counted by what the channel declares: {language}",
+    "region": "Based in {country}", "noRegion": "The channel does not say where it is from",
+    "reach": "Videos reach {reach} of subscribers and {engagement} of viewers like or comment",
+    "promo": "How well a sponsored video is likely to do here",
+    "rival": "Already promotes {name}",
+    "match": "Mentions {words} from your goal", "noMatch": "Does not mention anything from your goal",
+    "place": "In {words}, as your goal asks", "noPlace": "Your goal names no place, so this was not judged",
+    "has": "Has {items}", "email": "an email", "phone": "a phone number", "website": "a website", "social": "social profiles",
+    "noContact": "No way to contact them found yet", "details": "{count} facts on file, such as opening hours",
+    "taste": "Shares traits with {liked} you approved and {refused} you rejected",
+    "earlier": "Scored before ScoutOS kept the separate points",
+    "organic": "Engagement looks organic", "hasEmail": "Has a direct email", "hasDiscord": "Can be reached on Discord", "hasPhone": "Has a phone number", "hasWebsite": "Has a website",
+    "sponsors": "Reads sponsor messages on camera: {names}", "likeApproved": "Similar to ones you approved",
+    "shorts": "{percent} of uploads are Shorts", "noEmail": "No email found", "noWebsite": "No website found", "likeRejected": "Similar to ones you rejected"
+  },
+  "debate": {
+    "fits": "Why it fits", "risks": "Watch out for", "noFits": "No clear strengths on record yet.",
+    "noRisks": "No red flags found in recent uploads or channel metrics.", "noRisksAny": "No red flags found in the details on file.",
+    "price": "Fair rate: {low} to {high} per 1,000 views", "format": "Best as: {format}",
+    "show": "Show source evidence", "hide": "Hide source evidence", "metrics": "Measured", "said": "Said on camera", "integrity": "Audience check", "rules": "Rules that matched", "noTranscript": "No captions were saved for this channel."
   },
   "integrity": { "verified": "Verified organic", "needs_review": "Needs review", "suspected": "Suspected bot or dead" },
-  "sources": { "search": "Search", "lookalike": "Lookalike", "competitor_match": "Promoted a competitor", "twitch": "Twitch", "kick": "Kick", "tiktok": "TikTok" },
+  "sources": { "search": "Search", "lookalike": "Lookalike", "competitor_match": "Promoted a competitor", "twitch": "Twitch", "kick": "Kick", "tiktok": "TikTok", "youtube": "YouTube", "entity": "Places & businesses" },
   "flags": { "gambling": "Gambling", "hack_clients": "Hack clients", "toxicity": "Strong language", "slurs": "Slurs" },
   "formats": { "shorts": "Shorts", "dedicated": "Dedicated video", "integration": "Integration" },
   "reasons": {
     "WRONG_LANGUAGE": "Wrong language", "WRONG_REGION": "Wrong region", "LOW_QUALITY_OR_DEAD": "Low quality or inactive",
     "WRONG_NICHE": "Wrong niche", "TOO_BIG_OR_SMALL": "Too big or too small", "NO_CONTACT_INFO": "No contact info",
     "BAD_PROMO_FIT": "Bad promo fit", "CUSTOM_NOTE": "Something else"
+  },
+  "filters": {
+    "label": "Filters", "count": "Filters ({count})", "clear": "Clear all", "cleared": "Filters cleared", "show": "Show {count} results", "remove": "Remove filter: {name}", "any": "Any",
+    "score": "Min score", "scoreAt": "Score ≥ {score}", "scoreFrom": "{score}+",
+    "contact": "Contact", "contacts": { "email": "Has email", "chat": "Has Discord / phone", "missing": "Missing contact" },
+    "notes": "Notes", "noteChoices": { "any": "Has notes", "pinned": "Pinned takeaway" },
+    "platform": "Platform", "integrity": "Integrity", "source": "Source", "city": "City", "country": "Country", "tags": "Tags", "untagged": "Untagged", "tagIs": "Tag: {name}", "is": "{name}: {value}"
+  },
+  "details": "Details",
+  "detailsFor": "Details for {name}",
+  "openOutreach": "Open in Outreach",
+  "timeline": {
+    "title": "Activity", "show": "Show", "all": "All", "decisions": "Decisions", "browser": "Browser", "outreach": "Outreach", "notes": "Notes", "checks": "Checks",
+    "newest": "Newest first", "oldest": "Oldest first", "more": "Show more", "empty": "Nothing of this kind yet.", "undone": "Undone", "by": "{actor}, {when}",
+    "says": {
+      "foundQuery": "Found by searching “{query}”", "foundSource": "Found by {source}", "foundRival": "Found while promoting {name}",
+      "scored": "Scored {score} by {by}", "scoredRules": "Scored {score} by workspace rules", "scoredFinder": "Scored {score} by its finder", "filtered": "Kept out of the queue by a rule",
+      "approve": "Approved", "strong_approve": "Approved as a strong fit", "reject": "Rejected", "rejectBecause": "Rejected: {reason}", "ban": "Banned", "banBecause": "Banned: {reason}", "skip": "Skipped", "undone": "Decision taken back",
+      "snoozed": "Snoozed", "snoozedUntil": "Snoozed until {when}", "woken": "Back from a snooze", "tagged": "Tagged {tag}", "untagged": "Tag {tag} removed", "merged": "Merged with {title}",
+      "browser": "Checked in the browser, {steps} steps", "needsHuman": "The browser needs a person", "browserFailed": "The browser check did not finish",
+      "drafted": "First email drafted", "followUp": "Follow-up {n} drafted", "answer": "Answer drafted", "approved_email": "Email approved", "sent": "Email sent", "simulated": "Email simulated, nothing was sent",
+      "reply": "Replied", "replyAs": "Replied: {label}", "booked": "Promo booked", "bookedFor": "Promo booked for {price}", "stage": "Moved to {stage}", "live": "Video went live", "check": "{label} check: {status}",
+      "note": "Note added", "note_edited": "Note edited"
+    }
   },
   "rejectModal": {
     "title": "Why reject {name}?",

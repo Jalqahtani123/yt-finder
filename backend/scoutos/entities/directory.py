@@ -7,7 +7,8 @@ from typing import Any
 from sqlalchemy import JSON, Column, Float, Integer, MetaData, String, Table, Text, func, or_, select
 from sqlalchemy.orm import Session
 
-from ..core.clock import iso
+from ..core.clock import iso, utcnow
+from ..db.models import IS_CREATOR, Creator, Entity
 from ..db.types import UTCDateTime
 
 # Its own MetaData, so migrations never mistake the view for a missing table.
@@ -66,4 +67,24 @@ def counts(s: Session, workspace_id: int) -> dict[str, dict[str, int]]:
         .group_by(d.entity_type, d.status)
     ):
         result.setdefault(kind, {})[status] = n
+    for kind, n in _snoozed(s, workspace_id):  # waiting for a date, not for a decision
+        mine = result.setdefault(kind, {})
+        mine["pending"], mine["snoozed"] = mine.get("pending", 0) - n, n
     return result
+
+
+def _snoozed(s: Session, workspace_id: int) -> list[tuple[str, int]]:
+    now = utcnow()
+    asleep = (
+        Creator.workspace_id == workspace_id,
+        IS_CREATOR,
+        Creator.status == "pending",
+        Creator.snoozed_until > now,
+    )
+    creators = s.scalar(select(func.count(Creator.id)).where(*asleep))
+    others = s.execute(
+        select(Entity.entity_type, func.count())
+        .where(Entity.workspace_id == workspace_id, Entity.status == "pending", Entity.snoozed_until > now)
+        .group_by(Entity.entity_type)
+    ).all()
+    return [*([("creator", creators)] if creators else []), *((kind, n) for kind, n in others)]

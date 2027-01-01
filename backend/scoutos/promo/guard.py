@@ -112,12 +112,37 @@ def _apply(s: Session, promo: PromoCampaign, due: list[PromoSnapshot], video: Vi
     emit(s, promo.workspace_id, "promos", {"promo_id": promo.id})
 
 
-def run_checks(ctx: AppContext, workspace: Workspace, now: datetime | None = None, promo_id: int | None = None) -> int:
-    """Take every due snapshot. With `promo_id`, take that promo's next one now."""
+RECHECK = "Now"  # an extra look a person asked for. The planned ones stay as they are
+
+
+def recheck(ctx: AppContext, workspace: Workspace, promo_id: int, now: datetime | None = None) -> bool:
+    """Look at the video right now. False if there is no video yet or no way to look."""
+    now = now or utcnow()
+    with ctx.db.session() as s:
+        vid = s.get_one(PromoCampaign, promo_id).video_id
+    source = ctx.source(workspace)
+    if not vid or source is None:
+        return False
+    video = source.videos_by_id([vid]).get(vid)
+    with ctx.db.session() as s:
+        promo = s.get_one(PromoCampaign, promo_id)
+        due = [x for x in promo.snapshots if x.status == "pending" and x.due_at <= now]
+        if not due:
+            shot = next((x for x in promo.snapshots if x.label == RECHECK), None)
+            if not shot:
+                shot = PromoSnapshot(label=RECHECK, due_at=now)
+                promo.snapshots.append(shot)
+            shot.due_at, shot.link_present = now, None
+            due = [shot]
+        _apply(s, promo, due, video, now)
+    return True
+
+
+def run_checks(ctx: AppContext, workspace: Workspace, now: datetime | None = None) -> int:
+    """Take every due snapshot."""
     now = now or utcnow()
     where = [PromoCampaign.workspace_id == workspace.id, PromoSnapshot.taken_at.is_(None)]
-    where += [PromoSnapshot.status == "pending", PromoCampaign.video_id != ""]
-    where.append(PromoCampaign.id == promo_id if promo_id else PromoSnapshot.due_at <= now)
+    where += [PromoSnapshot.status == "pending", PromoCampaign.video_id != "", PromoSnapshot.due_at <= now]
     with ctx.db.session() as s:
         rows = s.execute(
             select(PromoCampaign.id, PromoCampaign.video_id)
@@ -134,7 +159,6 @@ def run_checks(ctx: AppContext, workspace: Workspace, now: datetime | None = Non
     with ctx.db.session() as s:
         for pid, vid in rows:
             promo = s.get_one(PromoCampaign, pid)
-            pending = [x for x in promo.snapshots if x.status == "pending"]
-            due = [x for x in pending if x.due_at <= now] or pending[:1]
+            due = [x for x in promo.snapshots if x.status == "pending" and x.due_at <= now]
             _apply(s, promo, due, videos.get(vid), now)
     return len(rows)

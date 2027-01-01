@@ -84,7 +84,10 @@ export interface CountRow {
   count: number;
 }
 
+export type PipelineStage = "found" | "screened" | "needs_review" | "approved" | "contacted" | "replied";
+
 export interface Dashboard {
+  pipeline: Record<PipelineStage, number>;
   kpis: {
     total_found: number;
     found_today: number;
@@ -150,6 +153,36 @@ export interface Committee {
   latency_ms: number;
 }
 
+/** Points that add up to a score, or an AI's marks out of 100. See lib/score.ts for what each key means. */
+export interface ScorePart {
+  key: string;
+  points: number;
+  of: number;
+  rule?: string;
+  words?: string[];
+  have?: string[];
+  count?: number;
+  liked?: number;
+  refused?: number;
+  /** There was nothing to judge it by. */
+  skipped?: boolean;
+}
+
+export interface LeadTag {
+  slug: string;
+  name: string;
+  tone: "neutral" | "accent" | "positive" | "warning" | "danger" | "info";
+}
+
+/** What people add to any lead, whatever its type. */
+export interface LeadExtras {
+  score_parts: ScorePart[];
+  tags: LeadTag[];
+  notes: number;
+  pinned_note: string;
+  snoozed_until: string | null;
+}
+
 export interface CreatorBrief {
   id: number;
   platform: string;
@@ -167,7 +200,7 @@ export interface CreatorBrief {
   recommended_format: string;
 }
 
-export interface Creator extends CreatorBrief {
+export interface Creator extends CreatorBrief, LeadExtras {
   declared_language: string;
   spoken_language: string;
   spoken_confidence: number;
@@ -187,6 +220,8 @@ export interface Creator extends CreatorBrief {
   committee: Partial<Committee>;
   competitor: string;
   linked: { id: number; platform: string; title: string; url: string }[];
+  /** What the speaker said, from up to three videos. Only when a single creator is loaded. */
+  excerpts?: { title: string; language: string; text: string }[];
   pitch_hook: string;
   cpm_low: number;
   cpm_high: number;
@@ -195,7 +230,7 @@ export interface Creator extends CreatorBrief {
   last_upload_at: string | null;
   found_at: string;
   query: string;
-  videos: { video_id: string; title: string; views: number; is_short: boolean; duration_seconds: number; thumbnail_url: string }[];
+  videos: { video_id: string; title: string; views: number; is_short: boolean; duration_seconds: number; thumbnail_url: string; published_at: string | null }[];
 }
 
 export type EntityKind = "creator" | "business" | "place" | "domain" | "product" | "person" | "job" | "event" | "custom";
@@ -215,7 +250,7 @@ export interface EntityTypeInfo {
   fields: EntityField[];
 }
 
-export interface Entity {
+export interface Entity extends LeadExtras {
   id: number;
   ref: string;
   entity_type: EntityKind;
@@ -256,6 +291,33 @@ export interface MapPin extends Pick<Entity, "ref" | "entity_type" | "title" | "
 /** One row of the directory: a creator or any other entity. */
 export type Found = Pick<Entity, "id" | "ref" | "entity_type" | "title" | "subtitle" | "url" | "ai_score" | "status">;
 
+export interface TimelineEvent {
+  id: string;
+  at: string;
+  kind: "found" | "decisions" | "browser" | "outreach" | "notes" | "checks";
+  type: string;
+  actor: string;
+  detail: string;
+  values: Record<string, string | number | boolean | null>;
+}
+
+export interface LeadNote {
+  id: number;
+  creator_id: number | null;
+  entity_id: number | null;
+  author_name: string;
+  body: string;
+  pinned: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Tag extends LeadTag {
+  id: number;
+  count: number;
+}
+
 export interface Rule {
   id: number;
   entity_type: EntityKind;
@@ -269,6 +331,17 @@ export interface Rule {
   source: "manual" | "feedback" | "learned";
   evidence_count: number;
   hits: number;
+  meta: { effect?: "penalty"; points?: number };
+  created_at: string;
+}
+
+/** One decision behind a rule. */
+export interface RuleEvidence {
+  id: number;
+  ref: string;
+  title: string;
+  reason: string;
+  note: string;
   created_at: string;
 }
 
@@ -283,6 +356,7 @@ export interface SearchQuery {
   approved: number;
   rejected: number;
   precision: number | null;
+  trend: number[];
 }
 
 export interface Example {
@@ -435,7 +509,10 @@ export type Stage = "approved" | "drafted" | "contacted" | "replied" | "booked" 
 export type VideoFormat = "integration" | "dedicated" | "shorts";
 export type ReplyLabel = "INTERESTED" | "SENT_PRICE" | "NEEDS_INFO" | "DECLINED" | "AUTO_REPLY";
 
-export interface OutreachItem extends CreatorBrief {
+export interface OutreachItem extends CreatorBrief, Omit<LeadExtras, "score_parts" | "snoozed_until"> {
+  /** The lead behind it: for a place or business, its entity. */
+  ref: string;
+  discord: string;
   stage: Stage;
   reply: ReplyLabel | "";
   quote: { price: number; currency: string } | null;
@@ -443,6 +520,8 @@ export interface OutreachItem extends CreatorBrief {
   last_contact_at: string | null;
   problem: string;
   price: number | null;
+  contacted: boolean;
+  replied: boolean;
 }
 
 export interface OutreachBoard {
@@ -498,7 +577,7 @@ export interface Advice {
 export type RateRow = Advice & { line: string; format_found: boolean };
 
 export interface Conversation {
-  creator: CreatorBrief & { stage: Stage; timezone: string };
+  creator: CreatorBrief & { ref: string; stage: Stage; timezone: string };
   messages: Message[];
   opt_out: string;
   follow_up_days: number[];
@@ -527,6 +606,9 @@ export interface Snapshot {
   label: string;
   status: "pending" | "ok" | "missing_link" | "gone" | "missed";
   views: number | null;
+  likes: number;
+  comments: number;
+  link_present: boolean | null;
   detail: string;
   due_at: string;
   taken_at: string | null;

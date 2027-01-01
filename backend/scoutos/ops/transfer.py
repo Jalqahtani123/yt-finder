@@ -38,6 +38,7 @@ from ..context import AppContext
 from ..core.clock import iso, utcnow
 from ..core.crypto import Crypto, DecryptionError
 from ..core.recovery import KEY as RESET_KEY
+from ..db import search_index
 from ..db.migrate import MIGRATIONS, upgrade
 from ..db.session import Database
 from .backup import snapshot
@@ -275,6 +276,22 @@ def _unpack(bundle: zipfile.ZipFile, manifest: dict[str, Any], target: Path) -> 
             raise TransferError("This export is damaged")
 
 
+def _drop_what_runs(db: sqlite3.Connection) -> None:
+    """Triggers, views and virtual tables can act on their own. Only ours may be there, and those of the search index
+    are taken out without being used: they are made again from the rows, so nothing in them has to be trusted."""
+    ours = {"view": {"directory"}, "trigger": set(search_index.triggers()), "table": set(search_index.tables())}
+    found = db.execute(
+        "SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger')"
+        " OR (type = 'table' AND (rootpage = 0 OR sql LIKE '%virtual%table%'))"
+    ).fetchall()
+    if any(name not in ours[kind] for kind, name in found):
+        raise TransferError("The database in this export was changed by something else")
+    for kind in ("trigger", "table"):
+        for name in [name for what, name in found if what == kind]:
+            db.execute(f"DROP {kind} {name}")
+    db.commit()
+
+
 def _check_database(path: Path, crypto: Crypto) -> tuple[dict[str, int], bool]:
     """It must be a whole ScoutOS database, no newer than this version, that someone can sign in to."""
     known = {script.revision for script in ScriptDirectory(str(MIGRATIONS)).walk_revisions()}
@@ -285,16 +302,12 @@ def _check_database(path: Path, crypto: Crypto) -> tuple[dict[str, int], bool]:
                 raise TransferError("The database in this export is damaged")
             if not {row[0] for row in db.execute("SELECT version_num FROM alembic_version")} <= known:
                 raise TransferError("This export was made by a newer version of ScoutOS. Update this one first")
-            extra = db.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'trigger' OR (type = 'view' AND name != 'directory')"
-            )
-            if extra.fetchone():
-                raise TransferError("The database in this export was changed by something else")
+            _drop_what_runs(db)
             if not db.execute("SELECT 1 FROM users WHERE role = 'ADMIN' AND is_active").fetchone():
                 raise TransferError("Nobody could sign in with this export, because it has no administrator")
             saved = [row[0] for row in db.execute("SELECT secrets_enc FROM integrations WHERE secrets_enc IS NOT NULL")]
     except sqlite3.Error as exc:
-        raise TransferError("The database in this export cannot be read") from exc
+        raise TransferError("The database in this export is damaged and cannot be read") from exc
     try:
         for value in saved:
             crypto.decrypt(value)

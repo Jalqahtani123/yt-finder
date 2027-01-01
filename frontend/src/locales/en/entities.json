@@ -4,6 +4,7 @@
   "one": { "creator": "Creator", "business": "Business", "place": "Place", "domain": "Website", "product": "Product", "person": "Person", "job": "Job", "event": "Event", "custom": "Result" },
   "why": "Why this score",
   "origin": "Where it came from",
+  "source": "Finder", "reference": "Reference", "found": "Found",
   "foundBy": "{source}, {when}",
   "noContact": "No contact details found yet.",
   "yes": "Yes",
@@ -11,10 +12,8 @@
   "rating": "{value} out of 5",
   "search": "Find by name, website or email",
   "sort": { "score": "Fit score", "newest": "Newest", "title": "Name" },
-  "filter": { "all": "Any {name}", "city": "city", "country": "country", "source": "finder" },
   "open": "Open website",
   "outreach": "Draft outreach",
-  "openOutreach": "Open in Outreach",
   "drafted": "Drafted a first email to {name}",
   "shortcuts": "A approve · Shift A strong fit · R reject · S skip · Space open website · J and K move",
   "reasons": {

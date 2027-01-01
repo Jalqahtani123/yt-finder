@@ -13,6 +13,7 @@ from ..discovery.engine import EngineError
 from ..entities import directory
 from ..entities import metrics as entity_metrics
 from ..entities.schemas import EntityType
+from ..leads.pipeline import pipeline
 from ..learning import metrics
 
 router = APIRouter(prefix="/api", tags=["command center"])
@@ -49,6 +50,7 @@ def dashboard(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
     result = {
         "entity_type": entity_type,
         **_numbers(c, entity_type),
+        "pipeline": pipeline(c.db, c.ws, entity_type),
         "activity": [activity_out(a) for a in activity],
         "engine": c.ctx.engine.status(c.workspace),
         "ai": {"provider": c.ctx.store.active_ai(c.workspace), "demo": c.workspace.is_demo},

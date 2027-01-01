@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..agents.committee import run_committee
-from ..agents.schemas import Candidate, Committee
+from ..agents.schemas import Adjustment, Candidate, Committee
 from ..agents.transcripts import TranscriptsBlocked, analyze
 from ..agents.vision import thumbnails
 from ..context import AppContext
@@ -174,6 +174,7 @@ class Pipeline:
         elif source_type == "competitor_scan":
             source_type = "search"  # found while looking for a rival, but with no evidence of a promotion
         committee = self.deliberate(candidate)
+        self.take_points(candidate, committee)
         if rival:
             committee.closer.promo_score = min(100, committee.closer.promo_score + competitors.PROMO_BOOST)
         return self.store(candidate, committee, query, source_type, extra)
@@ -206,6 +207,17 @@ class Pipeline:
                 candidate, query, source_type, f"Mentions the excluded phrase \u201c{term}\u201d"
             )
         return None
+
+    def take_points(self, candidate: Candidate, committee: Committee) -> None:
+        """Rules that lower a score instead of hiding the find."""
+        facts = rules.Facts.of(candidate)
+        with self.ctx.db.session() as s:
+            for rule in rules.active(s, self.workspace.id, "creator"):
+                if rules.is_soft(rule) and rules.matches(rule, facts):
+                    points = min(rules.soft_points(rule), committee.closer.ai_score)
+                    committee.closer.ai_score -= points
+                    committee.adjustments.append(Adjustment(rule=rule.description, points=-points))
+                    rule.hits += 1
 
     def sample_comments(self, candidate: Candidate) -> list[str]:
         """Top comments of the most-watched recent video. One quota unit."""

@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..agents.breakdown import creator_parts
 from ..core.clock import iso
 from ..db.models import Competitor, Creator
 
@@ -36,19 +37,21 @@ def add_linked(s: Session, items: list[dict[str, Any]], rows: list[Creator]) -> 
 
 
 def creator_brief(c: Creator) -> dict[str, Any]:
-    fields = ("id", "platform", "title", "handle", "url", "avatar_url", "country", "email", "subscribers",
+    fields = ("id", "platform", "title", "handle", "url", "avatar_url", "country", "email", "discord", "subscribers",
               "avg_views", "ai_score", "stage", "status", "recommended_format")  # fmt: skip
     return {f: getattr(c, f) for f in fields}
 
 
 def creator_out(c: Creator, full: bool = False) -> dict[str, Any]:
     data = {f: getattr(c, f) for f in _CARD}
+    data["score_parts"] = creator_parts(c)
     speech = {k: v for k, v in (c.speech or {}).items() if k != "excerpts"}
     data |= {
         "speech": speech,
         "last_upload_at": iso(c.last_upload_at),
         "found_at": iso(c.found_at),
         "reviewed_at": iso(c.reviewed_at),
+        "snoozed_until": iso(c.snoozed_until),
         "query": c.query.text if c.query else "",
         "videos": [
             {
@@ -67,4 +70,9 @@ def creator_out(c: Creator, full: bool = False) -> dict[str, Any]:
     }
     if full:
         data |= {"description": c.description, "emails": c.emails, "links": c.links}
+        data["excerpts"] = [
+            {"title": v.title, "language": v.transcript_language, "text": v.transcript_excerpt[:400]}
+            for v in c.videos
+            if v.transcript_excerpt
+        ][:3]
     return data

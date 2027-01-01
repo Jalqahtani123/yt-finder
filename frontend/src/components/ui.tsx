@@ -3,7 +3,6 @@ import { ChevronRight, LoaderCircle } from "lucide-react";
 import {
   useEffect,
   useId,
-  useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -14,6 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
+import { useFade } from "../hooks/useFade";
 import { t } from "../lib/i18n";
 
 export type Tone = "neutral" | "accent" | "positive" | "warning" | "danger" | "info";
@@ -239,30 +239,12 @@ export function Tabs<T extends string>({
   items: { id: T; label: string; count?: number }[];
   label: string;
 }) {
-  const strip = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ left: false, right: false });
-  useEffect(() => {
-    const node = strip.current;
-    if (!node) return;
-    const measure = () => {
-      const left = node.scrollLeft > 2;
-      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 2;
-      setMore((was) => (was.left === left && was.right === right ? was : { left, right }));
-    };
-    const sizes = new ResizeObserver(measure);
-    for (const item of [node, ...node.children]) sizes.observe(item);
-    node.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      sizes.disconnect();
-      node.removeEventListener("scroll", measure);
-    };
-  }, [items.length]);
+  const { ref: strip, style } = useFade<HTMLDivElement>(items.length);
   useEffect(() => {
     const node = strip.current;
     const tab = node?.querySelector<HTMLElement>("[aria-selected=true]");
     if (node && tab) node.scrollTo({ left: tab.offsetLeft - (node.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
-  }, [value]);
-  const fade = `linear-gradient(to right, ${more.left ? "transparent, #000 2.5rem" : "#000 0"}, ${more.right ? "#000 calc(100% - 2.5rem), transparent" : "#000 100%"})`;
+  }, [value, strip]);
   return (
     <div
       ref={strip}
@@ -270,7 +252,7 @@ export function Tabs<T extends string>({
       aria-label={label}
       onKeyDown={(event) => pickWithKeys(event, items.map((item) => item.id), value, onChange)}
       className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] max-sm:gap-0"
-      style={more.left || more.right ? { maskImage: fade } : undefined}
+      style={style}
     >
       {items.map((item) => (
         <button
@@ -319,21 +301,22 @@ export function Disclosure({ label, children, className, open: initial = false, 
   );
 }
 
-/** A small label beside an icon that has no text. It is only for the eye: the control has its own accessible name. */
-export function Tip({ label, children, off }: { label: ReactNode; children: ReactNode; off?: boolean }) {
+/** A small label beside or above an icon that has no text. It is only for the eye: the control has its own accessible name. */
+export function Tip({ label, children, off, above }: { label: ReactNode; children: ReactNode; off?: boolean; above?: boolean }) {
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   if (off) return children;
   const show = (event: { currentTarget: HTMLElement }) => {
     const box = event.currentTarget.getBoundingClientRect();
     const rtl = document.documentElement.dir === "rtl";
-    setAt({ top: box.top + box.height / 2, left: rtl ? box.left - 8 : box.right + 8 });
+    if (above) setAt({ top: box.top - 6, left: Math.min(innerWidth - 136, Math.max(136, box.left + box.width / 2)) });
+    else setAt({ top: box.top + box.height / 2, left: rtl ? box.left - 8 : box.right + 8 });
   };
   return (
     <span className="block" onPointerEnter={show} onPointerLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)} onKeyDown={(event) => event.key === "Escape" && setAt(null)} onClick={() => setAt(null)}>
       {children}
       {at &&
         createPortal(
-          <span aria-hidden style={{ top: at.top, left: at.left }} className="pointer-events-none fixed z-50 flex -translate-y-1/2 items-center gap-2 rounded-sm bg-elevated px-2.5 py-1.5 text-sm font-medium whitespace-nowrap shadow-overlay rtl:-translate-x-full">
+          <span aria-hidden style={{ top: at.top, left: at.left }} className={clsx("pointer-events-none fixed z-50 flex items-center gap-2 rounded-sm bg-elevated px-2.5 py-1.5 text-sm font-medium whitespace-nowrap shadow-overlay", above ? "max-w-64 -translate-x-1/2 -translate-y-full" : "-translate-y-1/2 rtl:-translate-x-full")}>
             {label}
           </span>,
           document.body,

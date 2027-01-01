@@ -24,6 +24,9 @@ const fill = (text: string, vars?: Vars) =>
 
 export const t = (key: MessageKey, vars?: Vars): string => fill(lookup(key) ?? key, vars);
 
+/** Whether there is a text for a key that is put together from parts. */
+export const hasText = (key: string): key is MessageKey => lookup(key) !== undefined;
+
 /** For values that come from the server (status codes, reason codes): falls back to readable text. */
 export const tCode = (prefix: string, code: string): string =>
   lookup(`${prefix}.${code}`) ?? (code ? code.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : "");

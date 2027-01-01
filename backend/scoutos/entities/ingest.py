@@ -94,7 +94,7 @@ class Ingest:
             if self._known(s, d, key):
                 return
             if reason := self._blocked(s, d):
-                self._store(s, d, "filtered", (0, "", "rules"), *reason)
+                self._store(s, d, "filtered", scoring.Scored(0, "", "rules"), *reason)
                 self.tally.filtered += 1
                 return
         self._batch.add(key)
@@ -126,7 +126,7 @@ class Ingest:
             why = f": {banned.reason}" if banned.reason else ""
             return f"Matches a blacklisted {banned.kind}{why}", None
         for rule in rules.active(s, self.workspace.id, d.entity_type):
-            if rules.matches(rule, d):
+            if not rules.is_soft(rule) and rules.matches(rule, d):
                 rule.hits += 1
                 return rule.description, rule
         text = d.text()
@@ -138,19 +138,19 @@ class Ingest:
         s: Session,
         d: EntityDraft,
         status: str,
-        verdict: tuple[int, str, str],
+        verdict: scoring.Scored,
         reason: str = "",
         rule: AIFeedbackRule | None = None,
     ) -> Entity:
-        value, why, by = verdict
         row = Entity(
             workspace_id=self.workspace.id,
             source_plugin=self.source,
             run_id=self.run_id,
             status=status,
-            ai_score=value,
-            ai_reason=why,
-            scored_by=by,
+            ai_score=verdict.score,
+            ai_reason=verdict.reason,
+            scored_by=verdict.by,
+            score_parts=verdict.parts or None,
             filtered_reason=reason,
             filtered_rule_id=rule.id if rule else None,
             fingerprint=fingerprint(d),
@@ -182,12 +182,14 @@ class Ingest:
                     message = f"AI scoring failed, so rules scored this batch. {problem}"
                     record(s, self.workspace.id, "engine", message, "warning")
         minimum = int(self.workspace.settings.get("min_entity_score", DEFAULT_MIN_SCORE))
-        for d, verdict in zip(drafts, verdicts, strict=True):
-            assert verdict
-            low = verdict[0] < minimum
-            reason = f"Scored {verdict[0]}, below the queue minimum of {minimum}" if low else ""
+        for d, given in zip(drafts, verdicts, strict=True):
+            assert given
             try:
                 with self.ctx.db.session() as s:
+                    soft = [r for r in rules.active(s, self.workspace.id, d.entity_type) if rules.is_soft(r)]
+                    verdict = scoring.take_points(scoring.Scored(*given), d, soft)
+                    low = verdict.score < minimum
+                    reason = f"Scored {verdict.score}, below the queue minimum of {minimum}" if low else ""
                     row = self._store(s, d, "filtered" if low else "pending", verdict, reason)
                     done = f"scan:{row.fingerprint}"
                     emit(s, self.workspace.id, "entity.found", pin(row, row.status, f"entity:{row.id}") | {"was": done})

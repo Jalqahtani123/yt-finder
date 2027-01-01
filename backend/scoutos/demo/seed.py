@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import secrets
+from collections import Counter
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -34,6 +35,7 @@ from ..db.models import (
 )
 from ..discovery.fraud import blacklist
 from ..discovery.metrics import compute_metrics
+from ..learning.rules import Facts, describe, matches
 from ..outreach.pricing import estimate_price
 from ..presets.loader import create_workspace
 from ..youtube.contacts import parse_contacts
@@ -260,7 +262,7 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
             query.status = "boosted"
         elif reviewed >= 8 and query.approved / reviewed < 0.15:
             query.status = "retired"
-    _rules(s, workspace)
+    _rules(s, workspace, creators)
     for creator in creators:
         if creator.status == "banned":
             blacklist(s, creator, "Banned during review")
@@ -308,57 +310,45 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
     return workspace
 
 
-def _rules(s: Session, workspace: Workspace) -> None:
-    add = lambda **kw: s.add(AIFeedbackRule(workspace_id=workspace.id, **kw))  # noqa: E731
-    add(
-        kind="filter",
-        field="shorts_ratio",
-        operator="gt",
-        pattern="0.85",
-        source="learned",
-        evidence_count=5,
-        hits=6,
-        reason_code="BAD_PROMO_FIT",
-        description="Skip channels where over 85% of uploads are Shorts",
-    )
-    add(
-        kind="filter",
-        field="text",
-        operator="contains",
-        pattern="giveaway",
-        source="learned",
-        evidence_count=3,
-        hits=3,
-        reason_code="LOW_QUALITY_OR_DEAD",
-        description="Skip channels that mention \u201cgiveaway\u201d",
-    )
-    add(
-        kind="filter",
-        field="language",
-        operator="equals",
-        pattern="pl",
-        source="learned",
-        status="suggested",
-        evidence_count=3,
-        reason_code="WRONG_LANGUAGE",
-        description="Skip channels that speak Polish",
-    )
-    add(kind="guidance", source="manual", description="Prefer creators who talk on camera or over gameplay.")
+def _rules(s: Session, workspace: Workspace, creators: list[Creator]) -> None:
+    """Filters that follow from the rejections above, so each can show the decisions it came from."""
+    rejected = [c for c in creators if c.status in ("rejected", "banned")]
+    for creator in rejected[:3]:
+        creator.description += " Weekly giveaway for subscribers!"
+    for creator in rejected[3:6]:
+        creator.shorts_ratio = max(creator.shorts_ratio, 0.92)
+    found = [
+        ("shorts_ratio", "gt", "0.85", "BAD_PROMO_FIT", "active"),
+        ("text", "contains", "giveaway", "LOW_QUALITY_OR_DEAD", "active"),
+    ]
+    for language, _ in Counter(c.spoken_language for c in rejected if c.spoken_language != "en").most_common(1):
+        found.append(("language", "equals", language, "WRONG_LANGUAGE", "suggested"))
+    learned = [
+        AIFeedbackRule(field=field, operator=operator, pattern=pattern, reason_code=reason, status=status, hits=0)
+        for field, operator, pattern, reason, status in found
+    ]
+    for rule in learned:
+        rule.workspace_id, rule.kind, rule.source = workspace.id, "filter", "learned"
+        rule.description = describe(rule.field, rule.operator, rule.pattern)
+        rule.evidence_count = sum(matches(rule, Facts.of(c)) for c in rejected)
+    s.add_all(learned)
+    words = "Prefer creators who talk on camera or over gameplay."
+    s.add(AIFeedbackRule(workspace_id=workspace.id, kind="guidance", source="manual", description=words))
     s.flush()
-    rule = s.scalars(
-        select(AIFeedbackRule).where(AIFeedbackRule.workspace_id == workspace.id, AIFeedbackRule.kind == "filter")
-    ).first()
     now = utcnow()
     for index in range(9):
+        rule = learned[index % 3 == 2]  # every third one mentions a giveaway
+        rule.hits += 1
         s.add(
             Creator(
                 workspace_id=workspace.id,
                 platform_id=f"demo-avoided-{index}",
                 title=f"Clip Stream {index + 1}",
+                description="Weekly giveaway for subscribers!" if rule is learned[1] else "",
                 status="filtered",
                 filtered_reason=rule.description,
                 filtered_rule_id=rule.id,
-                shorts_ratio=0.95,
+                shorts_ratio=0.2 if rule is learned[1] else 0.95,
                 subscribers=20_000,
                 found_at=now - timedelta(days=22 - index * 2.4),
             )
@@ -464,7 +454,9 @@ def _pipeline(s, workspace, creators, booked, templates, campaign, rng) -> None:
                     taken_at=due if done else None,
                     status=("missing_link" if missing else "ok") if done else "pending",
                     link_present=(not missing) if done else None,
-                    views=int(creator.avg_views * growth) if done else 0,
+                    views=(views := int(creator.avg_views * growth) if done else 0),
+                    likes=int(views * creator.engagement_rate * 0.9),
+                    comments=int(views * creator.engagement_rate * 0.1),
                     detail="The tracking link is no longer in the description" if missing else "",
                 )
             )

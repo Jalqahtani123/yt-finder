@@ -1,45 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, CircleDashed, Copy, Download, FileText, Pencil, RefreshCw, ShieldAlert, ShieldCheck, RotateCw, Trash2, TriangleAlert, Video } from "lucide-react";
+import { Copy, Download, FileText, Pencil, RotateCw, Trash2, Video } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { BriefView } from "../../components/BriefView";
 import { ChartPanel, RankedBars } from "../../components/charts";
 import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
+import { LinkStatus } from "../../components/LinkStatus";
 import { Avatar, Badge, Button, IconButton, LinkButton, PageSkeleton, Panel } from "../../components/ui";
 import { api } from "../../lib/api";
 import { copyText } from "../../lib/copy";
-import { ago, compact, dateTime, money, whole } from "../../lib/format";
+import { dateTime, money, whole } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { useCan, useWorkspace } from "../../lib/session";
-import type { Brief, Promo, PromoResult, Snapshot } from "../../lib/types";
+import type { Brief, Promo, PromoResult } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
 import { EditPromo, LiveDialog } from "./PromoForms";
 
 const STATUS_TONE = { booked: "accent", live: "positive", completed: "neutral", cancelled: "neutral" } as const;
-const SHOT = {
-  pending: [CircleDashed, "text-ink-muted"],
-  ok: [Check, "text-positive"],
-  missing_link: [TriangleAlert, "text-danger"],
-  gone: [TriangleAlert, "text-danger"],
-  missed: [CircleDashed, "text-ink-muted"],
-} as const;
-
-function Shot({ shot }: { shot: Snapshot }) {
-  const [Icon, color] = SHOT[shot.status];
-  const text = t(`outreach.promos.snapshot.${shot.status}`, { when: ago(shot.due_at) });
-  return (
-    <li className="min-w-24 text-xs" title={shot.taken_at ? dateTime(shot.taken_at) : dateTime(shot.due_at)}>
-      <span className="flex items-center gap-1 font-medium">
-        <Icon className={clsx("size-3.5", color)} aria-hidden /> {shot.label}
-      </span>
-      <span className="block text-ink-secondary">{shot.status === "ok" && shot.views !== null ? t("outreach.promos.views", { count: compact(shot.views) }) : text}</span>
-      {shot.status === "ok" && <span className="sr-only">{text}</span>}
-    </li>
-  );
-}
-
 function BriefDialog({ promo, onClose }: { promo: Promo; onClose: () => void }) {
   const canEdit = useCan("REVIEWER");
   const change = useChange("promos");
@@ -71,7 +50,6 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
   const canEdit = useCan("REVIEWER");
   const canDelete = useCan("ADMIN");
   const change = useChange("promos", "outreach", "campaigns");
-  const active = promo.status === "live" && promo.snapshots.some((shot) => shot.status === "pending");
   const numbers: [string, string][] = result
     ? [
         [t("outreach.promos.signups"), whole(result.signups)],
@@ -87,11 +65,6 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
         <div className="min-w-0 flex-1 basis-48">
           <p className="flex flex-wrap items-center gap-2 font-medium">
             {promo.title} <Badge tone={STATUS_TONE[promo.status]}>{t(`outreach.promos.statuses.${promo.status}`)}</Badge>
-            {promo.video_url && (
-              <Badge tone={promo.guard_status === "alert" ? "danger" : promo.guard_status === "ok" ? "positive" : "neutral"} icon={promo.guard_status === "alert" ? <ShieldAlert className="size-3" /> : <ShieldCheck className="size-3" />}>
-                {t(`outreach.promos.guard.${promo.guard_status}`)}
-              </Badge>
-            )}
           </p>
           <p className="text-sm text-ink-secondary">
             {promo.price ? money(promo.price, promo.currency) : t("outreach.promos.unset")} · {t(`outreach.formats.${promo.format}`)} · <span className="font-mono text-xs">{promo.tracking_code}</span>
@@ -100,7 +73,6 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {canEdit && promo.status === "booked" && <Button size="sm" icon={<Video className="size-4" />} onClick={() => onOpen("live")}>{t("outreach.promos.live")}</Button>}
-          {canEdit && active && <Button size="sm" icon={<RefreshCw className="size-3.5" />} busy={change.isPending} onClick={() => change.mutate(() => api.post(`/promos/${promo.id}/check`))}>{t("outreach.promos.check")}</Button>}
           <Button size="sm" icon={<FileText className="size-4" />} onClick={() => onOpen("brief")}>{t("outreach.promos.brief")}</Button>
           {canEdit && <IconButton label={`${t("common.edit")} ${promo.title}`} onClick={() => onOpen("edit")}><Pencil className="size-4" /></IconButton>}
           {canDelete && <IconButton label={`${t("outreach.promos.delete")}: ${promo.title}`} onClick={() => change.mutate(() => api.delete(`/promos/${promo.id}`))}><Trash2 className="size-4" /></IconButton>}
@@ -108,7 +80,7 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
       </div>
       {(promo.snapshots.length > 0 || numbers.length > 0) && (
         <div className="flex flex-wrap justify-between gap-x-8 gap-y-3 sm:ps-11">
-          {promo.snapshots.length > 0 && <ul aria-label={t("outreach.promos.checks")} className="flex flex-wrap gap-x-5 gap-y-2">{promo.snapshots.map((shot) => <Shot key={shot.label} shot={shot} />)}</ul>}
+          <LinkStatus promo={promo} />
           {numbers.length > 0 && (
             <dl className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
               {numbers.map(([label, value]) => (

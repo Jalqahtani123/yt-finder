@@ -25,6 +25,7 @@
   "contacted": "Contacted {when}",
   "noEmail": "No email address",
   "stage": "Stage",
+  "reached": "Got as far as",
   "creator": "Creator",
   "reply": "Reply",
   "price": "Price",
@@ -77,13 +78,17 @@
     "totals": { "spend": "Agreed spend", "signups": "Signups", "retained": "Retained day 7", "revenue": "Revenue" },
     "list": "Promos", "code": "Code", "drop": "Goes live", "checks": "Link checks", "signups": "Signups", "retained": "Day 7", "cost": "Cost per retained", "return": "Return",
     "statuses": { "booked": "Booked", "live": "Live", "completed": "Completed", "cancelled": "Cancelled" },
-    "guard": { "waiting": "Not checked yet", "ok": "Link in place", "alert": "Needs attention" },
-    "snapshot": { "pending": "Due {when}", "ok": "Link in place", "missing_link": "Link missing", "gone": "Video gone", "missed": "Not checked" },
+    "views": "{count} views",
     "book": "Book {name}", "edit": "Edit promo", "price": "Agreed price", "format": "Format", "dropAt": "Goes live (your time)", "codeHelp": "Leave empty to use their handle.",
     "url": "Tracking link", "urlHelp": "Leave empty to build it from your website.", "campaign": "Campaign", "noCampaign": "None", "notes": "Notes for the creator", "save": "Save promo",
     "live": "Video is live", "liveTitle": "Add the published video", "liveUrl": "YouTube address", "liveHelp": "ScoutOS checks after 1 hour, 1 day, 7 days and 30 days that the video is public and keeps your link.", "liveSave": "Start checks",
-    "check": "Check now", "watch": "Watch video", "brief": "Brief", "cancel": "Cancel promo", "delete": "Delete promo", "views": "{count} views",
+    "brief": "Brief", "cancel": "Cancel promo", "delete": "Delete promo",
     "empty": "No promos booked", "emptyHelp": "Agree a price in the pipeline, then choose Book promo.", "openPipeline": "Open the pipeline", "unset": "Not set"
+  },
+  "links": {
+    "live": "Live in description", "missing": "Link missing", "pending": "Pending check", "failed": "Check failed",
+    "checked": "Checked {when}", "missingAt": "Missing as of {when}", "dueAt": "Next check due {when}", "due": "Check is due now", "failedAt": "Failed {when} — {why}",
+    "recheck": "Re-check now", "rechecked": "Checked just now", "planned": "Planned checks after going live", "views": "Views so far", "numbers": "{views} views, {likes} likes, {comments} comments"
   },
   "brief": {
     "title": "Brief for {name}", "copyLink": "Copy link", "linkHelp": "Anyone with this link can read the brief. No account needed.", "newHooks": "New hooks",

@@ -110,3 +110,25 @@ def until(page: Page, condition: str) -> None:
             return
         page.wait_for_timeout(50)
     raise AssertionError(f"never became true: {condition}")
+
+
+# A control may look small if the area that reacts to a finger is large enough. Links inside a sentence are exempt.
+SMALL = """() => [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=switch], [role=radio], [role=tab]')].flatMap((node) => {
+  const box = node.getBoundingClientRect(); let { width, height } = box; const style = getComputedStyle(node);
+  if (width < 2 || height < 2 || style.visibility === 'hidden' || node.closest('[inert], .leaflet-container, .sr-only') || (node.matches('a') && style.display === 'inline')) return [];
+  const around = getComputedStyle(node, '::after');
+  if (around.content !== 'none' && around.position === 'absolute') { width = Math.max(width, parseFloat(around.width) || 0); height = Math.max(height, parseFloat(around.height) || 0); }
+  const label = node.matches('input') && node.closest('label')?.getBoundingClientRect();
+  if (label) { width = Math.max(width, label.width); height = Math.max(height, label.height); }
+  return width >= 43.5 && height >= 43.5 ? [] : [`${node.tagName.toLowerCase()} "${(node.getAttribute('aria-label') || node.textContent).trim().slice(0, 30)}" ${Math.round(width)}x${Math.round(height)}`];
+})"""
+
+
+def misfits(page: Page) -> list[str]:
+    """What is wider than the screen, and on a phone what is too small to tap, in whatever is open now."""
+    wrong = []
+    if (over := page.evaluate("document.documentElement.scrollWidth - innerWidth")) > 0:
+        wrong.append(f"{over}px too wide")
+    if page.viewport_size["width"] < 768:
+        wrong += page.evaluate(SMALL)[:6]
+    return wrong

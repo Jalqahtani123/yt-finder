@@ -23,7 +23,7 @@ from ..promo.attribution import results
 from ..promo.booking import book, clean_code, reschedule_wave, tracking_url, unique_code
 from ..promo.brief import brief, to_markdown, to_pdf, write_hooks
 from ..promo.budget import pacing, plan
-from ..promo.guard import PromoError, run_checks, set_live
+from ..promo.guard import PromoError, recheck, set_live
 from ..youtube.client import YouTubeError
 from ..youtube.quota import QuotaExhausted
 from .onboarding import new_telemetry_token
@@ -167,8 +167,8 @@ def check_now(promo_id: int, c: Reviewer) -> dict[str, Any]:
     if c.ctx.source(c.workspace) is None:
         raise HTTPException(409, "Connect a YouTube API key in Integrations first")
     try:
-        if not run_checks(c.ctx, c.workspace, promo_id=promo_id):
-            raise HTTPException(409, "Every check for this video is done")
+        if not recheck(c.ctx, c.workspace, promo_id):
+            raise HTTPException(409, "Add the address of the published video first")
     except (YouTubeError, QuotaExhausted) as exc:
         raise HTTPException(503, str(exc)) from exc
     c.db.expire_all()

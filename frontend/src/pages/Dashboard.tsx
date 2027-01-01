@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChartPanel, DailyBars, Meter, PercentLine, RankedBars } from "../components/charts";
 import { Discover } from "../components/Discover";
+import { PipelinePulseStrip } from "../components/PipelinePulseStrip";
 import { PageHeader } from "../components/Shell";
+import { Sparkline } from "../components/Sparkline";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Empty, LoadError } from "../components/Empty";
 import { Button, LinkButton, PageSkeleton, Panel } from "../components/ui";
@@ -58,11 +60,14 @@ function EngineBar({ engine }: { engine: EngineStatus }) {
   );
 }
 
-function Stat({ label, value, note, className }: { label: string; value: ReactNode; note?: ReactNode; className?: string }) {
+function Stat({ label, value, note, trend, tone, className }: { label: string; value: ReactNode; note?: ReactNode; trend?: number[]; tone?: "accent" | "positive" | "warning"; className?: string }) {
   return (
     <div className={clsx("min-w-0 bg-surface row", className)}>
       <div className="text-sm text-ink-secondary">{label}</div>
-      <div className="mt-0.5 text-2xl font-semibold tracking-tight tnum">{value}</div>
+      <div className="mt-0.5 flex items-center justify-between gap-x-3 xl:block">
+        <span className="text-2xl font-semibold tracking-tight tnum">{value}</span>
+        {trend && <Sparkline values={trend} tone={tone} area className="xl:my-1" />}
+      </div>
       <div className="min-h-5 text-sm text-ink-muted">{note}</div>
     </div>
   );
@@ -110,6 +115,7 @@ export default function Dashboard() {
   if (!data) return <PageSkeleton />;
   const { kpis, quota, trends } = data;
   const hasFound = trends.some((row) => row.found);
+  const sum = (key: "found" | "approved" | "punished") => trends.map((_, index) => trends.slice(0, index + 1).reduce((total, row) => total + row[key], 0));
   const hasPrecision = trends.some((row) => row.precision !== null);
   return (
     <>
@@ -125,18 +131,20 @@ export default function Dashboard() {
       />
       <TypeSwitch />
       <div className="grid gap-(--card-gap)">
+        <PipelinePulseStrip counts={data.pipeline} type={type} />
         <Discover />
         <section className="overflow-hidden rounded-lg border border-line bg-surface">
           {creators && <EngineBar engine={data.engine} />}
           <div className={clsx("grid grid-cols-2 gap-px bg-line sm:grid-cols-3", creators ? "xl:grid-cols-[repeat(5,1fr)_minmax(15rem,1.5fr)]" : "xl:grid-cols-5")}>
-            <Stat label={t("dashboard.kpi.total")} value={whole(kpis.total_found)} />
-            <Stat label={t("dashboard.kpi.today")} value={whole(kpis.found_today)} />
-            <Stat label={t("dashboard.kpi.approved")} value={whole(kpis.approved)} />
-            <Stat label={t("dashboard.kpi.punished")} value={whole(kpis.punished)} note={t("dashboard.kpi.avoided", { count: whole(kpis.avoided) })} />
+            <Stat label={t("dashboard.kpi.total")} value={whole(kpis.total_found)} trend={sum("found")} note={t("dashboard.kpi.month")} />
+            <Stat label={t("dashboard.kpi.today")} value={whole(kpis.found_today)} trend={trends.slice(-7).map((row) => row.found)} note={t("dashboard.kpi.week")} />
+            <Stat label={t("dashboard.kpi.approved")} value={whole(kpis.approved)} trend={sum("approved")} tone="positive" note={t("dashboard.kpi.month")} />
+            <Stat label={t("dashboard.kpi.punished")} value={whole(kpis.punished)} trend={sum("punished")} tone="warning" note={t("dashboard.kpi.avoided", { count: whole(kpis.avoided) })} />
             <Stat
               className={creators ? undefined : "max-xl:col-span-2"}
               label={t("dashboard.kpi.precision")}
               value={kpis.precision === null ? "–" : `${kpis.precision}%`}
+              trend={trends.flatMap((row) => (row.precision === null ? [] : [row.precision]))}
               note={t("dashboard.kpi.ofReviewed", { count: whole(kpis.approved + kpis.punished) })}
             />
             {creators && <div className="grid content-center gap-2 bg-surface row max-xl:col-span-full max-sm:col-span-1 max-sm:col-start-2 sm:max-xl:col-span-1" title={t("dashboard.quota.resets", { when: ago(quota.resets_at) })}>

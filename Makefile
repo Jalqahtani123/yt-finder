@@ -15,7 +15,7 @@ dev: ## Run the API on :8088 and the web app on :5173, both reloading
 	(cd frontend && npm run dev) & wait
 
 test: ## Run the linters, tests and web build
-	cd frontend && npm run lint && npm run build
+	cd frontend && npm run lint && npm test && npm run build
 	cd backend && ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/pytest
 	$(PY) scripts/check_contrast.py
 	$(PY) scripts/check_secrets.py

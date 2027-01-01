@@ -5,7 +5,11 @@ import { ago, compact, languageName, money, percent, region } from "../lib/forma
 import { copyText } from "../lib/copy";
 import { t, tCode } from "../lib/i18n";
 import { useWorkspace } from "../lib/session";
+import { creatorBreakdown, creatorDebate, scoreTone, TONE_TEXT } from "../lib/score";
 import type { Creator } from "../lib/types";
+import { AuditorDebateCard } from "./AuditorDebateCard";
+import { CreatorEvidence } from "./Evidence";
+import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
 import { Avatar, Badge } from "./ui";
 
 const INTEGRITY = {
@@ -14,15 +18,15 @@ const INTEGRITY = {
   suspected: { tone: "danger", icon: <ShieldAlert className="size-3.5" /> },
 } as const;
 
-const IntegrityBadge = ({ creator }: { creator: Creator }) => (
+export const IntegrityBadge = ({ creator }: { creator: Creator }) => (
   <span title={creator.integrity_notes.join(". ")}>
     <Badge {...INTEGRITY[creator.integrity_badge]}>{t(`queue.integrity.${creator.integrity_badge}`)}</Badge>
   </span>
 );
 
-export function Score({ value, large }: { value: number; large?: boolean }) {
-  const tone = value >= 80 ? "text-positive" : value >= 55 ? "text-ink" : "text-danger";
-  return <span className={clsx("font-semibold tnum", large ? "text-3xl tracking-tight" : "text-base", tone)}>{value}</span>;
+/** A score in a list. What it is made of is on the card. */
+export function Score({ value, failed }: { value: number; failed?: boolean }) {
+  return <span className={clsx("text-base font-semibold tnum", TONE_TEXT[scoreTone(value, failed)])}>{value}</span>;
 }
 
 function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
@@ -47,40 +51,48 @@ export function CopyLine({ icon, value }: { icon: ReactNode; value: string }) {
   );
 }
 
-function Gauge({ label, value, max = 100, bad }: { label: string; value: number; max?: number; bad?: boolean }) {
+const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+/** A find that failed a check, whatever its score says. */
+export const failedCheck = (creator: Creator) => creator.integrity_badge === "suspected" || creator.status === "banned";
+
+/** The score, both sides and the fair price: everything that bears on the decision. */
+export function CreatorVerdict({ creator }: { creator: Creator }) {
+  const currency = useWorkspace()?.currency;
   return (
-    <div className="grid grid-cols-[4.75rem_1fr_1.75rem] items-center gap-2 text-xs">
-      <span className="text-ink-secondary">{label}</span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-sunken">
-        <span className={clsx("block h-full rounded-full", bad ? (value >= 60 ? "bg-danger" : "bg-warning") : "bg-(--series-1)")} style={{ width: `${(100 * value) / max}%` }} />
-      </span>
-      <span className="text-end tnum">{value}</span>
+    <div className="divide-y divide-line">
+      <ScoreBreakdownCard score={creator.ai_score} failed={failedCheck(creator)} breakdown={creatorBreakdown(creator)} />
+      <AuditorDebateCard
+        creator
+        debate={creatorDebate(creator)}
+        offer={
+          creator.cpm_high > 0 && (
+            <>
+              <span>{t("queue.debate.price", { low: money(creator.cpm_low, currency), high: money(creator.cpm_high, currency) })}</span>
+              <span>{t("queue.debate.format", { format: tCode("queue.formats", creator.recommended_format) })}</span>
+            </>
+          )
+        }
+        evidence={(open) => <CreatorEvidence creator={creator} open={open} />}
+      />
     </div>
   );
 }
 
-function Agent({ name, summary, points, children }: { name: string; summary: string; points?: string[]; children: ReactNode }) {
+export function CreatorContacts({ creator }: { creator: Creator }) {
   return (
-    <section className="min-w-0 bg-surface p-4">
-      <h3 className="mb-2.5 text-sm font-semibold">{name}</h3>
-      <div className="grid gap-1.5">{children}</div>
-      <p className="mt-3 text-sm text-ink-secondary">{summary}</p>
-      {!!points?.length && (
-        <ul className="mt-2 grid list-disc gap-1 ps-4 text-sm marker:text-ink-muted">
-          {points.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <div className="grid justify-items-start gap-1.5">
+      {creator.email && <CopyLine icon={<Mail className="size-3.5" />} value={creator.email} />}
+      {creator.discord && <CopyLine icon={<MessageCircle className="size-3.5" />} value={creator.discord} />}
+      {creator.twitter && <CopyLine icon={<AtSign className="size-3.5" />} value={`x.com/${creator.twitter}`} />}
+      {creator.instagram && <CopyLine icon={<AtSign className="size-3.5" />} value={`instagram.com/${creator.instagram}`} />}
+      {!creator.email && !creator.discord && !creator.twitter && !creator.instagram && <p className="text-sm text-ink-secondary">{t("queue.noContact")}</p>}
+    </div>
   );
 }
 
-const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
-export function CreatorCard({ creator, actions }: { creator: Creator; actions?: ReactNode }) {
+export function CreatorCard({ creator, actions, details }: { creator: Creator; actions?: ReactNode; details?: ReactNode }) {
   const currency = useWorkspace()?.currency;
-  const { scout, auditor, closer } = creator.committee;
   const country = region(creator.country) || t("common.unknown");
   const spoken = languageName(creator.spoken_language) || t("common.unknown");
   const energy = creator.speech.energy;
@@ -91,7 +103,7 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
         <Avatar name={creator.title} src={creator.avatar_url} size={52} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-xl leading-tight font-semibold">{creator.title}</h2>
-          <a href={creator.url} target="_blank" rel="noreferrer" className="tap block max-w-full truncate text-sm text-ink-secondary hover:text-accent hover:underline">
+          <a href={creator.url} target="_blank" rel="noreferrer" className="hit inline-block max-w-full truncate text-sm text-ink-secondary hover:text-accent hover:underline">
             {creator.handle || creator.url}
           </a>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -105,15 +117,13 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
             ))}
           </div>
         </div>
-        <div className="shrink-0 text-end" title={t("queue.sort.score")}>
-          <Score value={creator.ai_score} large />
-          {creator.committee.mode && (
-            <p className="text-xs text-ink-muted">
-              {creator.committee.mode === "llm" ? t("queue.committee.llm", { model: creator.committee.model ?? "" }) : t("queue.committee.heuristic")}
-            </p>
-          )}
-        </div>
+        {details}
       </header>
+
+      {creator.filtered_reason && <p className="border-t border-line bg-warning-soft px-4 py-2 text-sm text-warning">{creator.filtered_reason}</p>}
+      <div className="border-t border-line">
+        <CreatorVerdict creator={creator} />
+      </div>
 
       <dl className="grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
         <Stat label={t("queue.stats.subscribers")} value={creator.subscribers ? compact(creator.subscribers) : t("common.unknown")} />
@@ -130,8 +140,6 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
         <Stat label={t("queue.fairPrice")} value={`${price(creator.cpm_low)}–${price(creator.cpm_high)}`} note={tCode("queue.formats", creator.recommended_format)} />
       </dl>
 
-      {creator.filtered_reason && <p className="border-b border-line bg-warning-soft px-4 py-2 text-sm text-warning">{creator.filtered_reason}</p>}
-
       {creator.pitch_hook && (
         <div className="border-b border-line px-4 py-3.5">
           <h3 className="mb-1 text-sm font-semibold">{t("queue.hook")}</h3>
@@ -139,38 +147,10 @@ export function CreatorCard({ creator, actions }: { creator: Creator; actions?: 
         </div>
       )}
 
-      {scout && auditor && closer && (
-        <div className="grid gap-px border-b border-line bg-line md:grid-cols-3">
-          <Agent name={t("queue.committee.scout")} summary={scout.summary} points={scout.strengths}>
-            <Gauge label={t("queue.committee.niche")} value={scout.niche_score} />
-            <Gauge label={t("queue.committee.language")} value={scout.language_score} />
-            <Gauge label={t("queue.committee.region")} value={scout.region_score} />
-            {scout.thumbnail_polish && <Gauge label={t("queue.committee.thumbnails")} value={scout.thumbnail_polish} max={10} />}
-          </Agent>
-          <Agent
-            name={t("queue.committee.auditor")}
-            summary={auditor.objections.length ? "" : auditor.summary}
-            points={[...auditor.objections, ...(auditor.similar_to_rejected ? [t("queue.committee.similar", { name: auditor.similar_to_rejected })] : [])]}
-          >
-            <Gauge label={t("queue.committee.risk")} value={auditor.risk_score} bad />
-          </Agent>
-          <Agent name={t("queue.committee.closer")} summary={closer.reasoning}>
-            <Gauge label={t("queue.committee.score")} value={closer.ai_score} />
-            <Gauge label={t("queue.committee.promo")} value={closer.promo_score} />
-          </Agent>
-        </div>
-      )}
-
       <div className="grid gap-5 p-4 md:grid-cols-[1fr_2fr]">
         <section className="min-w-0">
           <h3 className="mb-2 text-sm font-semibold">{t("queue.contact")}</h3>
-          <div className="grid justify-items-start gap-1.5">
-            {creator.email && <CopyLine icon={<Mail className="size-3.5" />} value={creator.email} />}
-            {creator.discord && <CopyLine icon={<MessageCircle className="size-3.5" />} value={creator.discord} />}
-            {creator.twitter && <CopyLine icon={<AtSign className="size-3.5" />} value={`x.com/${creator.twitter}`} />}
-            {creator.instagram && <CopyLine icon={<AtSign className="size-3.5" />} value={`instagram.com/${creator.instagram}`} />}
-            {!creator.email && !creator.discord && !creator.twitter && !creator.instagram && <p className="text-sm text-ink-secondary">{t("queue.noContact")}</p>}
-          </div>
+          <CreatorContacts creator={creator} />
           <div className="mt-3 grid gap-1 text-sm text-ink-secondary">
             {energy && energy !== "unknown" && <span>{tCode("queue.energy", energy)}{creator.speech.words_per_minute ? `, ${creator.speech.words_per_minute} wpm` : ""}</span>}
             {!!creator.speech.sponsors?.length && <span>{creator.speech.sponsors.join(", ")}</span>}

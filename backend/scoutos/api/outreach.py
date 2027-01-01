@@ -16,6 +16,8 @@ from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
 from ..db.models import CONTACT_PLATFORM, Creator, DNCEntry, OutreachMessage, PitchTemplate, PromoCampaign
 from ..integrations.crm import _cell
+from ..leads.filters import decorate_contacts
+from ..leads.pipeline import CONTACTED, REPLIED
 from ..outreach import ab, inbox, sender
 from ..outreach.negotiation import advise, fair_price, rate_card
 from ..outreach.pitch import PLACEHOLDERS, PitchError, create_draft, unknown_placeholders
@@ -59,6 +61,8 @@ def board(c: Viewer) -> dict[str, Any]:
         waiting = next((m for m in messages if m.status == "queued"), None)
         failed = messages[-1] if messages and messages[-1].status == "failed" else None
         promo = promos.get(row.id)
+        answered = row.stage in REPLIED or any(m.classification != "AUTO_REPLY" for m in replies)
+        written = row.stage in CONTACTED or any(m.direction == "out" and m.sent_at for m in messages)
         items.append(
             creator_brief(row)
             | {
@@ -69,11 +73,13 @@ def board(c: Viewer) -> dict[str, Any]:
                 "last_contact_at": iso(max((m.sent_at for m in messages if m.sent_at), default=None)),
                 "problem": failed.error if failed else "",
                 "price": promo.price if promo else None,
+                "contacted": written,
+                "replied": answered,
             }
         )
     return {
         "stages": STAGES,
-        "items": items,
+        "items": decorate_contacts(c.db, c.ws, items),
         "enabled": c.ctx.flag(c.workspace, "outreach_enabled"),
         "simulated": sender.simulating(c.ctx, c.workspace),
         "email_provider": c.ctx.store.active_email(c.db, c.workspace),
@@ -290,7 +296,8 @@ def thread(creator_id: int, c: Viewer) -> dict[str, Any]:
     promo = c.db.scalar(select(PromoCampaign.id).filter_by(creator_id=creator_id).limit(1))
     quote = _quote(messages)
     return {
-        "creator": creator_brief(row) | {"stage": row.stage or "approved", "timezone": zone_name(row.country)},
+        "creator": decorate_contacts(c.db, c.ws, [creator_brief(row)])[0]
+        | {"stage": row.stage or "approved", "timezone": zone_name(row.country)},
         "messages": [message_out(m) for m in messages],
         "opt_out": sender.OPT_OUT,
         "follow_up_days": [delay.days for _, delay in sender.FOLLOW_UP_AFTER],

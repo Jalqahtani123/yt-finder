@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock, Columns3, Download, MailWarning, Table2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Empty, LoadError } from "../../components/Empty";
-import { Avatar, Badge, buttonClass, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
+import { FilterChipsBar } from "../../components/FilterChipsBar";
+import { Avatar, Badge, Button, buttonClass, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
+import { usePhone } from "../../hooks/useMedia";
 import { api } from "../../lib/api";
+import { useTags } from "../../lib/facets";
+import { NO_FILTERS, UNTAGGED, useFilters, valueLabel, type Facet, type LeadFilters } from "../../lib/filters";
 import { ago, compact, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { useCan, useWorkspace } from "../../lib/session";
@@ -81,17 +85,45 @@ function Card({ item, currency, draggable, onOpen }: { item: OutreachItem; curre
   );
 }
 
+/** "Reached contacted" holds everyone who was ever written to, whatever came of it. */
+function passes(item: OutreachItem, { score, contact, notes, tags, picks }: LeadFilters): boolean {
+  const reached = { contacted: item.contacted, replied: item.replied, booked: item.stage === "booked" }[picks.stage?.[0] ?? ""] ?? true;
+  return (
+    reached &&
+    item.ai_score >= score &&
+    (!contact || { email: !!item.email, chat: !!item.discord, missing: !item.email && !item.discord }[contact]) &&
+    (!notes || (notes === "pinned" ? !!item.pinned_note : item.notes > 0)) &&
+    (!tags.length || tags.some((tag) => (tag === UNTAGGED ? !item.tags.length : item.tags.some((own) => own.slug === tag)))) &&
+    (!picks.platform?.length || picks.platform.includes(item.platform))
+  );
+}
+
+function facetsOf(items: OutreachItem[]): Facet[] {
+  const count = (test: (item: OutreachItem) => boolean) => items.filter(test).length;
+  const platforms = [...new Set(items.map((item) => item.platform))];
+  return [
+    { key: "stage", label: t("outreach.reached"), options: [["contacted", count((item) => item.contacted)], ["replied", count((item) => item.replied)], ["booked", count((item) => item.stage === "booked")]].map(([value, n]) => ({ value: String(value), label: valueLabel("stage", String(value)), count: Number(n) })) },
+    ...(platforms.length > 1 ? [{ key: "platform", label: t("queue.filters.platform"), multi: true, options: platforms.map((value) => ({ value, label: valueLabel("platform", value), count: count((item) => item.platform === value) })) }] : []),
+  ];
+}
+
 export function Pipeline() {
   const canEdit = useCan("REVIEWER");
+  const phone = usePhone();
   const [params, setParams] = useSearchParams();
   const change = useChange("outreach", "promos");
-  const [view, setView] = useState<"board" | "table">("board");
+  const [filters, setFilters] = useFilters();
+  const reached = filters.picks.stage?.[0] as Stage | undefined;
+  const [chosen, setView] = useState<"board" | "table" | null>(null);
+  const view = chosen ?? (reached ? "table" : "board"); // a number from the command center opens as a list
   const [filter, setFilter] = useState("");
   const [over, setOver] = useState<Stage | null>(null);
   const [mobileStage, setMobileStage] = useState<Stage>("approved");
   const [booking, setBooking] = useState<OutreachItem | null>(null);
   const { data, error, refetch } = useQuery({ queryKey: ["outreach", "board"], queryFn: () => api.get<OutreachBoard>("/outreach") });
   const currency = useWorkspace()?.currency ?? "USD";
+  const tags = useTags();
+  const facets = useMemo(() => facetsOf(data?.items ?? []), [data?.items]);
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   if (!data.items.length)
@@ -104,8 +136,14 @@ export function Pipeline() {
     );
 
   const text = filter.trim().toLowerCase();
-  const items = text ? data.items.filter((item) => `${item.title} ${item.handle}`.toLowerCase().includes(text)) : data.items;
-  const open = (id: number) => setParams({ creator: String(id) });
+  const items = data.items.filter((item) => passes(item, filters) && `${item.title} ${item.handle}`.toLowerCase().includes(text));
+  const open = (id: number | null) =>
+    setParams((old) => {
+      const next = new URLSearchParams(old);
+      if (id) next.set("creator", String(id));
+      else next.delete("creator");
+      return next;
+    });
   const opened = Number(params.get("creator")) || null;
   const move = (id: number, stage: Stage) => {
     const item = data.items.find((row) => row.id === id);
@@ -114,11 +152,13 @@ export function Pipeline() {
     else change.mutate(() => api.patch(`/outreach/${id}/stage`, { stage }));
   };
 
+  const field = <Input type="search" aria-label={t("outreach.search")} placeholder={t("outreach.search")} value={filter} onChange={(e) => setFilter(e.target.value)} className="min-w-0 flex-1 md:max-w-64" />;
+
   return (
     <>
       <Notice board={data} />
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="search" aria-label={t("outreach.search")} placeholder={t("outreach.search")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-64 min-w-40 flex-1" />
+        {!phone && field}
         <Select aria-label={t("outreach.stage")} className={clsx("max-w-44 md:hidden", view === "table" && "hidden")} value={mobileStage} onChange={(e) => setMobileStage(e.target.value as Stage)}>
           {data.stages.map((stage) => (
             <option key={stage} value={stage}>
@@ -138,7 +178,14 @@ export function Pipeline() {
         </span>
       </div>
 
-      {view === "board" ? (
+      <FilterChipsBar before={field} value={filters} onChange={setFilters} facets={facets} tags={tags} total={items.length} />
+      {!items.length ? (
+        <Panel>
+          <Empty mark="filter-slit" title={t("queue.noMatches")} action={<Button onClick={() => { setFilter(""); setFilters(NO_FILTERS); }}>{t("queue.clearFilters")}</Button>}>
+            {t("queue.noMatchesHelp")}
+          </Empty>
+        </Panel>
+      ) : view === "board" ? (
         <div className="scroll-slim -mx-3 grid gap-3 overflow-x-auto px-3 pb-2 sm:-mx-5 sm:px-5 md:grid-cols-[repeat(6,minmax(12.5rem,1fr))]">
           {data.stages.map((stage) => {
             const column = items.filter((item) => item.stage === stage);
@@ -187,7 +234,7 @@ export function Pipeline() {
                 {items.map((item) => (
                   <tr key={item.id} className="border-t border-line hover:bg-sunken/60">
                     <td className="row">
-                      <button type="button" onClick={() => open(item.id)} className="flex items-center gap-2.5 text-start font-medium hover:text-accent">
+                      <button type="button" onClick={() => open(item.id)} className="hit flex items-center gap-2.5 text-start font-medium hover:text-accent">
                         <Avatar name={item.title} src={item.avatar_url} size={24} /> {item.title}
                       </button>
                     </td>
@@ -202,7 +249,7 @@ export function Pipeline() {
           </div>
         </Panel>
       )}
-      {opened && <ConversationDialog key={opened} creatorId={opened} stages={data.stages} simulated={data.simulated} enabled={data.enabled} currency={currency} onMove={(stage) => move(opened, stage)} onBook={() => setBooking(data.items.find((item) => item.id === opened) ?? null)} onClose={() => setParams({})} />}
+      {opened && <ConversationDialog key={opened} creatorId={opened} stages={data.stages} simulated={data.simulated} enabled={data.enabled} currency={currency} onMove={(stage) => move(opened, stage)} onBook={() => setBooking(data.items.find((item) => item.id === opened) ?? null)} onClose={() => open(null)} />}
       {booking && <BookDialog creator={booking} suggested={booking.quote?.currency === currency ? booking.quote.price : null} onClose={() => setBooking(null)} />}
     </>
   );

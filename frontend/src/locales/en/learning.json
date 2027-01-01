@@ -9,22 +9,37 @@
   },
   "tabs": { "label": "Learning", "rules": "Rules", "searches": "Searches", "examples": "Examples", "penalties": "Punishments" },
   "filters": {
-    "title": "Hard filters", "hint": "Matching channels never reach your queue.", "hintAny": "Anything that matches never reaches your queue.",
+    "title": "Hard filters", "hint": "Matching channels never reach your queue, or lose points if you prefer.", "hintAny": "Anything that matches never reaches your queue, or loses points if you prefer.",
     "auto": "Apply learned filters without asking",
     "add": "Add filter", "empty": "Still learning your taste", "emptyHelp": "After three similar skips, ScoutOS proposes a filter here for your review.",
-    "suggested": "Suggested", "apply": "Apply", "ignore": "Ignore",
-    "learned": "Learned from {count} rejections", "manual": "Added by hand", "hits": "{count} caught",
-    "toggle": "Filter on"
+    "suggested": "Suggested filters", "suggestedHint": "Noticed in what you rejected. Nothing changes until you apply one.", "apply": "Apply rule", "ignore": "Ignore"
+  },
+  "sources": { "suggested": "Suggested", "learned": "Auto-learned", "manual": "Added by you", "instruction": "Instruction" },
+  "about": { "learned": "Learned from {count} rejections", "caught": "{count} caught", "lowered": "{count} marked down", "active": "Active since {date}", "paused": "Paused" },
+  "evidence": { "show": "See the {count} leads that taught this", "none": "None of those decisions is on record any more." },
+  "turnOff": "Pause: {rule}", "turnOn": "Turn on: {rule}", "editRule": "Edit: {rule}", "deleteRule": "Delete: {rule}",
+  "applied": "Filter is on", "ignored": "Suggestion ignored", "deleted": "Rule deleted",
+  "fields": {
+    "text": "Title or description", "language": "Spoken language", "country": "Country", "shorts": "Share of Shorts", "engagement": "Engagement rate", "subscribers": "Subscribers", "views": "Average views",
+    "city": "City", "email": "Email", "phone": "Phone number", "website": "Website"
+  },
+  "operators": { "contains": "mentions", "equals": "is", "gt": "is above", "lt": "is below", "missing": "is missing" },
+  "say": {
+    "channels": "channels", "skip": "Skip {many} {condition}", "penalty": "Take {points} points off {many} {condition}", "deprioritized": "You skipped {count} {many} {condition} — auto-deprioritized", "learnedFrom": "{sentence} (learned from {count} skips)",
+    "shorts_ratio_gt": "where over {value} of uploads are Shorts", "shorts_ratio_lt": "where under {value} of uploads are Shorts", "subscribers_lt": "under {value} subscribers", "subscribers_gt": "over {value} subscribers",
+    "avg_views_lt": "with fewer than {value} average views", "avg_views_gt": "with more than {value} average views", "engagement_rate_lt": "where under {value} of viewers like or comment", "engagement_rate_gt": "where over {value} of viewers like or comment",
+    "language_equals": "speaking {value}", "country_equals": "based in {value}", "city_equals": "in {value}", "text_contains": "that mention “{value}”",
+    "email_missing": "without an email", "phone_missing": "without a phone number", "url_missing": "without a website",
+    "any_contains": "whose {field} mentions “{value}”", "any_equals": "whose {field} is {value}", "any_lt": "whose {field} is below {value}", "any_gt": "whose {field} is above {value}", "any_missing": "without a {field}"
   },
   "guidance": {
     "title": "Instructions", "hint": "Added to every evaluation in your own words.",
-    "placeholder": "Never recommend Shorts-only channels", "placeholderAny": "Prefer independent shops over chains", "empty": "No instructions yet.", "trait": "Learned from promo results", "toggle": "Instruction on"
+    "placeholder": "Never recommend Shorts-only channels", "placeholderAny": "Prefer independent shops over chains", "empty": "No instructions yet.", "trait": "Learned from promo results"
   },
   "form": {
-    "title": "Add a filter", "editTitle": "Edit rule", "field": "Skip channels when", "fieldAny": "Skip when", "equals": "{field} is", "contains": "{field} mentions", "lt": "{field} is below", "gt": "{field} is above", "city": "The city", "noEmail": "There is no email", "noPhone": "There is no phone number", "value": "Value", "description": "Wording",
-    "text": "The text mentions", "language": "The spoken language is", "country": "The country is",
-    "shorts_gt": "The Shorts share is above", "engagement_lt": "The engagement rate is below", "subs_lt": "Subscribers are below", "subs_gt": "Subscribers are above", "views_lt": "Average views are below",
-    "percentHelp": "A share from 0 to 1. For example, 0.8 means 80%.", "codeHelp": "Two-letter code, such as de or BR.", "textHelp": "A word or phrase, matched as whole words.", "numberHelp": "A whole number."
+    "field": "Field", "condition": "Condition", "threshold": "Threshold", "value": "Value", "action": "Action", "skip": "Hard skip", "penalty": "Score penalty", "points": "points off",
+    "preview": "Reads as:", "incomplete": "Enter a value to see the sentence", "wording": "Wording",
+    "help": { "text": "A word or phrase, matched as whole words.", "code": "Two-letter code, such as de or BR.", "number": "A whole number.", "percent": "In percent, such as 85." }
   },
   "searches": {
     "title": "Search leaderboard", "hint": "Winning searches run more often. Poor ones retire on their own.",

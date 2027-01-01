@@ -12,10 +12,11 @@ from sqlalchemy.orm import Session
 from ..core.activity import record
 from ..core.events import emit
 from ..db.models import AIFeedbackRule, Entity, EntityFeedback, Workspace
-from ..learning.rules import PROMOTE_AT, RuleError, _terms, contains
+from ..learning.rules import PROMOTE_AT, RuleError, _terms, active, contains, is_soft, soft_points
 from .schemas import KEY, PLURAL, EntityDraft
 
 MAX_TEXT_RULES = 3
+__all__ = ["active", "is_soft", "soft_points"]
 
 
 def as_draft(e: Entity) -> EntityDraft:
@@ -90,13 +91,6 @@ def describe(entity_type: str, field: str, operator: str, pattern: str) -> str:
     verb = {"contains": "mentions", "equals": "is", "gt": "is above", "lt": "is below"}[operator]
     readable = pattern.replace("_", " ") if operator in ("equals", "contains") else pattern
     return f"Skip {many} whose {name} {verb} {readable}"
-
-
-def active(s: Session, workspace_id: int, entity_type: str) -> list[AIFeedbackRule]:
-    query = select(AIFeedbackRule).filter_by(
-        workspace_id=workspace_id, entity_type=entity_type, kind="filter", status="active"
-    )
-    return list(s.scalars(query))
 
 
 def guidance(s: Session, workspace_id: int, entity_type: str) -> list[str]:

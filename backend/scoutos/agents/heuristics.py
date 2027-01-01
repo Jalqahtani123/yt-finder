@@ -7,6 +7,9 @@ import re
 from ..db.models import Workspace
 from .schemas import AuditorReport, Candidate, CloserReport, Committee, ScoutReport
 
+# Each mark out of 100 counts this much. Concerns take points away, once there is more than the usual doubt.
+WEIGHTS = {"niche": 0.385, "language": 0.175, "region": 0.14, "reach": 0.3}
+RISK_FREE, RISK_WEIGHT, RIVAL_POINTS = 5, 0.6, 5
 _STOP = {"the", "and", "for", "with", "best", "to", "my", "of", "in", "a", "how", "this", "i", "it", "on", "video"}
 
 
@@ -112,14 +115,17 @@ def default_hook(candidate: Candidate) -> str:
     return "I've been looking for creators who cover exactly what you cover."
 
 
+def reach(view_sub_ratio: float, engagement_rate: float) -> float:
+    return min(100.0, 40 + view_sub_ratio * 200 + engagement_rate * 400)
+
+
 def closer(candidate: Candidate, s: ScoutReport, a: AuditorReport) -> CloserReport:
-    m = candidate.metrics
-    fit = 0.55 * s.niche_score + 0.25 * s.language_score + 0.2 * s.region_score
-    reach = min(100.0, 40 + m.view_sub_ratio * 200 + m.engagement_rate * 400)
-    score = 0.7 * fit + 0.3 * reach - 0.6 * max(0, a.risk_score - 5)
-    promo = 0.6 * reach + 0.4 * s.niche_score - 0.4 * a.risk_score
+    seen = reach(candidate.metrics.view_sub_ratio, candidate.metrics.engagement_rate)
+    marks = {"niche": s.niche_score, "language": s.language_score, "region": s.region_score, "reach": seen}
+    score = sum(WEIGHTS[name] * mark for name, mark in marks.items()) - RISK_WEIGHT * max(0, a.risk_score - RISK_FREE)
+    promo = 0.6 * seen + 0.4 * s.niche_score - 0.4 * a.risk_score
     if candidate.competitor:
-        score += 5
+        score += RIVAL_POINTS
     verdict = "The fit outweighs the concerns." if score >= 60 else "The concerns outweigh the fit."
     return CloserReport(
         ai_score=score,

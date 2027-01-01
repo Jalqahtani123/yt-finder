@@ -17,7 +17,10 @@ def render_item(type_, obj, autogen_context):
 
 
 def include_object(obj, name, type_, reflected, compare_to):
-    """SQLite does not report names for foreign keys added with ALTER TABLE, so these cannot be compared."""
+    """Leave out what cannot be compared: foreign keys added with ALTER TABLE have no name, and the search index makes
+    its own tables (see db/search_index.py)."""
+    if type_ == "table" and "_fts" in (name or ""):
+        return False
     return not (type_ == "foreign_key_constraint" and obj.column_keys == ["entity_id"] and obj.table.name in ALTERED)
 
 

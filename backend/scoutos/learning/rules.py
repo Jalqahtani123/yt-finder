@@ -181,14 +181,27 @@ def matches(rule: AIFeedbackRule, facts: Facts) -> bool:
     return False
 
 
-def active_filters(s: Session, workspace_id: int) -> list[AIFeedbackRule]:
-    return list(
-        s.scalars(
-            select(AIFeedbackRule).filter_by(
-                workspace_id=workspace_id, entity_type="creator", kind="filter", status="active"
-            )
-        )
+SOFT_POINTS = 15
+
+
+def is_soft(rule: AIFeedbackRule) -> bool:
+    """Takes points off instead of keeping a find out of the queue."""
+    return (rule.meta or {}).get("effect") == "penalty"
+
+
+def soft_points(rule: AIFeedbackRule) -> int:
+    return max(1, min(60, int(rule.meta.get("points", SOFT_POINTS))))
+
+
+def active(s: Session, workspace_id: int, entity_type: str) -> list[AIFeedbackRule]:
+    query = select(AIFeedbackRule).filter_by(
+        workspace_id=workspace_id, entity_type=entity_type, kind="filter", status="active"
     )
+    return list(s.scalars(query))
+
+
+def active_filters(s: Session, workspace_id: int) -> list[AIFeedbackRule]:
+    return [rule for rule in active(s, workspace_id, "creator") if not is_soft(rule)]
 
 
 def first_match(rules: list[AIFeedbackRule], facts: Facts) -> AIFeedbackRule | None:

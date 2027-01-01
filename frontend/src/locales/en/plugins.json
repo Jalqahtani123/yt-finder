@@ -12,7 +12,6 @@
   "enabled": "{name} is on",
   "uninstall": "Uninstall",
   "uninstallAsk": "Remove {name} and its settings from every workspace? What it found stays.",
-  "enrich": "Enrich",
   "enrichWith": "Enrich with {name}",
   "actions": "More actions",
   "working": "Working…",

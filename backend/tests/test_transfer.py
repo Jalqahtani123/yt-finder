@@ -25,6 +25,7 @@ from test_sidecar import ask, running, wait_for_health
 import scoutos_sidecar
 from scoutos.config import Settings
 from scoutos.context import AppContext
+from scoutos.db import search_index
 from scoutos.db.migrate import alembic_config
 from scoutos.db.models import User
 from scoutos.main import create_app
@@ -253,7 +254,8 @@ def test_files_that_are_refused(tmp_path, bundle):
         "damaged": [pack({**good, "plugin-files/list.csv": b"x,y"}, fix=False), pack(good | {"scoutos.db": good["scoutos.db"][:5000] + b"\0" * 40000 + good["scoutos.db"][45000:]})],
         "cannot be read": [pack(good | {"scoutos.db": b"no database at all" * 100})],
         "no administrator": [pack(good | {"scoutos.db": database(bundle, tmp_path, "UPDATE users SET role = 'REVIEWER'")})],
-        "changed by something else": [pack(good | {"scoutos.db": database(bundle, tmp_path, "CREATE TRIGGER t AFTER INSERT ON users BEGIN DELETE FROM users; END")})],
+        "changed by something else": [pack(good | {"scoutos.db": database(bundle, tmp_path, sql)}) for sql in (
+            "CREATE TRIGGER t AFTER INSERT ON users BEGIN DELETE FROM users; END", "CREATE VIEW v AS SELECT 1", "CREATE VIRTUAL TABLE x USING fts5(y)")],
         "encryption key": [pack(good | {"encryption_key": b"nonsense"})],
         "settings in this export": [pack(good | {"settings.json": b'{"yt_search_daily_limit": "many"}'})],
     }  # fmt: skip
@@ -271,6 +273,24 @@ def test_files_that_are_refused(tmp_path, bundle):
         # Python for Windows turns the backslashes into slashes as it reads the ZIP, so the reason differs there.
         assert send(client, pack(good | {"plugins\\..\\..\\evil": b"x"})).status_code == 422
         assert not list(tmp_path.rglob("evil")) and client.get("/api/auth/state").json()["needs_setup"]
+
+
+def test_the_search_index_is_made_again_instead_of_trusted(tmp_path, bundle):
+    """Its triggers run on every change, so one with a familiar name but other contents must never be used."""
+    name = "creators_fts_ai"
+    bad = database(
+        bundle,
+        tmp_path,
+        f"DROP TRIGGER {name}",
+        f"CREATE TRIGGER {name} AFTER INSERT ON creators BEGIN DELETE FROM users; END",
+        "INSERT INTO lead_notes_fts (rowid, body) VALUES (77, 'never written')",
+    )
+    with app(tmp_path) as client:
+        assert send(client, pack(entries(bundle) | {"scoutos.db": bad})).status_code == 200
+        with closing(sqlite3.connect(client.data / ".import/ready/scoutos.db")) as db:
+            made = db.execute("SELECT sql FROM sqlite_master WHERE name = ?", (name,)).fetchone()[0]
+            assert made == search_index.triggers()[name]
+            assert not db.execute("SELECT rowid FROM lead_notes_fts WHERE lead_notes_fts MATCH 'never'").fetchall()
 
 
 def test_links_and_lies_about_size_are_refused(tmp_path, bundle):

@@ -17,9 +17,21 @@
     "approved": "Approved",
     "punished": "Punished",
     "precision": "AI precision",
+    "month": "Last 30 days",
+    "week": "Last 7 days",
     "pending": "{count} waiting for review",
     "avoided": "{count} mistakes avoided",
     "ofReviewed": "{count} reviewed"
+  },
+  "pipeline": {
+    "label": "Pipeline stages",
+    "found": "Found",
+    "screened": "Screened",
+    "needs_review": "Needs review",
+    "approved": "Approved",
+    "contacted": "Contacted",
+    "replied": "Replied",
+    "share": "{percent} of {stage}"
   },
   "quota": {
     "search": "Searches",

@@ -18,6 +18,7 @@
   "back": "Back",
   "next": "Next",
   "unknown": "Unknown",
+  "listAnd": "{items} and {last}",
   "other": "Other",
   "optional": "optional",
   "commaHelp": "Separate with commas.",

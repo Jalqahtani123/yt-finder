@@ -10,7 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from ..core.clock import iso
 from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
-from ..db.models import AIFeedbackRule, Entity, EntityFeedback, Query
+from ..core.undo import Recent
+from ..db.models import AIFeedbackRule, Creator, Entity, EntityFeedback, FeedbackEvent, Query
 from ..entities import metrics as entity_metrics
 from ..entities import rules as entity_rules
 from ..entities.schemas import EntityType
@@ -31,8 +32,12 @@ class RuleIn(BaseModel):
 
 class RulePatch(BaseModel):
     description: str | None = Field(None, min_length=1, max_length=500)
+    field: str | None = Field(None, max_length=60)
+    operator: str | None = Field(None, max_length=10)
     pattern: str | None = Field(None, max_length=300)
     status: Literal["active", "suggested", "disabled"] | None = None
+    effect: Literal["skip", "penalty"] | None = None
+    points: int | None = Field(None, ge=1, le=60)
 
 
 class QueryIn(BaseModel):
@@ -55,11 +60,30 @@ def rule_out(r: AIFeedbackRule) -> dict[str, Any]:
     return {f: getattr(r, f) for f in fields} | {"created_at": iso(r.created_at)}
 
 
-def query_out(q: Query) -> dict[str, Any]:
+def _win_rates(c: Viewer) -> dict[int, list[int]]:
+    """For each search, its win rate after each of its last reviews."""
+    rows = c.db.execute(
+        select(FeedbackEvent.query_id, FeedbackEvent.score)
+        .where(
+            FeedbackEvent.workspace_id == c.ws,
+            FeedbackEvent.query_id.is_not(None),
+            FeedbackEvent.undone.is_(False),
+            FeedbackEvent.score != 0,
+        )
+        .order_by(FeedbackEvent.id)
+    )
+    marks: dict[int, list[bool]] = {}
+    for query_id, score in rows:
+        marks.setdefault(query_id, []).append(score > 0)
+    return {k: [round(100 * sum(v[: i + 1]) / (i + 1)) for i in range(len(v))][-14:] for k, v in marks.items()}
+
+
+def query_out(q: Query, trend: list[int] | None = None) -> dict[str, Any]:
     fields = ("id", "text", "region", "language", "source", "status", "runs", "found", "approved", "rejected")
     score = precision(q)
     return {f: getattr(q, f) for f in fields} | {
         "precision": round(score * 100, 1) if score is not None else None,
+        "trend": trend or [],
         "last_run_at": iso(q.last_run_at),
     }
 
@@ -114,6 +138,7 @@ def overview(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
     )
     queries = c.db.scalars(select(Query).where(Query.workspace_id == c.ws)).all() if creators else []
     ranked = sorted(queries, key=lambda q: (-(precision(q) if precision(q) is not None else -1), -q.approved, q.text))
+    rates = _win_rates(c) if creators else {}
     if creators:
         examples = {k: [e.as_dict() for e in v] for k, v in fewshot.build_examples(c.db, c.ws).items()}
         kpis, trends = metrics.kpis(c.db, c.ws), metrics.trends(c.db, c.ws)
@@ -132,7 +157,7 @@ def overview(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
         "filters": [rule_out(r) for r in rows if r.kind == "filter"],
         "guidance": [rule_out(r) for r in rows if r.kind in ("guidance", "trait")],
         "penalties": [rule_out(r) for r in penalties],
-        "queries": [query_out(q) for q in ranked],
+        "queries": [query_out(q, rates.get(q.id)) for q in ranked],
         "examples": examples,
         "summary": {"precision": kpis["precision"], "punishments": total_penalties, "avoided": kpis["avoided"]},
         "trends": trends,
@@ -185,14 +210,21 @@ def edit_rule(rule_id: int, body: RulePatch, c: Reviewer) -> dict[str, Any]:
     rule = c.get(AIFeedbackRule, rule_id)
     if rule.kind == "penalty":
         raise HTTPException(422, "Penalties follow the review. Undo it in the queue instead.")
-    if body.pattern is not None and rule.kind == "filter":
+    wanted = (body.field, body.operator, body.pattern)
+    if rule.kind == "filter" and any(value is not None for value in wanted):
+        now = (rule.field, rule.operator, rule.pattern)
+        field, operator, pattern = (new if new is not None else old for new, old in zip(wanted, now, strict=True))
         try:
-            _validate(rule.entity_type, rule.field, rule.operator, body.pattern)
+            _validate(rule.entity_type, field, operator, pattern)
         except rules.RuleError as exc:
             raise HTTPException(422, str(exc)) from exc
-        rule.pattern = body.pattern.strip()
+        rule.field, rule.operator, rule.pattern = field, operator, pattern.strip()
         if body.description is None:
             rule.description = _describe(rule.entity_type, rule.field, rule.operator, rule.pattern)
+    if rule.kind == "filter" and body.effect:
+        kept = {k: v for k, v in (rule.meta or {}).items() if k not in ("effect", "points")}
+        soft = {"effect": "penalty", "points": body.points or rules.SOFT_POINTS}
+        rule.meta = kept | (soft if body.effect == "penalty" else {})
     if body.description is not None:
         rule.description = body.description.strip()
     if body.status:
@@ -208,10 +240,57 @@ def delete_rule(rule_id: int, c: Reviewer) -> None:
     rule = c.get(AIFeedbackRule, rule_id)
     if rule.kind == "penalty":
         raise HTTPException(422, "Penalties follow the review. Undo it in the queue instead.")
+    _deleted(c).put((c.ws, rule_id), {k.name: getattr(rule, k.name) for k in AIFeedbackRule.__table__.columns})
     c.db.delete(rule)
     c.audit("rule.delete", "rule", rule_id, description=rule.description)
     emit(c.db, c.ws, "rules", {})
     c.db.commit()
+
+
+def _deleted(c: Reviewer) -> Recent:
+    return c.ctx.services.setdefault("deleted_rules", Recent())
+
+
+@router.post("/rules/{rule_id}/restore", status_code=201)
+def restore_rule(rule_id: int, c: Reviewer) -> dict[str, Any]:
+    """Undo a deletion: the same rule, with what it had learned and caught."""
+    row = _deleted(c).take((c.ws, rule_id))
+    if not row:
+        raise HTTPException(404, "That rule can no longer be brought back")
+    rule = AIFeedbackRule(**row)
+    c.db.add(rule)
+    c.db.flush()
+    c.audit("rule.restore", "rule", rule_id, description=rule.description)
+    emit(c.db, c.ws, "rules", {})
+    c.db.commit()
+    return rule_out(rule)
+
+
+@router.get("/rules/{rule_id}/evidence")
+def rule_evidence(rule_id: int, c: Viewer) -> list[dict[str, Any]]:
+    """The decisions behind a rule: who was rejected that it would have caught."""
+    rule = c.get(AIFeedbackRule, rule_id)
+    creators = rule.entity_type == "creator"
+    table, lead = (FeedbackEvent, Creator) if creators else (EntityFeedback, Entity)
+    link = table.creator_id == Creator.id if creators else table.entity_id == Entity.id
+    query = (
+        select(table, lead).join(lead, link).where(table.workspace_id == c.ws, table.undone.is_(False), table.score < 0)
+    )
+    if not creators:
+        query = query.where(Entity.entity_type == rule.entity_type)
+    found = []
+    for event, row in c.db.execute(query.order_by(table.id.desc()).limit(400)):
+        hit = (
+            rules.matches(rule, rules.Facts.of(row))
+            if creators
+            else entity_rules.matches(rule, entity_rules.as_draft(row))
+        )
+        if hit:
+            found.append({
+                "id": row.id, "ref": f"{'creator' if creators else 'entity'}:{row.id}", "title": row.title,
+                "reason": event.reason_code, "note": event.note, "created_at": iso(event.created_at),
+            })  # fmt: skip
+    return found[:20]
 
 
 @router.post("/queries", status_code=201)

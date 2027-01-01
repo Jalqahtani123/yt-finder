@@ -44,10 +44,18 @@ class CloserReport(BaseModel):
     reasoning: str = Field(description="Two sentences weighing Scout against Auditor")
 
 
+class Adjustment(BaseModel):
+    """Points a rule took off after the committee had decided."""
+
+    rule: str
+    points: int
+
+
 class Committee(BaseModel):
     scout: ScoutReport
     auditor: AuditorReport
     closer: CloserReport
+    adjustments: list[Adjustment] = Field(default_factory=list)
     mode: Literal["llm", "heuristic"] = "heuristic"
     model: str = ""
     latency_ms: int = 0

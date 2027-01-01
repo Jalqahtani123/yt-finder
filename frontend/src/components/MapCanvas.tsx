@@ -217,6 +217,23 @@ export function MapCanvas(props: Props) {
     return () => element?.classList.remove("map-lit");
   }, [lit, index]);
 
+  // Bring a chosen pin into sight: close enough that it is not inside a group, and clear of the card beside it.
+  const sought = useRef(index);
+  useEffect(() => {
+    sought.current = index;
+  });
+  useEffect(() => {
+    const view = map.current;
+    const pin = latest.current.pins.find((item) => item.ref === selected);
+    if (!view || !pin || !placed.current) return;
+    const alone = (zoom: number) => sought.current.getClusters([pin.lng - 1e-5, pin.lat - 1e-5, pin.lng + 1e-5, pin.lat + 1e-5], zoom).some((feature) => "pin" in feature.properties && feature.properties.pin.ref === pin.ref);
+    const now = Math.round(view.getZoom());
+    let zoom = now;
+    while (zoom < 17 && !alone(zoom)) zoom += 1;
+    if (zoom !== now) view.setView([pin.lat, pin.lng], zoom);
+    else view.panInside([pin.lat, pin.lng], { paddingTopLeft: [60, 60], paddingBottomRight: [60, window.innerWidth < 768 ? view.getSize().y * 0.6 : 60] });
+  }, [selected]);
+
   useEffect(() => {
     if (!area || !map.current) return;
     const at: L.LatLngTuple = [area.lat, area.lng];

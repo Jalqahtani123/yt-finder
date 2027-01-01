@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarCheck, ExternalLink, PenLine, Reply, Send, Undo2 } from "lucide-react";
+import { CalendarCheck, ExternalLink, PanelRightOpen, PenLine, Reply, Send, Undo2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
+import { useLeadDrawer } from "../../components/LeadDrawer";
+import { LinkStatus } from "../../components/LinkStatus";
 import { Badge, Button, Field, Input, PageSkeleton, Select, Textarea } from "../../components/ui";
 import { api } from "../../lib/api";
 import { ago, dateTime, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { useCan } from "../../lib/session";
 import { toast } from "../../lib/toast";
-import type { Conversation, Message, PitchTemplate, Stage } from "../../lib/types";
+import type { Conversation, Message, PitchTemplate, Promo, PromoResult, Stage } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
 import { Negotiation } from "./Negotiation";
 import { REPLY_TONE } from "./tones";
@@ -139,6 +141,9 @@ export function ConversationDialog(props: {
   const [template, setTemplate] = useState("");
   const { data, error, refetch } = useQuery({ queryKey: ["outreach", creatorId], queryFn: () => api.get<Conversation>(`/outreach/${creatorId}`) });
   const { data: templates } = useQuery({ queryKey: ["outreach", "templates"], queryFn: () => api.get<{ items: PitchTemplate[] }>("/outreach/templates") });
+  const { data: promos } = useQuery({ queryKey: ["promos"], queryFn: () => api.get<{ items: Promo[]; results: PromoResult[] }>("/promos"), enabled: !!data?.promo_id });
+  const promo = promos?.items.find((item) => item.id === data?.promo_id);
+  const [drawer, openDrawer] = useLeadDrawer();
   const isCreator = data?.creator.platform !== "entity";
   const variants = templates?.items.filter((item) => item.kind === (isCreator ? "initial" : "general") && item.active) ?? [];
   const draftable = !data?.messages.some((m) => m.step === 0 && m.direction === "out" && ["queued", "sending", "sent"].includes(m.status));
@@ -167,12 +172,20 @@ export function ConversationDialog(props: {
                   {t(isCreator ? "outreach.conversation.channel" : "entities.open")} <ExternalLink className="size-3.5" aria-hidden />
                 </a>
               )}
+              <Button size="sm" variant="ghost" className="ms-auto" icon={<PanelRightOpen className="size-4 rtl:-scale-x-100" />} onClick={() => openDrawer(data.creator.ref)}>
+                {t("queue.details")}
+              </Button>
               {canEdit && isCreator && (
-                <Button size="sm" className="ms-auto" icon={<CalendarCheck className="size-4" />} onClick={() => (data.promo_id ? void navigate("/outreach?tab=promos") : props.onBook())}>
+                <Button size="sm" icon={<CalendarCheck className="size-4" />} onClick={() => (data.promo_id ? void navigate("/outreach?tab=promos") : props.onBook())}>
                   {t(data.promo_id ? "outreach.conversation.viewPromo" : "outreach.conversation.book")}
                 </Button>
               )}
             </div>
+            {promo && promo.snapshots.length > 0 && (
+              <div className="rounded-lg border border-line p-3.5">
+                <LinkStatus promo={promo} />
+              </div>
+            )}
             {data.blocked && <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{t("outreach.conversation.blocked")}</p>}
             {data.messages.map((message) =>
               canEdit && message.direction === "out" && ["draft", "failed"].includes(message.status) ? (
@@ -211,6 +224,7 @@ export function ConversationDialog(props: {
           {isCreator && <Negotiation key={data.advice?.quote ?? 0} data={data} currency={props.currency} />}
         </div>
       )}
+      {drawer}
     </Modal>
   );
 }

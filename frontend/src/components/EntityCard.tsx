@@ -4,8 +4,12 @@ import { Link } from "react-router";
 import { humanize, typeName, useFields } from "../lib/entities";
 import { ago, dateTime, region } from "../lib/format";
 import { t } from "../lib/i18n";
+import { entityBreakdown, entityDebate } from "../lib/score";
 import type { Entity, EntityField, EntityKind } from "../lib/types";
-import { CopyLine, Score } from "./CreatorCard";
+import { AuditorDebateCard } from "./AuditorDebateCard";
+import { CopyLine } from "./CreatorCard";
+import { EntityEvidence } from "./Evidence";
+import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
 import { Badge } from "./ui";
 
 export const KIND_ICON: Record<EntityKind, LucideIcon> = { creator: UserRound, business: Building2, place: MapPin, domain: Globe, product: Package, person: User, job: Briefcase, event: CalendarDays, custom: Shapes };
@@ -31,7 +35,7 @@ const External = ({ href, children }: { href: string; children?: ReactNode }) =>
 );
 
 /** One plugin-defined value, shown according to the type its plugin declared. */
-function Value({ value, field }: { value: unknown; field?: EntityField }): ReactNode {
+export function FieldValue({ value, field }: { value: unknown; field?: EntityField }): ReactNode {
   if (Array.isArray(value))
     return (
       <span className="flex flex-wrap gap-1">
@@ -49,7 +53,7 @@ function Value({ value, field }: { value: unknown; field?: EntityField }): React
   return isCode(String(value)) ? humanize(String(value)) : String(value);
 }
 
-const present = (value: unknown) => value !== null && value !== undefined && value !== "" && !(Array.isArray(value) && !value.length);
+export const present = (value: unknown) => value !== null && value !== undefined && value !== "" && !(Array.isArray(value) && !value.length);
 
 export function EntityFacts({ entity }: { entity: Entity }) {
   const fields = useFields(entity.entity_type);
@@ -63,7 +67,7 @@ export function EntityFacts({ entity }: { entity: Entity }) {
         <div key={key} className="min-w-0 bg-surface row last:odd:sm:col-span-2 @max-md:col-span-1">
           <dt className="text-xs text-ink-secondary">{label}</dt>
           <dd className="break-words">
-            <Value value={entity.attributes[key]} field={field} />
+            <FieldValue value={entity.attributes[key]} field={field} />
           </dd>
         </div>
       ))}
@@ -89,7 +93,17 @@ export function EntityContacts({ entity }: { entity: Entity }) {
 
 export const placeLine = (entity: Pick<Entity, "city" | "country">) => [entity.city, region(entity.country)].filter(Boolean).join(", ");
 
-export function EntityCard({ entity, actions, extra }: { entity: Entity; actions?: ReactNode; extra?: ReactNode }) {
+/** The score and both sides of the decision. Nothing about prices for videos here. */
+export function EntityVerdict({ entity }: { entity: Entity }) {
+  return (
+    <div className="divide-y divide-line">
+      <ScoreBreakdownCard score={entity.ai_score} failed={entity.status === "banned"} breakdown={entityBreakdown(entity)} />
+      <AuditorDebateCard debate={entityDebate(entity)} evidence={() => <EntityEvidence entity={entity} />} />
+    </div>
+  );
+}
+
+export function EntityCard({ entity, actions, details }: { entity: Entity; actions?: ReactNode; details?: ReactNode }) {
   const badges = useFields(entity.entity_type).filter((field) => field.badge && typeof entity.attributes[field.key] === "string");
   const where = placeLine(entity);
   return (
@@ -107,19 +121,12 @@ export function EntityCard({ entity, actions, extra }: { entity: Entity; actions
             ))}
           </div>
         </div>
-        <div className="shrink-0 text-end" title={t("queue.sort.score")}>
-          <Score value={entity.ai_score} large />
-          <p className="text-xs text-ink-muted">{entity.scored_by === "rules" ? t("queue.committee.heuristic") : t("queue.committee.llm", { model: entity.scored_by })}</p>
-        </div>
+        {details}
       </header>
       {entity.filtered_reason && <p className="border-t border-line bg-warning-soft row text-warning">{entity.filtered_reason}</p>}
-      {entity.ai_reason && (
-        <div className="border-t border-line row">
-          <h3 className="mb-0.5 text-sm font-semibold">{t("entities.why")}</h3>
-          <p className="max-w-prose">{entity.ai_reason}</p>
-        </div>
-      )}
-      <div className="border-t border-line" />
+      <div className="border-y border-line">
+        <EntityVerdict entity={entity} />
+      </div>
       <EntityFacts entity={entity} />
       <div className="grid gap-5 p-(--card-p) sm:grid-cols-2 @max-md:grid-cols-1">
         <section className="min-w-0">
@@ -136,7 +143,6 @@ export function EntityCard({ entity, actions, extra }: { entity: Entity; actions
               </Link>
             )}
             <span>{t("entities.foundBy", { source: humanize(entity.source_plugin), when: ago(entity.discovered_at) })}</span>
-            {extra}
           </div>
         </section>
       </div>

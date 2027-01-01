@@ -16,6 +16,7 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 { text-wrap: balance; }
+  th { text-align: start; }
   p { text-wrap: pretty; }
   button, [role="button"], select, summary { cursor: pointer; }
   button:disabled, [aria-disabled="true"] { cursor: not-allowed; }

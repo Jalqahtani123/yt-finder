@@ -64,13 +64,17 @@ def seed_places(s: Session, workspace: Workspace, now: datetime, count: int = 48
     quiet_from = s.scalar(select(func.max(ActivityLog.id))) or 0
     for number in range(1, count + 1):
         d = draft(rng, number)
-        score, reason = by_rules(d, "independent venues for game events", Taste())
+        verdict = by_rules(d, "independent venues for game events", Taste())
+        if d.attributes["category"] == "fast_food":
+            part = {"key": "rule", "points": -28, "of": 28, "rule": "Skip places whose category is fast food"}
+            verdict = verdict._replace(score=verdict.score - 28, parts=[*verdict.parts, part])
         found = now - timedelta(days=(count - number) // 4, minutes=rng.randint(5, 300))
         row = Entity(
             workspace_id=workspace.id,
             source_plugin="map-places-scout",
-            ai_score=score - 28 if d.attributes["category"] == "fast_food" else score,
-            ai_reason=reason,
+            ai_score=verdict.score,
+            ai_reason=verdict.reason,
+            score_parts=verdict.parts,
             fingerprint=fingerprint(d),
             contacts_json=d.contacts.model_dump(),
             attributes_json=d.attributes,

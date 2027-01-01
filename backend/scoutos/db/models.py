@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Date, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from ..core.clock import utcnow
@@ -215,6 +215,7 @@ class Creator(Base):
     filtered_rule_id: Mapped[int | None]
     reviewed_at: Mapped[datetime | None]
     reviewed_by: Mapped[int | None]
+    snoozed_until: Mapped[datetime | None]  # out of the queue until then
     found_at: Mapped[datetime] = _created()
 
     videos: Mapped[list[CreatorVideo]] = relationship(
@@ -538,6 +539,7 @@ class Entity(Base):
     ai_score: Mapped[int] = mapped_column(default=0)
     ai_reason: Mapped[str] = mapped_column(Text, default="")
     scored_by: Mapped[str] = mapped_column(String(80), default="rules")
+    score_parts: Mapped[list[Any] | None]  # what the points are made of, if rules gave them
     source_plugin: Mapped[str] = mapped_column(String(60))
     status: Mapped[str] = mapped_column(String(20), default="pending")
     filtered_reason: Mapped[str] = mapped_column(Text, default="")
@@ -547,6 +549,7 @@ class Entity(Base):
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None]
     reviewed_by: Mapped[int | None]
+    snoozed_until: Mapped[datetime | None]
     discovered_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
@@ -564,6 +567,73 @@ class EntityFeedback(Base):
     ai_score: Mapped[int] = mapped_column(default=0)
     undone: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = _created()
+
+
+ONE_LEAD = "(creator_id IS NULL) <> (entity_id IS NULL)"
+
+
+class LeadNote(Base):
+    """Plain text about one creator or one entity. `version` lets two people edit without losing either's words."""
+
+    __tablename__ = "lead_notes"
+    __table_args__ = (
+        CheckConstraint(ONE_LEAD, name="ck_lead_notes_one_lead"),
+        Index("ix_lead_notes_ws_creator", "workspace_id", "creator_id", "pinned", "updated_at"),
+        Index("ix_lead_notes_ws_entity", "workspace_id", "entity_id", "pinned", "updated_at"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    creator_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="CASCADE"))
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"))
+    author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    author_name: Mapped[str] = mapped_column(String(80), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    pinned: Mapped[bool] = mapped_column(default=False)
+    version: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("workspace_id", "slug", name="uq_tags_slug"),)
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(40))
+    slug: Mapped[str] = mapped_column(String(48))
+    tone: Mapped[str] = mapped_column(String(10), default="neutral")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class EntityTag(Base):
+    """One tag on one creator or entity."""
+
+    __tablename__ = "entity_tags"
+    __table_args__ = (
+        CheckConstraint(ONE_LEAD, name="ck_entity_tags_one_lead"),
+        UniqueConstraint("tag_id", "creator_id", name="uq_entity_tags_creator"),
+        UniqueConstraint("tag_id", "entity_id", name="uq_entity_tags_entity"),
+    )
+    id: Mapped[int] = _pk()
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"))
+    creator_id: Mapped[int | None] = mapped_column(ForeignKey("creators.id", ondelete="CASCADE"), index=True)
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), index=True)
+
+
+class DuplicateDismissal(Base):
+    """Two rows a person has said are not the same. The smaller id comes first."""
+
+    __tablename__ = "duplicate_dismissals"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "kind", "first_id", "second_id", name="uq_duplicate_dismissals_pair"),
+    )
+    id: Mapped[int] = _pk()
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(10))  # creator or entity
+    first_id: Mapped[int]
+    second_id: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class InstalledPlugin(Base):
