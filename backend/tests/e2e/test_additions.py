@@ -47,6 +47,7 @@ def test_a_view_is_saved_found_and_brought_back(visit):
     settled(page)
     page.keyboard.press("Control+k")
     page.keyboard.type("good places")
+    expect(page.get_by_role("option", name="Good places")).to_have_attribute("aria-selected", "true")
     page.keyboard.press("Enter")
     page.wait_for_url("**/queue?type=place&min_score=60")
 
@@ -228,12 +229,13 @@ def test_a_tag_is_made_in_the_drawer_and_taken_off_again(visit):
     page.get_by_role("radiogroup", name="Look of the tag").get_by_role("radio", name="Good").click()
     page.get_by_role("button", name="Create “Lisbon trip”").click()
     tags = drawer.get_by_role("list", name="Tags")
-    expect(tags).to_contain_text("Lisbon trip")
+    off = tags.get_by_role("button", name="Remove tag Lisbon trip")
+    expect(off).to_be_visible()
     assert page.request.get("/api/tags").json()["tags"][0]["tone"] == "positive"
-    tags.get_by_role("button", name="Remove tag Lisbon trip").click()
-    expect(tags).not_to_contain_text("Lisbon trip")
+    off.click()
+    expect(off).to_have_count(0)
     toast(page, "removed").get_by_role("button", name="Undo").click()
-    expect(tags).to_contain_text("Lisbon trip")
+    expect(off).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("article header")).to_contain_text("Lisbon trip")
 

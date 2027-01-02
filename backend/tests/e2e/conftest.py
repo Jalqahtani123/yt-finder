@@ -129,8 +129,13 @@ SMALL = """() => [...document.querySelectorAll('button, a[href], input:not([type
 })"""
 
 
+# A panel that is still growing into place is smaller than it will be. Spinners and clocks never end, so they are left out.
+ARRIVED = """() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime <= 400).map((a) => a.finished.catch(() => null))).then(() => null)"""
+
+
 def misfits(page: Page) -> list[str]:
     """What is wider than the screen, and on a phone what is too small to tap, in whatever is open now."""
+    page.evaluate(ARRIVED)
     wrong = []
     if (over := page.evaluate("document.documentElement.scrollWidth - innerWidth")) > 0:
         wrong.append(f"{over}px too wide")
