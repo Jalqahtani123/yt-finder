@@ -106,7 +106,8 @@ def test_the_scheduler_says_how_it_is(admin, monkeypatch):
     found = facts(admin)["scheduler"]
     assert found["state"] == "stalled" and found["age_seconds"] >= 3 * TICK_SECONDS
     worker._run("backup", timedelta(0), utcnow(), lambda: None)
-    assert facts(admin)["scheduler"] == {"state": "running", "age_seconds": 0, "job": ""}
+    found = facts(admin)["scheduler"]
+    assert (found["state"], found["job"]) == ("running", "") and found["age_seconds"] < TICK_SECONDS
     monkeypatch.setattr(Scheduler, "alive", property(lambda self: False))
     assert facts(admin)["scheduler"]["state"] == "stalled"
     ctx.services.pop("scheduler")

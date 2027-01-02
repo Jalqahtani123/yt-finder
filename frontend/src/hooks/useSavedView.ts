@@ -65,8 +65,9 @@ export function useViewParams(section?: Paged) {
   const workspace = useWorkspace()?.id;
   const change = (edit: (next: URLSearchParams) => void, replace = true) =>
     setParams(
-      (old) => {
-        const next = new URLSearchParams(old);
+      () => {
+        // The router offers the address as it was last drawn. After two quick changes that is one change behind.
+        const next = new URLSearchParams(window.location.search);
         edit(next);
         if (section && !SINGLE.some((name) => next.has(name))) remember(workspace, section, partOf(section, next));
         return next;

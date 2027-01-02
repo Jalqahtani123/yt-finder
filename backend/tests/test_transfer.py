@@ -351,7 +351,7 @@ def test_a_dangerous_or_newer_export_is_explained_and_not_opened(tmp_path, bundl
         for name, content in {**names, "manifest.json": json.dumps(listed).encode()}.items():
             z.writestr(name, content)
     cases = {
-        "does not belong": [pack(good | {name: b"x"}) for name in ("../evil", "plugins/../../evil", "/etc/evil", "C:\\evil", "C:/evil", "plugins\\..\\evil", "plugins/a:b")],
+        "does not belong": [pack(good | {name: b"x"}) for name in ("../evil", "plugins/../../evil", "/etc/evil", "C:/evil", "plugins/a:b")],
         "newer version of ScoutOS": [pack(good | {"scoutos.db": newer}), pack(good, format=99)],
         "unpack to far more": [zeros.getvalue()],
         "cannot be read": [pack(good | {"scoutos.db": b"no database at all" * 100})],
@@ -365,6 +365,12 @@ def test_a_dangerous_or_newer_export_is_explained_and_not_opened(tmp_path, bundl
                 found = look(client, data)
                 assert not found["valid"] and words in " ".join(found["blockers"]), (words, number, found)
                 assert send(client, data).status_code == 422  # the import itself refuses them just the same
+        for name in ("C:\\evil", "plugins\\..\\evil", "..\\evil"):
+            # On Windows, Python writes these with a slash, so there the list of files is what does not match.
+            data = pack(good | {name: b"x"})
+            reason = " ".join(look(client, data)["blockers"])
+            assert "does not belong" in reason or "were added to it" in reason, (name, reason)
+            assert send(client, data).status_code == 422
         assert not (tmp_path / "evil").exists() and not (client.data / "evil").exists()
         assert "not a ScoutOS export" in look(client, b"no zip", 400)["detail"]
         assert "not a ScoutOS export" in look(client, pack_only({"a.txt": b"x"}), 400)["detail"]

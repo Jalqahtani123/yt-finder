@@ -427,6 +427,17 @@ def test_search_finds_everything_from_anywhere(visit):
 # Remembered views ------------------------------------------------------------------------
 
 
+def test_two_quick_changes_are_both_kept(visit):
+    """On a slow computer the second click comes before the page has drawn the first one."""
+    page = settled(visit("/queue"))
+    page.evaluate("""() => {
+      [...document.querySelectorAll('[role=tab]')].find((tab) => tab.textContent.startsWith('Approved')).click();
+      const sort = document.querySelector('main select'); sort.value = 'newest'; sort.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    expect(page).to_have_url(re.compile(r"tab=approved.*sort=newest"))
+    expect(page.get_by_role("tab", selected=True)).to_contain_text("Approved")
+
+
 def test_pages_open_the_way_they_were_left(visit):
     page = settled(visit("/queue"))
     page.get_by_role("tab", name=re.compile("^Approved")).click()
