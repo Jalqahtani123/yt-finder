@@ -318,6 +318,7 @@ def test_a_draft_cannot_go_out_with_a_hole_in_it(visit):
     expect(preview).to_contain_text("reply STOP")
     composer.get_by_role("radio", name="Write").click()
 
+    before = "Hi Copper,\n\nI hope you are doing well.\n\nYour last video made me write.\n\nWhat do you charge?\n\nSam"
     text.fill(before)
     composer.get_by_role("button", name="Direct").click()
     expect(text).not_to_have_value(before)
