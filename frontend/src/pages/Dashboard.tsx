@@ -162,7 +162,7 @@ export default function Dashboard() {
         {data.ai.provider === "none" && !data.ai.demo && (
           <p className="text-sm text-ink-secondary">
             {t("dashboard.noAi")}{" "}
-            <Link to="/integrations" className="text-accent hover:underline">
+            <Link to="/integrations" className="link">
               {t("dashboard.connectAi")}
             </Link>
           </p>

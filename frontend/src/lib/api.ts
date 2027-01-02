@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -19,16 +21,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("Can't reach the ScoutOS server. Check that it is running.", 0);
+    throw new ApiError(t("errors.unreachable"), 0);
   }
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = (data as { detail?: unknown } | null)?.detail;
-    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
+    throw new ApiError(typeof detail === "string" ? detail : t("errors.failed", { status: response.status }), response.status);
   }
   return data as T;
 }
+
+/** Whether ScoutOS itself answers. The browser only knows about the internet, which a server at home does not need. */
+export const reachable = (): Promise<boolean> => fetch("/api/health", { cache: "no-store" }).then((answer) => answer.status < 502, () => false);
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),

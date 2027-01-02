@@ -156,7 +156,7 @@ export function Features() {
                     item.connected ? (
                       item.last_run_at ? t("settings.platforms.lastRun", { when: ago(item.last_run_at) }) : t("settings.platforms.ready")
                     ) : (
-                      <Link className="text-accent hover:underline" to={`/integrations?open=${item.id}`}>
+                      <Link className="link" to={`/integrations?open=${item.id}`}>
                         {t("settings.platforms.connect", { name: item.name })}
                       </Link>
                     )
@@ -186,7 +186,7 @@ export function Alerts() {
   return (
     <WithSettings>
       {(data) => (
-        <Panel title={t("settings.alerts.title")} hint={<>{t("settings.alerts.hint")} <Link className="text-accent hover:underline" to="/integrations">{t("common.nav.integrations")}</Link></>} flush>
+        <Panel title={t("settings.alerts.title")} hint={<>{t("settings.alerts.hint")} <Link className="link" to="/integrations">{t("common.nav.integrations")}</Link></>} flush>
           <ul className="border-t border-line">
             {ALERTS.map((kind) => (
               <Toggle key={kind} title={t(`settings.alerts.${kind}`)} help={t(`settings.alerts.${kind}Help`)} checked={data.alerts[kind]} disabled={!canEdit} onChange={(on) => patch({ [kind]: on })} />

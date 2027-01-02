@@ -158,7 +158,7 @@ function Builder({ view, selected }: { view: View | null; selected: number[] }) 
                   </fieldset>
                 ))}
               </div>
-              <section aria-label={t("export.preview")} className="min-w-0">
+              <section className="min-w-0">
                 <p className="mb-1.5 text-sm text-ink-secondary">{!data.total ? t("export.empty") : !chosen.length ? t("export.pick") : t("export.previewOf", { count: data.rows.length, total: whole(data.total) })}</p>
                 {data.total > 0 && chosen.length > 0 && (
                   <div tabIndex={0} role="region" aria-label={t("export.preview")} className="scroll-slim overflow-x-auto rounded-md border border-line">

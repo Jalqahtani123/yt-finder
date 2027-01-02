@@ -32,7 +32,7 @@ function RadarArt() {
 function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(26rem,34rem)]">
-      <div className="hidden flex-col justify-between border-e border-line bg-sunken p-10 lg:flex">
+      <header className="hidden flex-col justify-between border-e border-line bg-sunken p-10 lg:flex">
         <div className="flex items-center gap-2.5 font-semibold">
           <Mark /> {t("common.app")}
         </div>
@@ -40,10 +40,10 @@ function AuthLayout({ children }: { children: ReactNode }) {
           <RadarArt />
         </div>
         <div className="max-w-lg">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("onboarding.setupTitle")}</h1>
+          <p className="text-3xl font-semibold tracking-tight">{t("onboarding.setupTitle")}</p>
           <p className="mt-2 text-ink-secondary">{t("onboarding.setupLead")}</p>
         </div>
-      </div>
+      </header>
       <main className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2.5 font-semibold lg:hidden">
@@ -90,7 +90,7 @@ function ResetForm({ where, username, onBack, onDone }: { where: ResetFile; user
   };
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("onboarding.forgot.title")}</h2>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("onboarding.forgot.title")}</h1>
       <p className="mt-1 text-ink-secondary">{t("onboarding.forgot.lead", { file: where.file, minutes: where.minutes })}</p>
       <p className="mt-3 rounded-md bg-sunken px-3 py-2.5 text-sm">
         {where.folder ? (
@@ -185,7 +185,7 @@ export default function Login({ setup }: { setup: boolean }) {
   }
   return (
     <AuthLayout>
-      <h2 className="text-2xl font-semibold tracking-tight">{t(setup ? "onboarding.createOwner" : "onboarding.signIn")}</h2>
+      <h1 className="text-2xl font-semibold tracking-tight">{t(setup ? "onboarding.createOwner" : "onboarding.signIn")}</h1>
       {setup && <p className="mt-1 text-ink-secondary">{t("onboarding.createOwnerHelp")}</p>}
       <form
         className="mt-6 grid gap-(--card-gap)"

@@ -12,7 +12,7 @@ export function Tick({ checked, label, onToggle, className }: { checked: Checked
     if (box.current) box.current.indeterminate = checked === "mixed";
   }, [checked]);
   return (
-    <label className={clsx("flex shrink-0 cursor-pointer items-center justify-center max-md:size-11", className)}>
+    <label className={clsx("flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center max-md:size-11", className)}>
       <input ref={box} type="checkbox" aria-label={label} checked={checked === true} onChange={() => {}} onClick={(event) => onToggle(event.shiftKey)} className="size-4.5 cursor-pointer" />
     </label>
   );

@@ -1,0 +1,18 @@
+{
+  "title": "Something tripped up in this view.",
+  "help": "Your data is safe: everything that was saved is on the disk. Loading the view again usually helps.",
+  "rootTitle": "ScoutOS could not open.",
+  "reload": "Reload this view",
+  "home": "Back to Command center",
+  "copy": "Copy diagnostic details",
+  "copyHelp": "No passwords, keys, addresses or lead data are in them.",
+  "newTitle": "ScoutOS was updated in the meantime.",
+  "newHelp": "This tab still runs the earlier version, and a part of it is no longer there. Nothing that was saved is lost.",
+  "awayTitle": "This view has not been loaded yet.",
+  "latest": "Load latest version",
+  "offline": "You're offline — showing the last saved view. Changes pause until ScoutOS reconnects.",
+  "retryNow": "Retry now",
+  "back": "Connected again",
+  "unreachable": "Can't reach ScoutOS right now. Check that it's running, then retry.",
+  "failed": "ScoutOS could not do that (error {status})."
+}

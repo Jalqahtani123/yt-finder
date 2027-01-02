@@ -66,6 +66,8 @@ dialog:has(footer) > .toaster {
 @utility tnum { font-variant-numeric: tabular-nums lining-nums; }
 @utility reading-surface { max-inline-size: 68ch; font-size: var(--text-reading); line-height: var(--text-reading--line-height); letter-spacing: 0; }
 /* A link or small control that stands on its own. A thumb needs more room than a mouse. */
+/* A link inside a sentence. Colour alone does not set it apart from the words around it. */
+@utility link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent); &:hover { text-decoration-color: currentcolor; } }
 @utility tap { @media (max-width: 47.99rem) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; } }
 @utility row { padding: var(--row-py) var(--row-px); font-size: var(--font-row); }
 @utility press {

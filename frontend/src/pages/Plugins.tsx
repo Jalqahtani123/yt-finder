@@ -74,7 +74,7 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
           {plugin.connection && (
             <p className="text-sm">
               {plugin.connection !== "youtube" && <span className="text-ink-secondary">{t("plugins.sharedSwitch")} </span>}
-              <Link to={`/integrations?open=${plugin.connection}`} className="text-accent hover:underline">
+              <Link to={`/integrations?open=${plugin.connection}`} className="link">
                 {t("plugins.openIntegration")}
               </Link>
             </p>

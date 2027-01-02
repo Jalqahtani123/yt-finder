@@ -57,7 +57,7 @@ export function ShortcutSheet({ onClose }: { onClose: () => void }) {
     return true;
   }, "shortcuts");
   return (
-    <Modal open wide onClose={onClose} title={t("shortcuts.title")}>
+    <Modal open wide reading onClose={onClose} title={t("shortcuts.title")}>
       <div id="shortcuts" className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
         {GROUPS.map((group) => (
           <section key={group.id} aria-labelledby={`keys-${group.id}`}>

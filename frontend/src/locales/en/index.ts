@@ -5,6 +5,7 @@ import common from "./common.json";
 import dashboard from "./dashboard.json";
 import duplicates from "./duplicates.json";
 import entities from "./entities.json";
+import errors from "./errors.json";
 import exporting from "./export.json";
 import integrations from "./integrations.json";
 import learning from "./learning.json";
@@ -19,4 +20,4 @@ import settings from "./settings.json";
 import shortcuts from "./shortcuts.json";
 import system from "./system.json";
 
-export default { appearance, backup, browser, common, dashboard, duplicates, entities, export: exporting, integrations, learning, map, mcp, notes, onboarding, outreach, plugins, queue, settings, shortcuts, system };
+export default { appearance, backup, browser, common, dashboard, duplicates, entities, errors, export: exporting, integrations, learning, map, mcp, notes, onboarding, outreach, plugins, queue, settings, shortcuts, system };

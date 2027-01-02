@@ -42,8 +42,8 @@ export function LeadActions({ lead, act, undo, undoing, busy, compact, hints, wr
               {strong.label}
             </Button>
           )}
-          <Button variant="ghost" icon={<SkipForward className="size-4" />} aria-label={t("queue.skip")} disabled={busy} onClick={() => act("skip")}>
-            <span className="max-md:hidden">{t("queue.skip")}</span> {hints && <ShortcutHint keys="S" />}
+          <Button variant="ghost" icon={<SkipForward className="size-4" />} disabled={busy} onClick={() => act("skip")}>
+            <span className="max-md:sr-only">{t("queue.skip")}</span> {hints && <ShortcutHint keys="S" />}
           </Button>
         </>
       )}

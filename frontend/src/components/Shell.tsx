@@ -1,4 +1,5 @@
-import { Menu } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CircleHelp, Menu } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useKeys } from "../hooks/useKeys";
@@ -8,6 +9,8 @@ import { t } from "../lib/i18n";
 import { useAuth, useWorkspace, useWorkspaces } from "../lib/session";
 import { read, write } from "../lib/storage";
 import { CommandPalette } from "./CommandPalette";
+import { ConnectionBanner } from "./ConnectionBanner";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { ExportBuilderModal } from "./ExportBuilderModal";
 import { QuickSearch } from "./QuickSearch";
 import { ShortcutSheet } from "./ShortcutSheet";
@@ -21,7 +24,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data: auth } = useAuth();
   const workspace = useWorkspace();
   const workspaces = useWorkspaces();
-  const connected = useLiveEvents(workspace?.id);
+  const { connected, lost, retry } = useLiveEvents(workspace?.id);
+  const client = useQueryClient();
   const { pathname } = useLocation();
   const roomy = useMedia("(min-width: 64rem)");
   const [collapsed, setCollapsed] = useState(() => read(COLLAPSED) === "true");
@@ -78,12 +82,22 @@ export function Shell({ children }: { children: ReactNode }) {
               {t("common.dryRun")}
             </Badge>
           )}
+          <IconButton className="max-md:hidden" label={t("shortcuts.title")} aria-haspopup="dialog" onClick={openKeys}>
+            <CircleHelp className="size-4" />
+          </IconButton>
         </div>
       </header>
+      <ConnectionBanner lost={lost} retry={retry} />
       <UpdateBanner />
       <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-3 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:px-5 md:pb-10">
         {/* Money, languages and how a page was left all depend on the workspace. */}
-        {workspaces.data || workspaces.error ? children : <PageSkeleton />}
+        {workspaces.data || workspaces.error ? (
+          <ErrorBoundary at={pathname} onReset={() => client.removeQueries({ type: "inactive" })}>
+            {children}
+          </ErrorBoundary>
+        ) : (
+          <PageSkeleton />
+        )}
       </main>
       <TabBar onMore={() => setMenu(true)} />
       {menu && <MenuDrawer key={pathname} connected={connected} onClose={() => setMenu(false)} />}

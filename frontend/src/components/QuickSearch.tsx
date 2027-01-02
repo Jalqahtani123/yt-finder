@@ -138,7 +138,8 @@ function SearchField({ field, onCommands }: { field: RefObject<HTMLInputElement 
         }}
         className="h-8 w-full rounded-md border border-line bg-surface ps-8 pe-16 text-sm text-ink transition-colors placeholder:text-ink-muted hover:border-line-strong"
       />
-      <button type="button" aria-label={t("common.palette.title")} title={t("common.palette.title")} onClick={onCommands} className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded">
+      <button type="button" title={t("common.palette.title")} onClick={onCommands} className="absolute end-1.5 top-1/2 inline-flex min-h-6 -translate-y-1/2 items-center rounded">
+        <span className="sr-only">{t("common.palette.title")} </span>
         <Kbd>{COMMAND_KEY}</Kbd>
       </button>
       {open && needle && (

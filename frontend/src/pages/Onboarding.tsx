@@ -167,7 +167,7 @@ function ConnectCard({ item }: { item: IntegrationItem }) {
           </li>
         ))}
         <li>
-          <a className="text-accent hover:underline" href={item.docs_url} target="_blank" rel="noreferrer">
+          <a className="link" href={item.docs_url} target="_blank" rel="noreferrer">
             {new URL(item.docs_url).hostname}
           </a>
         </li>
@@ -230,7 +230,7 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="mx-auto min-h-dvh max-w-3xl px-5 py-8">
+    <main className="mx-auto min-h-dvh max-w-3xl px-5 py-8">
       <header className="mb-10 flex items-center justify-between gap-(--card-gap)">
         <span className="flex items-center gap-2.5 font-semibold">
           <Mark /> {t("common.app")}
@@ -301,6 +301,6 @@ export default function Onboarding() {
           )}
         </footer>
       )}
-    </div>
+    </main>
   );
 }

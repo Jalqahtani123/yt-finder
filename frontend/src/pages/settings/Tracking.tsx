@@ -50,7 +50,7 @@ export function Tracking() {
         </div>
       </Panel>
       <Panel title={t("settings.tracking.example")} actions={<Button size="sm" icon={<Copy className="size-3.5" />} onClick={() => void copyText(example(data.key))}>{t("common.copy")}</Button>}>
-        <pre className="scroll-slim overflow-x-auto rounded-md bg-sunken p-3 font-mono text-xs leading-relaxed">{example(visible ? data.key : masked)}</pre>
+        <pre tabIndex={0} role="region" aria-label={t("settings.tracking.example")} className="scroll-slim overflow-x-auto rounded-md bg-sunken p-3 font-mono text-xs leading-relaxed">{example(visible ? data.key : masked)}</pre>
         <table className="mt-4 w-full table-fixed text-sm">
           <tbody>
             {(["signup", "retained_d1", "retained_d7", "revenue"] as const).map((event) => (

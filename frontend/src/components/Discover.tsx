@@ -58,7 +58,7 @@ export function Discover() {
               t("mcp.discover.demo")
             ) : (
               <>
-                <Link to="/integrations" className="text-accent hover:underline">
+                <Link to="/integrations" className="link">
                   {t("mcp.discover.connectAi")}
                 </Link>{" "}
                 {t("mcp.discover.noAi")}

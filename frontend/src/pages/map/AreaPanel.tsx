@@ -40,7 +40,7 @@ export function AreaPanel({ finders, area, onRadius, onFit, onClose }: { finders
       {!finder ? (
         <p className="text-sm">
           {t("map.noFinder")}{" "}
-          <Link to="/plugins" className="text-accent hover:underline">
+          <Link to="/plugins" className="link">
             {t("map.openPlugins")}
           </Link>
         </p>

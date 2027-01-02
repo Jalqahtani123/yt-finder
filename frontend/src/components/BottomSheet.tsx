@@ -40,12 +40,14 @@ export interface SheetProps {
   footer?: ReactNode;
   /** Read out with the title, such as a warning that is the point of the dialog. */
   describedBy?: string;
+  /** There is nothing in it to press, so the keyboard scrolls the text itself. */
+  reading?: boolean;
   /** How it looks from 768 pixels up. Without it, it stays at the bottom. */
   desktop?: string;
 }
 
 /** Comes up from the bottom edge, within reach of a thumb. Keeps the focus, closes with Escape, its button or a pull. */
-export function BottomSheet({ onClose, title, children, footer, describedBy, desktop }: SheetProps) {
+export function BottomSheet({ onClose, title, children, footer, describedBy, reading, desktop }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const pull = usePull(onClose);
@@ -70,7 +72,7 @@ export function BottomSheet({ onClose, title, children, footer, describedBy, des
             <X className="size-4" />
           </IconButton>
         </header>
-        <div data-body className="scroll-slim min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div data-body {...(reading && { tabIndex: 0, role: "region", "aria-labelledby": heading })} className="scroll-slim min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {children}
         </div>
         {footer ? <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3">{footer}</footer> : <div className="pb-[env(safe-area-inset-bottom)]" />}

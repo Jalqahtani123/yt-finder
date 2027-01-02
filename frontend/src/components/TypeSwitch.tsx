@@ -26,7 +26,7 @@ export function TypeSwitch({ counts = "pending", page }: { counts?: "pending" | 
           )}
         >
           {typeName(item.type, item)}
-          {counts === "pending" && !!item.counts.pending && <span className="tnum text-xs opacity-70">{item.counts.pending}</span>}
+          {counts === "pending" && !!item.counts.pending && <span className="tnum text-xs text-ink-secondary">{item.counts.pending}</span>}
         </button>
       ))}
     </div>
