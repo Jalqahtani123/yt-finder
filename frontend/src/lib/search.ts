@@ -28,16 +28,18 @@ export function useSettled<T>(value: T, wait = 180): T {
   return settled;
 }
 
+type Found = Record<"creators" | "entities" | "notes" | "drafts", Hit[]>;
+
 export function useSearch(typed: string, limit: number) {
   const needle = useSettled(typed.trim());
   const query = useQuery({
     queryKey: ["search", needle, limit],
-    queryFn: () => api.get<{ items: Hit[] }>(`/search?limit=${limit}&q=${encodeURIComponent(needle)}`),
+    queryFn: () => api.get<Found>(`/search?limit=${limit}&q=${encodeURIComponent(needle)}`).then((found) => [...found.creators, ...found.entities, ...found.notes, ...found.drafts]),
     enabled: !!needle,
     placeholderData: (previous) => previous,
     staleTime: 10_000,
   });
-  return { needle, hits: needle ? (query.data?.items ?? []) : [], waiting: !!typed.trim() && (needle !== typed.trim() || query.isFetching), error: query.error };
+  return { needle, hits: needle ? (query.data ?? []) : [], waiting: !!typed.trim() && (needle !== typed.trim() || query.isFetching), error: query.error };
 }
 
 /** Where a result leads. */

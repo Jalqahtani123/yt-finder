@@ -1,7 +1,9 @@
 import { Check, CircleAlert, Info, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
-import { dismiss, useToasts, type Toast } from "../lib/toast";
+import { useTopLayer } from "../lib/layers";
+import { dismiss, elapsed, hold, release, useToasts, type Toast } from "../lib/toast";
 import { Button, IconButton } from "./ui";
 
 const ICON = {
@@ -12,17 +14,9 @@ const ICON = {
 
 function Item({ item }: { item: Toast }) {
   const [held, setHeld] = useState(false);
-  const left = useRef(item.lasts);
-  // The timer decides when it goes. The line under it only shows the same time, so it may be still or hidden.
-  useEffect(() => {
-    if (held) return;
-    const since = performance.now();
-    const timer = setTimeout(() => dismiss(item.id), left.current);
-    return () => {
-      clearTimeout(timer);
-      left.current -= performance.now() - since;
-    };
-  }, [held, item.id]);
+  const [passed] = useState(() => elapsed(item)); // the line goes on where it was if the message is drawn elsewhere
+  // The message's own clock decides when it goes. The line under it only shows the same time, so it may be hidden.
+  useEffect(() => (held ? hold(item.id) : release(item.id)), [held, item.id]);
   return (
     <div
       data-toast
@@ -53,7 +47,7 @@ function Item({ item }: { item: Toast }) {
       <IconButton label={t("common.dismiss")} small onClick={() => dismiss(item.id)}>
         <X className="size-3.5" />
       </IconButton>
-      {item.action && <span aria-hidden className="drain absolute inset-x-0 bottom-0 h-0.5 bg-accent" style={{ animationDuration: `${item.lasts}ms`, animationPlayState: held ? "paused" : "running" }} />}
+      {item.action && <span aria-hidden className="drain absolute inset-x-0 bottom-0 h-0.5 bg-accent" style={{ animationDuration: `${item.lasts}ms`, animationDelay: `${-passed}ms`, animationPlayState: held ? "paused" : "running" }} />}
     </div>
   );
 }
@@ -61,9 +55,10 @@ function Item({ item }: { item: Toast }) {
 /** Undo and results are announced when the reader is free, errors right away. */
 export function Toaster() {
   const toasts = useToasts();
+  const layer = useTopLayer();
   const urgent = toasts.filter((item) => item.tone === "danger");
   const calm = toasts.filter((item) => item.tone !== "danger");
-  return (
+  const messages = (
     <div className="toaster pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 grid justify-items-center gap-2 transition-[bottom] md:inset-x-auto md:end-6 md:bottom-6 md:justify-items-end">
       <div role="alert" aria-live="assertive" className="grid justify-items-[inherit] gap-2">
         {urgent.map((item) => <Item key={item.id} item={item} />)}
@@ -73,4 +68,5 @@ export function Toaster() {
       </div>
     </div>
   );
+  return layer ? createPortal(messages, layer) : messages;
 }

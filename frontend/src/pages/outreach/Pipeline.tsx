@@ -9,12 +9,13 @@ import { Empty, LoadError } from "../../components/Empty";
 import { FilterChipsBar } from "../../components/FilterChipsBar";
 import { MoreMenu } from "../../components/MoreMenu";
 import { Tick } from "../../components/Rail";
-import { Avatar, Badge, Button, buttonClass, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
+import { Avatar, Badge, Button, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
 import { usePhone } from "../../hooks/useMedia";
 import { useFilters, useViewParams } from "../../hooks/useSavedView";
 import { useSelection } from "../../hooks/useSelection";
 import { api } from "../../lib/api";
 import { useBulk } from "../../lib/bulk";
+import { openExport, useExportable } from "../../lib/exporting";
 import { useTags } from "../../lib/facets";
 import { NO_FILTERS, UNTAGGED, valueLabel, type Facet, type LeadFilters } from "../../lib/filters";
 import { ago, compact, money } from "../../lib/format";
@@ -147,6 +148,8 @@ export function Pipeline() {
   const items = useMemo(() => all.filter((item) => passes(item, filters) && `${item.title} ${item.handle}`.toLowerCase().includes(text)), [all, filters, text]);
   const selection = useSelection(useMemo(() => items.map((item) => item.ref), [items]));
   const bulk = useBulk(selection.ids, selection.clear);
+  useExportable({ dataset: "outreach", ids: items.map((item) => item.id) });
+  const selected = items.filter((item) => selection.has(item.ref)).map((item) => item.id);
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
   if (!data.items.length)
@@ -206,11 +209,9 @@ export function Pipeline() {
           <IconButton label={t(table ? "outreach.board" : "outreach.table")} onClick={() => setParams((next) => next.set("layout", table ? "board" : "table"))}>
             {table ? <Columns3 className="size-4" /> : <Table2 className="size-4" />}
           </IconButton>
-          {(["csv", "json"] as const).map((format) => (
-            <a key={format} href={`/api/outreach/export?format=${format}`} download aria-label={`${t("outreach.export")} ${format.toUpperCase()}`} className={buttonClass("ghost", "sm")}>
-              <Download className="size-3.5" aria-hidden /> {format.toUpperCase()}
-            </a>
-          ))}
+          <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={() => openExport(selected)}>
+            {t("export.open")}
+          </Button>
         </span>
       </div>
 
@@ -278,7 +279,7 @@ export function Pipeline() {
           })}
         </div>
       )}
-      {table && <BulkBar bulk={bulk} reasons={reasonsForAll(selection.ids)} onClear={selection.clear} />}
+      {table && <BulkBar onExport={() => openExport(selected)} bulk={bulk} reasons={reasonsForAll(selection.ids)} onClear={selection.clear} />}
       {opened && <ConversationDialog key={opened} creatorId={opened} onClose={() => open(null)} />}
       {booking && <BookDialog creator={booking} suggested={booking.quote?.currency === currency ? booking.quote.price : null} onClose={() => setBooking(null)} />}
     </>

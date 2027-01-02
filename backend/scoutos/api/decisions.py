@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from ..core.deps import Current, Reviewer
 from ..core.undo import Recent
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api", tags=["decisions"])
 class BulkIn(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=decide.MOST)
     action: Literal["approve", "strong_approve", "reject", "ban", "skip", "tag", "untag"]
-    reason: str | None = Field(None, max_length=40)
+    reason: str | None = Field(None, max_length=40, validation_alias=AliasChoices("reason_code", "reason"))
     note: str = Field("", max_length=500)
     tag: str = Field("", max_length=48)
 
@@ -86,4 +86,4 @@ def undo_event(event_id: int, c: Reviewer, kind: decide.Kind = "creator") -> dic
         raise HTTPException(409, str(exc)) from exc
     c.audit(f"{kind}.undo", "creator" if kind == "creator" else lead.entity_type, lead.id, event=event_id)  # type: ignore[union-attr]
     c.db.commit()
-    return {"id": lead.id, "status": lead.status}
+    return {f"{kind}_id": lead.id, "status": lead.status}

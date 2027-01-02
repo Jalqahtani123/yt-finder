@@ -19,12 +19,43 @@ const publish = (next: Toast[]) => {
   listeners.forEach((notify) => notify());
 };
 
-export const dismiss = (id: number) => publish(toasts.filter((item) => item.id !== id));
+/* The clock of each message. It belongs to the message and not to what shows it, which moves when a dialog opens. */
+const clocks = new Map<number, { left: number; since: number; timer?: number }>();
+
+export function dismiss(id: number): void {
+  hold(id);
+  clocks.delete(id);
+  publish(toasts.filter((item) => item.id !== id));
+}
+
+/** Stop the clock while someone looks at the message, and go on with what was left. */
+export function hold(id: number): void {
+  const clock = clocks.get(id);
+  if (!clock?.timer) return;
+  window.clearTimeout(clock.timer);
+  clock.timer = undefined;
+  clock.left -= performance.now() - clock.since;
+}
+export function release(id: number): void {
+  const clock = clocks.get(id);
+  if (!clock || clock.timer) return;
+  clock.since = performance.now();
+  clock.timer = window.setTimeout(() => dismiss(id), clock.left);
+}
+/** How much of its time has passed, in milliseconds. */
+export function elapsed(item: Toast): number {
+  const clock = clocks.get(item.id);
+  return clock ? item.lasts - clock.left + (clock.timer ? performance.now() - clock.since : 0) : 0;
+}
 
 /** With more than three at once, the oldest one makes room. */
 export function toast(message: string, tone: Toast["tone"] = "positive", action?: Toast["action"]): void {
   const lasts = action ? UNDO_FOR : tone === "danger" ? 7000 : 3500;
-  publish([...toasts.slice(1 - MOST), { id: nextId++, tone, message, action, lasts }]);
+  const id = nextId++;
+  toasts.slice(0, 1 - MOST).forEach((old) => dismiss(old.id));
+  clocks.set(id, { left: lasts, since: 0 });
+  publish([...toasts, { id, tone, message, action, lasts }]);
+  release(id);
 }
 
 export const toastError = (error: unknown) => toast(error instanceof Error ? error.message : String(error), "danger");

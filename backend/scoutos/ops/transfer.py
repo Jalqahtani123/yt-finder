@@ -17,6 +17,7 @@ import secrets
 import shutil
 import sqlite3
 import stat
+import tempfile
 import threading
 import time
 import zipfile
@@ -49,7 +50,7 @@ DATABASE, SECRET, SETTINGS, MANIFEST = "scoutos.db", "encryption_key", "settings
 FOLDERS = ("plugins", "plugin-files", "browser")
 # What an import replaces. Backups, logs and the downloaded browser stay.
 MANAGED = ("scoutos.db", "scoutos.db-wal", "scoutos.db-shm", ".encryption_key", ".env", *FOLDERS)
-MAX_UPLOAD, MAX_TOTAL, MAX_FILES = 4 * 2**30, 10 * 2**30, 200_000
+MAX_FILES, MAX_RATIO = 200_000, 200  # databases and text shrink to a tenth, not to a two hundredth
 SPARE = 300 * 2**20  # always left free on the disk
 KEEP_EXPORT = 3600
 KEEP_SAFETY = 3
@@ -57,13 +58,21 @@ CHUNK = 2**20
 # Settings that belong to one computer. DRY_RUN is among them on purpose: after a move there may be two copies, and both
 # would write to the same people.
 LOCAL = {"host", "port", "public_base_url", "cookie_secure", "log_level", "log_file", "data_dir", "desktop", "dry_run",
-         "encryption_key", "seed_demo_data", "browser_executable_path", "update_repository"}  # fmt: skip
+         "encryption_key", "seed_demo_data", "browser_executable_path", "update_repository", "import_max_mb"}  # fmt: skip
 _busy = threading.Lock()
 _uploading = threading.Lock()
 
 
 class TransferError(RuntimeError):
     """Why an export or import is not possible. The message is safe to show."""
+
+
+class NotAnExport(TransferError):
+    """Some other file."""
+
+
+class TooLarge(TransferError):
+    """More than this computer accepts."""
 
 
 @dataclass
@@ -80,6 +89,16 @@ def _work(settings: Settings) -> Path:
 
 def _exports(settings: Settings) -> Path:
     return settings.data_dir / ".exports"
+
+
+def _most(settings: Settings) -> int:
+    return settings.import_max_mb * 2**20
+
+
+def _too_large(settings: Settings) -> TooLarge:
+    return TooLarge(
+        f"This backup is larger than {settings.import_max_mb:,} MB. To allow that, set IMPORT_MAX_MB in the settings of this server and restart it"
+    )
 
 
 def _portable(name: str) -> bool:
@@ -195,6 +214,11 @@ def expire(settings: Settings, everything: bool = False) -> None:
 # Import ---------------------------------------------------------------------------------
 
 
+NEWER = TransferError(
+    "This backup is from a newer version of ScoutOS and can't be imported here. Update this one first"
+)
+
+
 class Busy(TransferError):
     """Something else is running. Whatever it prepared is left alone."""
 
@@ -220,16 +244,17 @@ async def receive(ctx: AppContext, chunks: AsyncIterator[bytes]) -> Path:
     with path.open("wb") as out:
         async for chunk in chunks:
             size += len(chunk)
-            if size > MAX_UPLOAD:
-                raise TransferError(f"The file is larger than {MAX_UPLOAD // 2**30} GB")
+            if size > _most(ctx.settings):
+                raise _too_large(ctx.settings)
             if size // (64 * CHUNK) != (size - len(chunk)) // (64 * CHUNK):
                 _room(work, 0)
             out.write(chunk)
     return path
 
 
-def _read_manifest(bundle: zipfile.ZipFile) -> dict[str, Any]:
-    wrong = TransferError("This is not a ScoutOS export")
+def _read_manifest(bundle: zipfile.ZipFile, settings: Settings) -> dict[str, Any]:
+    """Everything that can be known without unpacking a single file."""
+    wrong = NotAnExport("This is not a ScoutOS export")
     infos = bundle.infolist()
     names = [info.filename for info in infos]
     if MANIFEST not in names or len(names) > MAX_FILES or bundle.getinfo(MANIFEST).file_size > 64 * 2**20:
@@ -240,14 +265,19 @@ def _read_manifest(bundle: zipfile.ZipFile) -> dict[str, Any]:
         if manifest["app"] != "scoutos" or not isinstance(files, dict):
             raise wrong
         if int(manifest["format"]) > FORMAT:
-            raise TransferError("This export was made by a newer version of ScoutOS. Update this one first")
+            raise NEWER
         sizes = {name: int(entry["size"]) for name, entry in files.items()}
     except (ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
         raise exc if isinstance(exc, TransferError) else wrong from exc
-    if sorted(names) != sorted([*files, MANIFEST]) or not {DATABASE, SECRET, SETTINGS} <= files.keys():
+    if sorted(names) != sorted([*files, MANIFEST]) or not {DATABASE, SETTINGS} <= files.keys():
         raise TransferError("Files are missing from this export, or were added to it")
-    if len({name.lower() for name in names}) != len(names) or sum(sizes.values()) > MAX_TOTAL:
+    if len({name.lower() for name in names}) != len(names):
         raise wrong
+    if sum(sizes.values()) > _most(settings):
+        raise _too_large(settings)
+    packed = sum(info.compress_size for info in infos)
+    if sum(info.file_size for info in infos) > max(50 * 2**20, MAX_RATIO * packed):
+        raise TransferError("This file would unpack to far more than an export ever does, so it is not opened")
     for info in infos:
         name, kind = info.filename, stat.S_IFMT(info.external_attr >> 16)
         known = name in (DATABASE, SECRET, SETTINGS, MANIFEST) or name.startswith(tuple(f"{top}/" for top in FOLDERS))
@@ -258,27 +288,30 @@ def _read_manifest(bundle: zipfile.ZipFile) -> dict[str, Any]:
     return manifest
 
 
-def _unpack(bundle: zipfile.ZipFile, manifest: dict[str, Any], target: Path) -> None:
+def _unpack(bundle: zipfile.ZipFile, manifest: dict[str, Any], target: Path, only: str = "") -> None:
+    """Every file is compared with its checksum. With `only`, the others are read for that and not written."""
     for name, entry in manifest["files"].items():
         path = target / name
         if not path.resolve().is_relative_to(target.resolve()):
             raise TransferError("This export contains a file that does not belong in it")
-        path.parent.mkdir(parents=True, exist_ok=True)
+        write = not only or name == only
+        if write:
+            path.parent.mkdir(parents=True, exist_ok=True)
         digest, left = hashlib.sha256(), int(entry["size"])
-        with bundle.open(name) as source, path.open("wb") as out:
+        with bundle.open(name) as source, path.open("wb") if write else io.BytesIO() as out:
             while chunk := source.read(CHUNK):
                 left -= len(chunk)
                 if left < 0:
                     break
                 digest.update(chunk)
-                out.write(chunk)
+                if write:
+                    out.write(chunk)
         if left or digest.hexdigest() != entry["sha256"]:
             raise TransferError("This export is damaged")
 
 
-def _drop_what_runs(db: sqlite3.Connection) -> None:
-    """Triggers, views and virtual tables can act on their own. Only ours may be there, and those of the search index
-    are taken out without being used: they are made again from the rows, so nothing in them has to be trusted."""
+def _what_runs(db: sqlite3.Connection) -> list[tuple[str, str]]:
+    """Triggers, views and virtual tables can act on their own. Only ours may be there."""
     ours = {"view": {"directory"}, "trigger": set(search_index.triggers()), "table": set(search_index.tables())}
     found = db.execute(
         "SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger')"
@@ -286,34 +319,58 @@ def _drop_what_runs(db: sqlite3.Connection) -> None:
     ).fetchall()
     if any(name not in ours[kind] for kind, name in found):
         raise TransferError("The database in this export was changed by something else")
+    return found
+
+
+def _drop_what_runs(db: sqlite3.Connection) -> None:
+    """Those of the search index are taken out without being used: they are made again from the rows, so nothing in
+    them has to be trusted."""
+    found = _what_runs(db)
     for kind in ("trigger", "table"):
         for name in [name for what, name in found if what == kind]:
             db.execute(f"DROP {kind} {name}")
     db.commit()
 
 
-def _check_database(path: Path, crypto: Crypto) -> tuple[dict[str, int], bool]:
-    """It must be a whole ScoutOS database, no newer than this version, that someone can sign in to."""
+def _look_into(db: sqlite3.Connection) -> list[str]:
+    """It must be a whole ScoutOS database, no newer than this version, that someone can sign in to. Returns the saved
+    credentials, still encrypted. Only reads."""
+    db.execute("PRAGMA trusted_schema = OFF")
+    if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+        raise TransferError("The database in this export is damaged")
     known = {script.revision for script in ScriptDirectory(str(MIGRATIONS)).walk_revisions()}
-    try:
-        with closing(sqlite3.connect(path)) as db:
-            db.execute("PRAGMA trusted_schema = OFF")
-            if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                raise TransferError("The database in this export is damaged")
-            if not {row[0] for row in db.execute("SELECT version_num FROM alembic_version")} <= known:
-                raise TransferError("This export was made by a newer version of ScoutOS. Update this one first")
-            _drop_what_runs(db)
-            if not db.execute("SELECT 1 FROM users WHERE role = 'ADMIN' AND is_active").fetchone():
-                raise TransferError("Nobody could sign in with this export, because it has no administrator")
-            saved = [row[0] for row in db.execute("SELECT secrets_enc FROM integrations WHERE secrets_enc IS NOT NULL")]
-    except sqlite3.Error as exc:
-        raise TransferError("The database in this export is damaged and cannot be read") from exc
+    if not {row[0] for row in db.execute("SELECT version_num FROM alembic_version")} <= known:
+        raise NEWER
+    _what_runs(db)
+    if not db.execute("SELECT 1 FROM users WHERE role = 'ADMIN' AND is_active").fetchone():
+        raise TransferError("Nobody could sign in with this export, because it has no administrator")
+    return [row[0] for row in db.execute("SELECT secrets_enc FROM integrations WHERE secrets_enc IS NOT NULL")]
+
+
+def _readable(saved: list[str], crypto: Crypto) -> bool:
     try:
         for value in saved:
             crypto.decrypt(value)
-        readable = True
     except DecryptionError:
-        readable = False
+        return False
+    return True
+
+
+def _is_database(path: Path) -> None:
+    with path.open("rb") as handle:
+        if handle.read(16) != b"SQLite format 3\0":
+            raise TransferError("The database in this export is damaged and cannot be read")
+
+
+def _check_database(path: Path, crypto: Crypto) -> tuple[dict[str, int], bool]:
+    """Everything that has to be right, and then the changes that bring it up to this version."""
+    _is_database(path)
+    try:
+        with closing(sqlite3.connect(path)) as db:
+            readable = _readable(_look_into(db), crypto)
+            _drop_what_runs(db)
+    except sqlite3.Error as exc:
+        raise TransferError("The database in this export is damaged and cannot be read") from exc
     db = Database(path)
     try:
         upgrade(db)
@@ -348,6 +405,92 @@ def _write_settings(settings: Settings, values: dict[str, Any], target: Path) ->
     target.chmod(0o600)
 
 
+def _key_for(settings: Settings, given: bytes | None) -> str:
+    """The key that opens the saved credentials from now on. Without one in the export, this computer keeps its own."""
+    own = settings.encryption_key
+    if given is None:
+        return own or (settings.data_dir / ".encryption_key").read_text("utf-8").strip()
+    key = given.decode("utf-8", "replace").strip()
+    try:
+        Fernet(key.encode())
+    except ValueError as exc:
+        raise TransferError("The encryption key in this export is not valid") from exc
+    if own and own != key:
+        raise TransferError(
+            "This server has its own ENCRYPTION_KEY setting, and the export needs a different key. Remove "
+            "ENCRYPTION_KEY from the settings of this server, restart it and import again"
+        )
+    return key
+
+
+# Looking without touching ---------------------------------------------------------------
+
+RECORDS = {
+    "accounts": "users", "workspaces": "workspaces", "creators": "creators", "entities": "entities",
+    "videos": "creator_videos", "outreach_messages": "outreach_messages", "promos": "promo_campaigns",
+    "learned_rules": "ai_feedback_rules", "plugins": "plugins", "notes": "lead_notes", "audit_logs": "audit_logs",
+}  # fmt: skip
+
+
+def inspect(ctx: AppContext, upload: IO[bytes]) -> dict[str, Any]:
+    """What is in an export, and whether it could be imported. Only its database is unpacked, into a temporary folder
+    that is gone afterwards, and nothing of this ScoutOS is changed."""
+    settings = ctx.settings
+    upload.seek(0, os.SEEK_END)
+    found: dict[str, Any] = {
+        "valid": False, "warnings": [], "blockers": [], "backup_created_at": None, "app_version": "",
+        "schema_revision": "", "compatible": False, "encryption_key_included": False,
+        "archive_size_bytes": upload.tell(), "uncompressed_size_bytes": 0, "file_count": 0, "record_counts": {},
+        "settings_env_included": False, "current_version": __version__,
+        "dry_run_note": "Dry run is on here and stays on, so nothing is sent until you turn it off." if settings.dry_run
+        else "Dry run is off here. If the other ScoutOS still runs, stop it first, or both will write to the same people.",
+    }  # fmt: skip
+    with tempfile.TemporaryDirectory(prefix="scoutos-inspect-") as folder:
+        try:
+            with zipfile.ZipFile(upload) as bundle:
+                infos = bundle.infolist()
+                found |= {"file_count": len(infos), "uncompressed_size_bytes": sum(i.file_size for i in infos)}
+                manifest = _read_manifest(bundle, settings)
+                found |= {"app_version": str(manifest.get("version", "")), "backup_created_at": manifest.get("created_at"),
+                          "encryption_key_included": SECRET in manifest["files"]}  # fmt: skip
+                _room(Path(folder), int(manifest["files"][DATABASE]["size"]))
+                _unpack(bundle, manifest, Path(folder), only=DATABASE)
+                found["settings_env_included"] = bool(json.loads(bundle.read(SETTINGS)))
+                given = bundle.read(SECRET) if found["encryption_key_included"] else None
+            _inspect_database(settings, Path(folder) / DATABASE, given, found)
+        except (NotAnExport, zipfile.BadZipFile) as exc:
+            raise NotAnExport("This is not a ScoutOS export, or the file is damaged") from exc
+        except TransferError as exc:
+            found["blockers"].append(str(exc))
+        except (zlib.error, NotImplementedError, EOFError, UnicodeError, json.JSONDecodeError, sqlite3.Error):
+            found["blockers"].append("This export is damaged")
+    found["valid"] = not found["blockers"]
+    return found
+
+
+def _inspect_database(settings: Settings, path: Path, given: bytes | None, found: dict[str, Any]) -> None:
+    _is_database(path)
+    with closing(sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema = OFF")
+        revision = db.execute("SELECT version_num FROM alembic_version").fetchone()
+        have = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        found["schema_revision"] = revision[0] if revision else ""
+        found["record_counts"] = {
+            name: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] if table in have else 0
+            for name, table in RECORDS.items()
+        }
+        saved = _look_into(db)
+    found["compatible"] = True
+    readable = _readable(saved, Crypto(_key_for(settings, given)))
+    if given is None:
+        found["warnings"].append(
+            "It has no encryption key. Without it, saved API keys and passwords for other services cannot be read on a "
+            "new computer, and have to be entered again."
+        )
+    elif not readable:
+        found["warnings"].append("Saved API keys in it cannot be read, so you will have to enter them again.")
+
+
 def check(ctx: AppContext, upload: Path) -> Bundle:
     """Unpack into a folder of its own, verify everything and bring the database up to date there."""
     if not _busy.acquire(blocking=False):
@@ -356,20 +499,11 @@ def check(ctx: AppContext, upload: Path) -> Bundle:
     raw, ready = work / "raw", work / "ready"
     try:
         with zipfile.ZipFile(upload) as bundle:
-            manifest = _read_manifest(bundle)
+            manifest = _read_manifest(bundle, settings)
             _room(work, sum(int(entry["size"]) for entry in manifest["files"].values()))
             _unpack(bundle, manifest, raw)
         upload.unlink()
-        key = (raw / SECRET).read_text("utf-8", "replace").strip()
-        try:
-            Fernet(key.encode())
-        except ValueError as exc:
-            raise TransferError("The encryption key in this export is not valid") from exc
-        if settings.encryption_key and settings.encryption_key != key:
-            raise TransferError(
-                "This server has its own ENCRYPTION_KEY setting, and the export needs a different key. Remove "
-                "ENCRYPTION_KEY from the settings of this server, restart it and import again"
-            )
+        key = _key_for(settings, (raw / SECRET).read_bytes() if (raw / SECRET).is_file() else None)
         counts, readable = _check_database(raw / DATABASE, Crypto(key))
         ready.mkdir()
         (raw / DATABASE).rename(ready / "scoutos.db")

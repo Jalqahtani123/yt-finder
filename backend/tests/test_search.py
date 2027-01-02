@@ -48,7 +48,8 @@ def full(admin: TestClient):
 def found(client: TestClient, q: str, **more) -> list[tuple[str, str]]:
     answer = client.get("/api/search", params={"q": q, **more})
     assert answer.status_code == 200, answer.text
-    return [(i["kind"], i["title"]) for i in answer.json()["items"]]
+    groups = ("creators", "entities", "notes", "drafts")
+    return [(i["kind"], i["title"]) for group in groups for i in answer.json()[group]]
 
 
 def test_words_find_every_kind_and_only_this_workspace(full):
@@ -62,6 +63,12 @@ def test_words_find_every_kind_and_only_this_workspace(full):
     assert found(full, "") == found(full, "   ") == []
     assert found(full, "wholesale", types="creator,draft") == []
     assert full.get("/api/search?q=x&types=secrets").status_code == 422
+
+
+def test_the_answer_says_how_it_was_found(full):
+    assert full.get("/api/search?q=lantern").json()["engine"] == "fts5"
+    answer = full.get("/api/search?q=@lantern&types=note").json()
+    assert answer == {"creators": [], "entities": [], "notes": [], "drafts": [], "engine": "like"}
 
 
 def test_addresses_and_single_letters(full):

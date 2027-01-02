@@ -26,6 +26,12 @@ class Recent:
             while len(self._items) > self.most:
                 self._items.pop(next(iter(self._items)))
 
+    def look(self, key: Any) -> Any | None:
+        """Leaves it there, for what may be asked for twice."""
+        with self._lock:
+            found = self._items.get(key)
+        return found[1] if found and found[0] > time.monotonic() - self.seconds else None
+
     def take(self, key: Any) -> Any | None:
         with self._lock:
             found = self._items.pop(key, None)

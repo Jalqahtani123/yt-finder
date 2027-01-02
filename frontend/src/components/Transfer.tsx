@@ -1,11 +1,11 @@
-import { Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
+import { Download, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../lib/api";
-import { dateTime } from "../lib/format";
 import { t } from "../lib/i18n";
 import { toast, toastError } from "../lib/toast";
-import type { ImportPreview } from "../lib/types";
+import type { ImportReady, Inspection } from "../lib/types";
+import { BackupPreviewModal } from "./BackupPreviewModal";
 import { Modal } from "./Dialog";
 import { Button, Field, Input } from "./ui";
 
@@ -13,7 +13,6 @@ interface Status {
   instance: string;
   last_import: { ok: boolean; message: string; saved?: string } | null;
 }
-const KINDS = ["accounts", "workspaces", "creators", "results", "plugins"] as const;
 const IMPORTED = "scoutos-imported";
 
 /** After an import the page loads again. This says how it went, once. */
@@ -101,29 +100,27 @@ export function ExportButton() {
 /** Choose a file, see what is in it, then replace everything. `fresh` is the setup page, where there is nothing to lose. */
 export function ImportButton({ fresh }: { fresh?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<ImportPreview>();
-  const [busy, setBusy] = useState<"check" | "apply">();
-  const check = async (file?: File) => {
+  const [chosen, setChosen] = useState<{ file: File; found: Inspection }>();
+  const [busy, setBusy] = useState<"check" | "upload" | "apply">();
+  const look = async (file?: File) => {
     if (!file) return;
     setBusy("check");
     try {
-      setPreview(await api.upload<ImportPreview>("/transfer/import", file));
+      setChosen({ file, found: await api.form<Inspection>("/transfer/inspect", file) });
     } catch (error) {
       toastError(error);
     } finally {
       setBusy(undefined);
     }
   };
-  const cancel = () => {
-    if (busy) return;
-    setPreview(undefined);
-    void api.delete("/transfer/import").catch(() => undefined);
-  };
+  /** Only now is the file put beside the live data, checked once more and brought up to date, and then swapped in. */
   const apply = async () => {
-    if (!preview) return;
-    setBusy("apply");
+    if (!chosen) return;
+    setBusy("upload");
     try {
-      const { instance, restarting, saved } = await api.post<{ instance: string; restarting: boolean; saved: string }>("/transfer/import/apply", { token: preview.token });
+      const { token } = await api.upload<ImportReady>("/transfer/import", chosen.file);
+      setBusy("apply");
+      const { instance, restarting, saved } = await api.post<{ instance: string; restarting: boolean; saved: string }>("/transfer/import/apply", { token });
       if (!restarting) {
         toast(t("settings.transfer.manual"), "info");
       } else {
@@ -133,11 +130,12 @@ export function ImportButton({ fresh }: { fresh?: boolean }) {
         location.assign("/");
         return; // the page stays busy until it is gone
       }
+      setChosen(undefined);
     } catch (error) {
       toastError(error);
+      void api.delete("/transfer/import").catch(() => undefined);
     }
     setBusy(undefined);
-    setPreview(undefined);
   };
   return (
     <>
@@ -149,53 +147,14 @@ export function ImportButton({ fresh }: { fresh?: boolean }) {
         tabIndex={-1}
         aria-label={t("settings.transfer.import")}
         onChange={(event) => {
-          void check(event.target.files?.[0]);
+          void look(event.target.files?.[0]);
           event.target.value = ""; // so that the same file can be chosen again
         }}
       />
       <Button className={fresh ? "w-full" : undefined} icon={<Upload className="size-4" />} busy={busy === "check"} onClick={() => input.current?.click()}>
-        {t(busy === "check" ? "settings.transfer.checking" : "settings.transfer.import")}
+        {t(busy === "check" ? "backup.checking" : "settings.transfer.import")}
       </Button>
-      <Modal
-        open={!!preview}
-        onClose={cancel}
-        title={t(fresh ? "settings.transfer.importFresh" : "settings.transfer.importTitle")}
-        footer={
-          <>
-            <Button onClick={cancel} disabled={!!busy}>
-              {t("common.cancel")}
-            </Button>
-            <Button variant={fresh ? "primary" : "danger"} busy={busy === "apply"} onClick={() => void apply()}>
-              {t(fresh ? "settings.transfer.import" : "settings.transfer.confirm")}
-            </Button>
-          </>
-        }
-      >
-        {preview && (
-          <div className="grid gap-3 text-sm">
-            <p>
-              {t("settings.transfer.made", { when: dateTime(preview.created_at), version: preview.version })} {preview.updated && t("settings.transfer.updated")}
-            </p>
-            <dl className="grid grid-cols-[1fr_auto] gap-y-1 rounded-md bg-sunken px-3 py-2.5">
-              {KINDS.map((kind) => (
-                <div key={kind} className="contents">
-                  <dt className="text-ink-secondary">{t(`settings.transfer.counts.${kind}`)}</dt>
-                  <dd className="text-end font-medium tnum">{preview.counts[kind].toLocaleString()}</dd>
-                </div>
-              ))}
-            </dl>
-            {!preview.secrets_readable && <p className="text-warning">{t("settings.transfer.unreadable")}</p>}
-            {!fresh && <p>{t("settings.transfer.replaces")}</p>}
-            <p>{t("settings.transfer.fresh")}</p>
-            <p className={preview.dry_run ? "text-ink-secondary" : "text-warning"}>{t(preview.dry_run ? "settings.transfer.dryOn" : "settings.transfer.dryOff")}</p>
-            {busy === "apply" && (
-              <p role="status" className="flex items-center gap-2 font-medium">
-                <LoaderCircle className="size-4 animate-spin" aria-hidden /> {t("settings.transfer.restarting")}
-              </p>
-            )}
-          </div>
-        )}
-      </Modal>
+      {chosen && <BackupPreviewModal found={chosen.found} fresh={fresh} working={busy === "upload" ? t("backup.uploading") : busy === "apply" ? t("settings.transfer.restarting") : undefined} onConfirm={() => void apply()} onClose={() => setChosen(undefined)} />}
     </>
   );
 }

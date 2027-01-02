@@ -23,6 +23,7 @@ dependencies = [
   "tzdata>=2024.2",
   "mcp>=2.4",
   "jsonschema>=4.23",
+  "python-multipart>=0.0.20",
 ]
 
 [project.scripts]

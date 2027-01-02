@@ -51,15 +51,11 @@
   "transfer": {
     "title": "Move to another computer", "hint": "One file with everything: database, keys, settings, plugins and files. It works between Docker, ZimaOS, Windows and Linux.",
     "export": "Export everything", "import": "Import backup",
-    "exportTitle": "Export everything", "secret": "Anyone with this file can read your saved API keys and passwords for other services. Keep it somewhere safe.",
+    "exportTitle": "Export everything", "secret": "Includes your encryption key — store this file like a password.",
     "password": "Your password", "passwordHelp": "To make sure it is you.", "prepare": "Create the file", "preparing": "Packing everything. ScoutOS keeps running",
-    "checking": "Checking the file", "importTitle": "Replace everything with this backup?", "importFresh": "Import this backup?", "made": "Made {when} with version {version}.",
-    "counts": { "accounts": "Accounts", "workspaces": "Workspaces", "creators": "Creators", "results": "Other results", "plugins": "Plugins" },
     "replaces": "Everything in this ScoutOS is replaced, including accounts and passwords. A copy of it is saved first, in the backups folder.",
-    "fresh": "You sign in with an account from the backup.", "updated": "It was made with another version, and is ready for this one.",
-    "unreadable": "Saved API keys in it cannot be read, so you will have to enter them again.",
-    "dryOn": "Dry run is on here and stays on, so nothing is sent until you turn it off.", "dryOff": "Dry run is off here. If the other ScoutOS still runs, stop it first, or both will write to the same people.",
-    "confirm": "Replace everything", "restarting": "Putting your data in place. ScoutOS is back in a moment", "manual": "The backup is ready. Restart ScoutOS to finish.",
+    "fresh": "You sign in with an account from the backup.",
+    "restarting": "Putting your data in place. ScoutOS is back in a moment", "manual": "The backup is ready. Restart ScoutOS to finish.",
     "slow": "ScoutOS is taking longer than expected. Load this page again in a minute.", "done": "Your data is in place.", "saved": "The earlier data is in backups/{name}."
   },
   "backups": {
@@ -68,10 +64,9 @@
     "empty": "No backups yet", "emptyHelp": "The first one is made within a minute of starting the server."
   },
   "health": {
-    "title": "System health", "hint": "Also at /api/health for uptime monitors.", "fine": "fine",
+    "title": "System health", "hint": "Also at /api/health for uptime monitors.",
     "statuses": { "ok": "All good", "degraded": "Needs attention", "down": "Down" },
     "checks": { "database": "Database", "engine": "Scouting engine", "scheduler": "Background jobs", "disk": "Disk space" },
-    "version": "Version", "started": "Started", "database": "Database size", "disk": "Free disk space",
     "jobs": "Last runs", "noJobs": "Nothing has run yet.",
     "jobNames": { "send": "Sending emails", "inbox": "Checking for replies", "guard": "Checking sponsored videos", "traits": "Learning from promos", "digest": "Weekly digest", "backup": "Backup", "cleanup": "Clean-up" },
     "switches": "Switches", "on": "On", "off": "Off"

@@ -1,4 +1,4 @@
-import { Check, Tag, X } from "lucide-react";
+import { Check, Download, Tag, X } from "lucide-react";
 import { useKeys } from "../hooks/useKeys";
 import { usePhone } from "../hooks/useMedia";
 import type { Bulk } from "../lib/bulk";
@@ -11,7 +11,7 @@ import { TagPicker } from "./TagPicker";
 import { Button, buttonClass, IconButton, ShortcutHint } from "./ui";
 
 /** What can be done with every marked row. It floats above the page, and messages make room for it. */
-export function BulkBar({ bulk, reasons, approve, onClear }: { bulk: Bulk; reasons: { code: string; label: string }[]; approve?: boolean; onClear: () => void }) {
+export function BulkBar({ bulk, reasons, approve, onExport, onClear }: { bulk: Bulk; reasons: { code: string; label: string }[]; approve?: boolean; onExport: () => void; onClear: () => void }) {
   const phone = usePhone();
   const { refs, busy, asking, ask } = bulk;
   useKeys((event) => {
@@ -31,7 +31,10 @@ export function BulkBar({ bulk, reasons, approve, onClear }: { bulk: Bulk; reaso
         className="from-below fixed inset-x-3 bottom-[calc(var(--nav-h)+0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-1.5 rounded-lg bg-elevated py-1.5 ps-4 pe-1.5 shadow-overlay md:bottom-6"
       >
         <span aria-live="polite" className="me-2 text-base font-medium whitespace-nowrap tnum max-md:me-1">
-          {t("queue.select.count", { count })}
+          <span aria-hidden={phone} className="max-md:hidden">{t("queue.select.count", { count })}</span>
+          <span className="md:hidden">
+            {count} <span className="sr-only">{t("queue.select.chosen")}</span>
+          </span>
         </span>
         {approve && (
           <Button size="sm" variant="positive" className="max-md:w-11" icon={<Check className="size-4" />} disabled={busy} aria-label={t("queue.approve")} onClick={bulk.approve}>
@@ -55,6 +58,9 @@ export function BulkBar({ bulk, reasons, approve, onClear }: { bulk: Bulk; reaso
             )}
           </Popover>
         )}
+        <Button size="sm" className="max-md:w-11" icon={<Download className="size-4" />} aria-label={t("queue.select.export")} onClick={onExport}>
+          {!phone && t("queue.select.export")}
+        </Button>
         <IconButton label={t("queue.select.clear")} onClick={onClear}>
           <X className="size-4" />
         </IconButton>

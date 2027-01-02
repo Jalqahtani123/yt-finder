@@ -10,20 +10,12 @@ from sqlalchemy.orm import selectinload
 from ..core.deps import Reviewer, Viewer
 from ..db.models import IS_CREATOR, Creator
 from ..entities import directory
-from ..leads.filters import Leads, Status, by_status, conditions, decorate
+from ..leads.filters import Leads, Status, by_status, creators_where, decorate, order_by
 from ..leads.timeline import timeline
 from ..learning.feedback import Action, FeedbackError, Reason, grade, undo
 from .serializers import add_linked, creator_brief, creator_out
 
 router = APIRouter(prefix="/api/creators", tags=["review queue"])
-SORTS = {
-    "score": Creator.ai_score,
-    "promo": Creator.promo_score,
-    "newest": Creator.found_at,
-    "subscribers": Creator.subscribers,
-}
-
-
 Integrity = Literal["verified", "needs_review", "suspected"]
 
 
@@ -46,18 +38,11 @@ def list_creators(
     limit: int = Query(30, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
-    where = [Creator.workspace_id == c.ws, IS_CREATOR, *conditions(Creator, c.ws, status, q)]
-    if platform:
-        where.append(Creator.platform.in_(platform))
-    if integrity:
-        where.append(Creator.integrity_badge.in_(integrity))
-    if search.strip():
-        term = f"%{search.strip()}%"
-        where.append(or_(Creator.title.ilike(term), Creator.handle.ilike(term), Creator.email.ilike(term)))
+    where = creators_where(c.ws, status, q, search, platform, integrity)
     rows = c.db.scalars(
         select(Creator)
         .where(*where)
-        .order_by(SORTS[sort].asc() if reverse else SORTS[sort].desc(), Creator.id.desc())
+        .order_by(*order_by(Creator, sort, reverse))
         .options(selectinload(Creator.videos), selectinload(Creator.query))
         .limit(limit)
         .offset(offset)

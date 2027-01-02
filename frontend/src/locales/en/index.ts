@@ -1,17 +1,22 @@
 import appearance from "./appearance.json";
+import backup from "./backup.json";
 import browser from "./browser.json";
 import common from "./common.json";
 import dashboard from "./dashboard.json";
+import duplicates from "./duplicates.json";
 import entities from "./entities.json";
+import exporting from "./export.json";
 import integrations from "./integrations.json";
 import learning from "./learning.json";
 import map from "./map.json";
 import mcp from "./mcp.json";
+import notes from "./notes.json";
 import onboarding from "./onboarding.json";
 import outreach from "./outreach.json";
 import plugins from "./plugins.json";
 import queue from "./queue.json";
 import settings from "./settings.json";
 import shortcuts from "./shortcuts.json";
+import system from "./system.json";
 
-export default { appearance, browser, common, dashboard, entities, integrations, learning, map, mcp, onboarding, outreach, plugins, queue, settings, shortcuts };
+export default { appearance, backup, browser, common, dashboard, duplicates, entities, export: exporting, integrations, learning, map, mcp, notes, onboarding, outreach, plugins, queue, settings, shortcuts, system };

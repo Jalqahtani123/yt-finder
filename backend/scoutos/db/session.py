@@ -49,11 +49,27 @@ class Database:
         finally:
             s.close()
 
-    def checkpoint(self, wait: bool = True) -> None:
-        """Move the write-ahead log into the database file. Without `wait` it never holds up a reader or writer."""
+    def checkpoint(self, wait: bool = True, patience: int = 30) -> bool:
+        """Move the write-ahead log into the database file. Without `wait` it never holds up a reader or writer, and the
+        log keeps its size on the disk. Returns whether all of it was moved within `patience` seconds."""
         with self.engine.connect() as conn:
+            conn.execute(text(f"PRAGMA busy_timeout={patience * 1000}"))
             busy, _, _ = conn.execute(text(f"PRAGMA wal_checkpoint({'TRUNCATE' if wait else 'PASSIVE'})")).one()
+            conn.execute(text("PRAGMA busy_timeout=30000"))
         log.info("WAL checkpoint %s", "incomplete (readers active)" if busy else "complete")
+        return not busy
+
+    def sizes(self) -> dict[str, int]:
+        """Bytes on the disk, and how many of them in the database file are free for new rows."""
+        found = {name: self.path.with_name(self.path.name + end) for name, end in
+                 (("database", ""), ("wal", "-wal"), ("shm", "-shm"))}  # fmt: skip
+        with self.engine.connect() as conn:
+            free, page = (
+                conn.execute(text(f"PRAGMA {name}")).scalar() or 0 for name in ("freelist_count", "page_size")
+            )
+        return {name: path.stat().st_size if path.exists() else 0 for name, path in found.items()} | {
+            "free": free * page
+        }
 
     def close(self) -> None:
         try:

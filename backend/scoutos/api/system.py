@@ -8,10 +8,11 @@ from sqlalchemy import select
 
 from ..core.clock import iso
 from ..core.deps import Admin, Ctx, Viewer
+from ..db import search_index
 from ..db.models import AuditLog
 from ..ops.backup import backup_path, backups, create_backup
 from ..ops.digest import build
-from ..ops.health import diagnostics, health
+from ..ops.health import diagnostics, health, search_state
 from ..ops.updates import UpdateError, Updates
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -28,6 +29,27 @@ def health_check(ctx: Ctx, response: Response) -> dict[str, Any]:
 @router.get("/system/diagnostics")
 def system_diagnostics(c: Admin) -> dict[str, Any]:
     return diagnostics(c.ctx, c.db, c.workspace)
+
+
+@router.post("/system/checkpoint")
+def checkpoint(c: Admin) -> dict[str, Any]:
+    """Give the disk space of the write-ahead log back. Ordinary checkpoints empty the log but leave the file as large
+    as it once was. Busy if somebody was still reading after a few seconds: nothing is lost, and it can be tried again."""
+    before = c.ctx.db.sizes()["wal"]
+    c.audit("storage.checkpoint", wal_bytes=before)
+    c.db.commit()  # also ends our own read, which would be in the way
+    done = c.ctx.db.checkpoint(patience=5)
+    return {"wal_before_bytes": before, "wal_after_bytes": c.ctx.db.sizes()["wal"], "busy": int(not done)}
+
+
+@router.post("/system/rebuild-fts")
+def rebuild_search(c: Admin) -> dict[str, Any]:
+    c.audit("storage.rebuild_search")
+    c.db.commit()
+    with c.ctx.db.engine.connect() as conn:
+        made = search_index.remake(conn)
+    state = search_state(c.ctx, fresh=True)
+    return {"ok": bool(state["ok"]), "tables_rebuilt": made}
 
 
 @router.get("/backups")

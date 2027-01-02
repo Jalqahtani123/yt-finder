@@ -1,0 +1,13 @@
+{
+  "title": "Replace everything with this backup?", "titleFresh": "Import this backup?", "titleBlocked": "This backup can't be imported",
+  "made": "Made {when}", "version": "ScoutOS {version}", "here": "You have {version}. It is brought up to date while importing.",
+  "compatible": "Fits this version", "incompatible": "Does not fit",
+  "key": "Encryption key included: {answer}", "yes": "Yes", "no": "No",
+  "size": "{archive} file, {unpacked} unpacked, {count} files",
+  "contents": "What is in it",
+  "records": {
+    "accounts": "Accounts", "workspaces": "Workspaces", "creators": "Creators", "entities": "Places & other", "videos": "Videos", "outreach_messages": "Outreach messages", "promos": "Promos",
+    "learned_rules": "Learned rules", "plugins": "Plugins you added", "notes": "Notes", "audit_logs": "Audit log entries"
+  },
+  "settings": "Its settings are imported too.", "checking": "Looking into the file", "uploading": "Checking every file and bringing it up to date", "confirm": "Confirm import"
+}

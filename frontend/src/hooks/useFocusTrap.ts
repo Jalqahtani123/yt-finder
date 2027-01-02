@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { addLayer } from "../lib/layers";
 
 const FOCUSABLE = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"]';
 
@@ -18,6 +19,7 @@ export function useFocusTrap(ref: RefObject<HTMLDialogElement | null>, active: b
     if (!active || !node) return;
     const opener = document.activeElement;
     if (!node.open) node.showModal();
+    const leave = addLayer(node);
     const first = latest.current.start?.(node) ?? focusable(node)[0] ?? node;
     first.focus({ preventScroll: true });
     const cancel = (event: Event) => {
@@ -36,6 +38,7 @@ export function useFocusTrap(ref: RefObject<HTMLDialogElement | null>, active: b
     node.addEventListener("cancel", cancel);
     node.addEventListener("keydown", keys);
     return () => {
+      leave();
       node.removeEventListener("cancel", cancel);
       node.removeEventListener("keydown", keys);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });

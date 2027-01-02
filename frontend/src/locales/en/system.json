@@ -1,0 +1,14 @@
+{
+  "version": "Version", "modes": { "docker": "Docker", "image": "Docker", "desktop": "Desktop app", "source": "From source" }, "started": "Started {when}", "checkUpdates": "Check for updates",
+  "database": "Database", "wal": "+ {size} waiting to be moved in", "free": "{size} of it is free for new rows",
+  "disk": "Free disk space", "diskFine": "Plenty of room", "diskLow": "Getting low. Backups need room too", "diskCritical": "Almost full. Free some space now",
+  "backup": "Last backup", "never": "None yet", "kept": "{count} kept, {size}", "backUp": "Back up now", "backedUp": "Backup saved",
+  "key": "Encryption key", "present": "Present", "missing": "Missing", "keyFine": "Saved credentials can be read", "keyGone": "Put the key back before the next restart, or saved credentials are lost",
+  "plugins": "Plugins", "enabledOf": "{enabled} of {installed} on", "pluginsFine": "None reports a problem", "pluginErrors": "{count} need attention", "openPlugins": "Open Plugins",
+  "scheduler": "Background jobs", "states": { "running": "Running", "paused": "Paused", "stalled": "Stalled" }, "beat": "Last moved {seconds} s ago", "working": "Busy with: {job}", "pausedHelp": "Switched off with SCHEDULER_ENABLED", "stalledHelp": "No sign for {seconds} s. Restart ScoutOS",
+  "search": "Search index", "healthy": "Healthy", "damaged": "Out of step", "fallback": "Simple search", "checked": "Full-text search, checked {when}", "damagedHelp": "Some results may be missing. Rebuild it", "fallbackHelp": "This SQLite has no full-text search", "rebuild": "Rebuild index", "rebuilt": "Search index rebuilt",
+  "maintenance": "Storage maintenance",
+  "walHelp": "Ordinary checkpoints move new rows into the database but leave the log file as large as it once was. Only this one gives its disk space back.",
+  "checkpoint": "Checkpoint WAL & reclaim space", "reclaimed": "{size} given back", "nothing": "The log was empty already", "busy": "Someone was still reading. Nothing is lost, try again in a moment",
+  "local": "Keep the data folder on a local disk. SQLite's log does not work reliably on network shares (NFS or SMB)."
+}

@@ -9,6 +9,7 @@ import { useSelection } from "../hooks/useSelection";
 import { api } from "../lib/api";
 import { useBulk } from "../lib/bulk";
 import { useSetCurrent } from "../lib/current";
+import { openExport, useExportable } from "../lib/exporting";
 import { useFacets, useTags } from "../lib/facets";
 import { isFiltered, NO_FILTERS, toQuery } from "../lib/filters";
 import { compact, languageName } from "../lib/format";
@@ -20,6 +21,7 @@ import { toast } from "../lib/toast";
 import type { EntityKind } from "../lib/types";
 import { BulkBar } from "./BulkBar";
 import { CreatorCard, failedCheck } from "./CreatorCard";
+import { DuplicatePill } from "./DuplicateBanner";
 import { Empty, LoadError } from "./Empty";
 import { EntityCard, KindTile, placeLine } from "./EntityCard";
 import { FilterChipsBar } from "./FilterChipsBar";
@@ -111,6 +113,7 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
     window.scrollTo({ top: 0 });
   });
   const ref = current && refOf(current);
+  useExportable({ dataset: path, query: `${creators ? "" : `type=${type}&`}status=${status}&sort=${sort}&reverse=${reversed}${search && `&search=${encodeURIComponent(search)}`}${toQuery(filters)}` });
   useSetCurrent(ref, current?.title, type);
 
   const act = useCallback(
@@ -284,14 +287,17 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
       />
       {!direct && (
         <>
-          <TypeSwitch page="queue" />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <TypeSwitch page="queue" />
+            <DuplicatePill query={`kind=${param}`} type={type} />
+          </div>
           <Tabs label={t("queue.tabs.label")} value={status} onChange={show} items={TABS.map((id) => ({ id, label: t(`queue.tabs.${id}`), count: numbers[id] }))} />
           <FilterChipsBar className="my-3" value={filters} onChange={setFilters} facets={facets} tags={tags} total={list.data?.total} before={field} sort={{ value: sort, options: sorts, onChange: setSort }} />
         </>
       )}
       {body()}
       {!direct && canReview && !!items?.length && <p className="mt-3 text-center text-xs text-ink-muted max-lg:hidden">{t("queue.pressHelp")}</p>}
-      {!direct && <BulkBar approve bulk={bulk} reasons={reasonsFor(path)} onClear={selection.clear} />}
+      {!direct && <BulkBar approve onExport={() => openExport(selection.ids)} bulk={bulk} reasons={reasonsFor(path)} onClear={selection.clear} />}
       {rejecting && (
         <RejectModal
           name={rejecting.title}

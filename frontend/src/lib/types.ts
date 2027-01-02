@@ -724,8 +724,15 @@ export interface Diagnostics {
   version: string;
   started_at: string;
   checks: Record<string, string>;
+  mode: "docker" | "image" | "desktop" | "source";
   database_bytes: number;
+  storage: { database: number; wal: number; shm: number; free: number };
   disk_free_bytes: number;
+  backup: { latest: string | null; count: number; bytes: number };
+  encryption_key: boolean;
+  plugins: { installed: number; enabled: number; errors: number };
+  scheduler: { state: "running" | "paused" | "stalled"; age_seconds: number | null; job: string };
+  search: { engine: "fts5" | "like"; ok: boolean; checked_at: string };
   jobs: Record<string, string>;
   switches: Record<string, boolean>;
 }
@@ -744,14 +751,79 @@ export interface UpdateStatus {
   progress: { state: "idle" | "backing_up" | "checking" | "downloading" | "installing" | "current" | "failed"; percent: number | null; message: string };
 }
 
-export interface ImportPreview {
-  token: string;
-  version: string;
+/** Plain text about one lead. The version goes up with each change, so that nobody overwrites another's words. */
+export interface LeadNote {
+  id: number;
+  creator_id: number | null;
+  entity_id: number | null;
+  author_name: string;
+  body: string;
+  pinned: boolean;
+  version: number;
   created_at: string;
-  counts: Record<"accounts" | "workspaces" | "creators" | "results" | "plugins", number>;
-  secrets_readable: boolean;
-  updated: boolean;
-  dry_run: boolean;
+  updated_at: string;
+}
+
+export interface ImportReady {
+  token: string;
+}
+
+/** What `/transfer/inspect` found in an export, without changing anything. */
+export interface Inspection {
+  valid: boolean;
+  warnings: string[];
+  blockers: string[];
+  backup_created_at: string | null;
+  app_version: string;
+  current_version: string;
+  schema_revision: string;
+  compatible: boolean;
+  encryption_key_included: boolean;
+  archive_size_bytes: number;
+  uncompressed_size_bytes: number;
+  file_count: number;
+  record_counts: Partial<Record<"accounts" | "workspaces" | "creators" | "entities" | "videos" | "outreach_messages" | "promos" | "learned_rules" | "plugins" | "notes" | "audit_logs", number>>;
+  settings_env_included: boolean;
+  dry_run_note: string;
+}
+
+/** One side of a pair that may be the same lead twice. Creators and entities each fill in their own part. */
+export interface DuplicateSide {
+  id: number;
+  ref: string;
+  entity_type: EntityKind;
+  title: string;
+  subtitle?: string;
+  platform: string;
+  handle?: string;
+  url: string;
+  email: string;
+  phone?: string;
+  discord: string;
+  instagram?: string;
+  twitter?: string;
+  country: string;
+  city?: string;
+  subscribers?: number;
+  avg_views?: number;
+  details?: number;
+  ai_score: number;
+  status: string;
+  stage: string;
+  found_at: string;
+  notes: number;
+  messages: number;
+  promos: number;
+}
+
+export interface DuplicatePair {
+  kind: "creator" | "entity";
+  level: "exact" | "strong";
+  reasons: ("email" | "url" | "person" | "external_id" | "handle" | "place")[];
+  first: DuplicateSide;
+  second: DuplicateSide;
+  /** Which side each value is taken from, unless someone chooses otherwise. `keep` is the row that stays. */
+  picks: Record<string, number>;
 }
 
 export interface AuditEntry {

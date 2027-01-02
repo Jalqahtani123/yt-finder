@@ -1,0 +1,23 @@
+{
+  "title": "Notes",
+  "add": "Add a note",
+  "placeholder": "What should the next person know?",
+  "edit": "Edit note",
+  "delete": "Delete note",
+  "deleted": "Note deleted",
+  "pin": "Pin to the top of this lead",
+  "unpin": "Unpin",
+  "pinned": "Pinned",
+  "editing": "Editing…",
+  "saving": "Saving…",
+  "saved": "Saved just now",
+  "failed": "Save failed",
+  "kept": "Your text is kept in this tab.",
+  "conflict": "Someone else changed this note in the meantime.",
+  "keepMine": "Keep mine",
+  "useTheirs": "Use theirs",
+  "by": "{name}, {when}",
+  "byEdited": "{name}, edited {when}",
+  "more": "Show the whole note",
+  "none": "No notes yet."
+}

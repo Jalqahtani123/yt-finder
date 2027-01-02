@@ -23,4 +23,4 @@ def find(
     kinds = [kind.strip() for kind in types.split(",") if kind.strip()]
     if unknown := set(kinds) - set(KINDS):
         raise HTTPException(422, f"There is no type called {sorted(unknown)[0]}")
-    return {"items": search(c.db, c.ws, q, kinds, limit)}
+    return search(c.db, c.ws, q, kinds, limit)

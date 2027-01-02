@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 
 from ..core.activity import audit
 from ..core.deps import AdminUser, Ctx, Db, admin_user, user_from_cookie
@@ -71,6 +74,48 @@ def download(token: str, ctx: Ctx, user: AdminUser) -> FileResponse:
     if not path:
         raise HTTPException(404, "This download has expired. Export again")
     return FileResponse(path, media_type="application/zip", filename=path.name, headers={"Cache-Control": "no-store"})
+
+
+async def _form_file(request: Request, most: int) -> UploadFile:
+    """The one file of a form, without taking in more than `most` bytes."""
+
+    async def capped() -> AsyncIterator[bytes]:
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > most + 2**20:  # the form around the file is small
+                raise transfer.TooLarge("The file is larger than this server accepts")
+            yield chunk
+
+    if not request.headers.get("content-type", "").startswith("multipart/form-data"):
+        raise HTTPException(400, "Send the file as a form with one file in it")
+    try:
+        form = await MultiPartParser(request.headers, capped(), max_files=1, max_fields=5).parse()
+    except MultiPartException as exc:
+        raise HTTPException(400, "Send the file as a form with one file in it") from exc
+    file = next((value for value in form.values() if isinstance(value, UploadFile)), None)
+    if not file:
+        raise HTTPException(400, "Choose a file first")
+    return file
+
+
+@router.post("/inspect")
+async def inspect(request: Request, ctx: Ctx, user: Importer) -> dict[str, Any]:
+    """Look into an export before anything is decided. It is never unpacked into the data folder, and nothing here
+    changes: to import it, it is uploaded again."""
+    try:
+        with transfer.uploading():
+            file = await _form_file(request, ctx.settings.import_max_mb * 2**20)
+            try:
+                return await asyncio.to_thread(transfer.inspect, ctx, file.file)
+            finally:
+                await file.close()
+    except transfer.Busy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except transfer.TooLarge as exc:
+        raise HTTPException(413, str(exc)) from exc
+    except TransferError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post("/import")

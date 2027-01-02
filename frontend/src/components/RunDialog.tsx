@@ -8,6 +8,7 @@ import { isActive, useStartRun } from "../lib/plugins";
 import { useCan } from "../lib/session";
 import { toastError } from "../lib/toast";
 import type { PluginItem, PluginRun } from "../lib/types";
+import { DuplicatePill } from "./DuplicateBanner";
 import { SchemaForm } from "./SchemaForm";
 import { Modal } from "./Dialog";
 import { Button } from "./ui";
@@ -68,7 +69,7 @@ const ICON = {
   stopped: <CircleSlash className="size-4 text-ink-muted" />,
 };
 
-export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem }) {
+export function RunRow({ run, plugin, recent }: { run: PluginRun; plugin?: PluginItem; recent?: boolean }) {
   const allowed = useCan("REVIEWER");
   const type = run.entity_type ?? plugin?.entity_schema?.entity_type ?? "custom";
   const reviewed = (run.approved ?? 0) + (run.rejected ?? 0);
@@ -86,6 +87,11 @@ export function RunRow({ run, plugin }: { run: PluginRun; plugin?: PluginItem })
           {run.message || t(`plugins.runStatus.${run.status}`)}
           {reviewed > 0 && ` · ${t("plugins.winRate", { percent: Math.round((100 * (run.approved ?? 0)) / reviewed), count: reviewed })}`}
         </p>
+        {recent && run.status === "done" && run.queued > 0 && type !== "creator" && (
+          <p className="mt-1">
+            <DuplicatePill query={`run_id=${run.id}`} text={(count) => t("duplicates.fromRun", { count })} />
+          </p>
+        )}
       </div>
       {isActive(run) && allowed ? (
         <Button size="sm" variant="ghost" onClick={() => void api.post(`/plugins/runs/${run.id}/cancel`).catch(toastError)}>

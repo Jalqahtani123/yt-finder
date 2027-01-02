@@ -249,7 +249,7 @@ def test_files_that_are_refused(tmp_path, bundle):
     lines = {
         "not a ScoutOS export": [b"", b"PK nonsense", bundle[:-200], pack(good, app="other"), pack({"manifest.json": b"{}"}, app="scoutos")],
         "newer version": [pack(good, format=2), pack(good | {"scoutos.db": database(bundle, tmp_path, "UPDATE alembic_version SET version_num = '9999'")})],
-        "missing from this export, or were added": [pack(good | {"plugins/extra.py": b"x"}, fix=False), pack({k: v for k, v in good.items() if k != "encryption_key"})],
+        "missing from this export, or were added": [pack(good | {"plugins/extra.py": b"x"}, fix=False), pack({k: v for k, v in good.items() if k != "settings.json"})],
         "does not belong": [pack(good | {name: b"x"}) for name in ("../evil", "plugins/../../evil", "/etc/evil", "plugins/a:b", ".env", "scoutos.db-wal", "logs/x")],
         "damaged": [pack({**good, "plugin-files/list.csv": b"x,y"}, fix=False), pack(good | {"scoutos.db": good["scoutos.db"][:5000] + b"\0" * 40000 + good["scoutos.db"][45000:]})],
         "cannot be read": [pack(good | {"scoutos.db": b"no database at all" * 100})],
@@ -273,6 +273,128 @@ def test_files_that_are_refused(tmp_path, bundle):
         # Python for Windows turns the backslashes into slashes as it reads the ZIP, so the reason differs there.
         assert send(client, pack(good | {"plugins\\..\\..\\evil": b"x"})).status_code == 422
         assert not list(tmp_path.rglob("evil")) and client.get("/api/auth/state").json()["needs_setup"]
+
+
+# Looking before importing ----------------------------------------------------------------
+
+
+def look(client, data: bytes, status: int = 200) -> dict:
+    answer = client.post("/api/transfer/inspect", files={"file": ("backup.zip", data, "application/zip")})
+    assert answer.status_code == status, answer.text
+    return answer.json()
+
+
+def everything(client) -> dict[str, str]:
+    """Every file of this ScoutOS, and every row of its database."""
+    client.ctx.db.checkpoint()
+    files = {str(p.relative_to(client.data)): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in client.data.rglob("*") if p.is_file() and not p.name.startswith("scoutos.db")}  # fmt: skip
+    with closing(sqlite3.connect(client.data / "scoutos.db")) as db:
+        return files | {"rows": hashlib.sha256("\n".join(db.iterdump()).encode()).hexdigest()}
+
+
+def test_looking_into_an_export_changes_nothing(tmp_path, bundle, monkeypatch):
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(temporary))
+    with app(tmp_path / "here") as client:
+        fill(client, "Here")
+        before = everything(client)
+        found = look(client, bundle)
+        assert found["valid"] and found["compatible"] and found["encryption_key_included"]
+        assert (found["warnings"], found["blockers"]) == ([], [])
+        assert found["app_version"] == found["current_version"] and found["schema_revision"]
+        assert found["backup_created_at"].startswith("20") and found["settings_env_included"]
+        assert found["archive_size_bytes"] == len(bundle) < found["uncompressed_size_bytes"]
+        assert found["file_count"] == len(entries(bundle))
+        with closing(sqlite3.connect(tmp_path / "count.db")) as db:
+            db.deserialize(entries(bundle)["scoutos.db"])
+            tables = transfer.RECORDS.items()
+            assert found["record_counts"] == {
+                n: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for n, t in tables
+            }
+        assert found["record_counts"]["workspaces"] == 1 and found["record_counts"]["audit_logs"] > 0
+        assert "stays on" in found["dry_run_note"]
+        assert everything(client) == before and not client.restarts
+        assert list(temporary.iterdir()) == []  # nothing is left behind either
+        assert KEY not in json.dumps(found) and entries(bundle)["encryption_key"].decode() not in json.dumps(found)
+
+
+def test_an_export_without_its_key_is_allowed_and_says_what_that_means(tmp_path, bundle):
+    good = entries(bundle)
+    keyless = pack({k: v for k, v in good.items() if k != "encryption_key"})
+    with app(tmp_path) as client:
+        own = (client.data / ".encryption_key").read_text()
+        found = look(client, keyless)
+        assert found["valid"] and not found["encryption_key_included"]
+        assert len(found["warnings"]) == 1 and "no encryption key" in found["warnings"][0]
+        waiting = send(client, keyless).json()
+        assert waiting["secrets_readable"] is False
+        assert (client.data / ".import" / "ready" / ".encryption_key").read_text() == own  # this computer keeps its own
+        client.delete("/api/transfer/import")
+    same = make_settings(tmp_path / "same", encryption_key="")
+    same.data_dir.mkdir(parents=True)
+    (same.data_dir / ".encryption_key").write_bytes(good["encryption_key"])
+    with TestClient(create_app(same)) as client:  # the same key is here already, so everything can be read
+        assert send(client, keyless).json()["secrets_readable"] is True
+
+
+def test_a_dangerous_or_newer_export_is_explained_and_not_opened(tmp_path, bundle, monkeypatch):
+    good = entries(bundle)
+    newer = database(bundle, tmp_path, "UPDATE alembic_version SET version_num = '9999_later'")
+    zeros = io.BytesIO()
+    with zipfile.ZipFile(zeros, "w", zipfile.ZIP_DEFLATED) as z:
+        big = b"\0" * (60 * 2**20)
+        names = {**good, "plugin-files/zeros.bin": big}
+        listed = json.loads(good["manifest.json"])
+        listed["files"] = {n: {"size": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in names.items() if n != "manifest.json"}  # fmt: skip
+        for name, content in {**names, "manifest.json": json.dumps(listed).encode()}.items():
+            z.writestr(name, content)
+    cases = {
+        "does not belong": [pack(good | {name: b"x"}) for name in ("../evil", "plugins/../../evil", "/etc/evil", "C:\\evil", "C:/evil", "plugins\\..\\evil", "plugins/a:b")],
+        "newer version of ScoutOS": [pack(good | {"scoutos.db": newer}), pack(good, format=99)],
+        "unpack to far more": [zeros.getvalue()],
+        "cannot be read": [pack(good | {"scoutos.db": b"no database at all" * 100})],
+        "damaged": [pack({**good, "plugin-files/list.csv": b"x,y"}, fix=False)],
+        "no administrator": [pack(good | {"scoutos.db": database(bundle, tmp_path, "UPDATE users SET role = 'REVIEWER'")})],
+        "changed by something else": [pack(good | {"scoutos.db": database(bundle, tmp_path, "CREATE VIEW v AS SELECT 1")})],
+    }  # fmt: skip
+    with app(tmp_path / "here") as client:
+        for words, files in cases.items():
+            for number, data in enumerate(files):
+                found = look(client, data)
+                assert not found["valid"] and words in " ".join(found["blockers"]), (words, number, found)
+                assert send(client, data).status_code == 422  # the import itself refuses them just the same
+        assert not (tmp_path / "evil").exists() and not (client.data / "evil").exists()
+        assert "not a ScoutOS export" in look(client, b"no zip", 400)["detail"]
+        assert "not a ScoutOS export" in look(client, pack_only({"a.txt": b"x"}), 400)["detail"]
+        plain = client.post("/api/transfer/inspect", content=bundle)
+        assert plain.status_code == 400 and "as a form" in plain.json()["detail"]
+        assert client.post("/api/transfer/inspect", files={}, data={"file": "text"}).status_code == 400
+        client.ctx.settings.import_max_mb = 0
+        assert "larger than" in look(client, bundle + b"\0" * 2**21, 413)["detail"]
+        assert "IMPORT_MAX_MB" in " ".join(look(client, bundle)["blockers"])
+
+
+def pack_only(files: dict[str, bytes]) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, content in files.items():
+            z.writestr(name, content)
+    return out.getvalue()
+
+
+def test_who_may_look_into_an_export(tmp_path, bundle):
+    with app(tmp_path) as client:
+        assert look(client, bundle)["valid"]  # nobody has an account yet, so this is the setup page
+        fill(client)
+        assert look(client, bundle)["valid"]
+        user = {"username": "sam", "password": PASSWORD, "role": "REVIEWER"}
+        assert client.post("/api/auth/users", json=user).status_code in (200, 201)
+        client.post("/api/auth/logout")
+        look(client, bundle, 401)
+        client.post("/api/auth/login", json={"username": "sam", "password": PASSWORD})
+        look(client, bundle, 403)
 
 
 def test_the_search_index_is_made_again_instead_of_trusted(tmp_path, bundle):
@@ -302,10 +424,14 @@ def test_links_and_lies_about_size_are_refused(tmp_path, bundle):
             info.external_attr = (0o120777 if name == "plugin-files/list.csv" else 0o100600) << 16
             z.writestr(info, content)
     bomb = json.loads(good["manifest.json"])
-    bomb["files"]["plugin-files/list.csv"]["size"] = transfer.MAX_TOTAL
+    bomb["files"]["plugin-files/list.csv"]["size"] = 3 * 2**30
+    lie = pack(good | {"manifest.json": json.dumps(bomb).encode()}, fix=False)
     with app(tmp_path) as client:
         assert "does not belong" in send(client, out.getvalue()).json()["detail"]
-        assert send(client, pack(good | {"manifest.json": json.dumps(bomb).encode()}, fix=False)).status_code == 422
+        assert "does not belong" in " ".join(look(client, out.getvalue())["blockers"])
+        answer = send(client, lie)
+        assert answer.status_code == 422 and "larger than 2,048 MB" in answer.json()["detail"]
+        assert "larger than 2,048 MB" in " ".join(look(client, lie)["blockers"])
 
 
 def test_a_server_with_its_own_key_setting_explains_what_to_do(tmp_path, bundle):

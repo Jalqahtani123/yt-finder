@@ -7,7 +7,7 @@ import { api } from "../lib/api";
 import { typeName } from "../lib/entities";
 import { ago, compact, languageName } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
-import { idOf, isEntity, pathOf, reasonsFor, useLead, type Lead } from "../lib/lead";
+import { idOf, isEntity, pathOf, reasonsFor, refOf, useLead, type Lead } from "../lib/lead";
 import { useReview } from "../lib/review";
 import type { Creator, Promo, PromoResult } from "../lib/types";
 import { ActivityTimeline } from "./ActivityTimeline";
@@ -15,7 +15,9 @@ import { CreatorContacts, CreatorVerdict, IntegrityBadge } from "./CreatorCard";
 import { Drawer } from "./Dialog";
 import { LoadError } from "./Empty";
 import { EntityContacts, EntityFacts, EntityVerdict, KindTile, placeLine } from "./EntityCard";
+import { DuplicateBanner } from "./DuplicateBanner";
 import { LeadActions } from "./LeadActions";
+import { LeadNotesPanel, Takeaway } from "./LeadNotesPanel";
 import { LinkStatus } from "./LinkStatus";
 import { RejectModal } from "./review";
 import { Sparkline } from "./Sparkline";
@@ -68,6 +70,9 @@ function Body({ lead }: { lead: Lead }) {
           <EntityFacts entity={lead} />
         </div>
       )}
+      <Section title={t("notes.title")}>
+        <LeadNotesPanel lead={refOf(lead)} />
+      </Section>
       <ActivityTimeline path={isEntity(lead) ? "entities" : "creators"} id={lead.id} />
     </>
   );
@@ -105,6 +110,7 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
                 {isEntity(lead) ? <Badge>{typeName(lead.entity_type, undefined, true)}</Badge> : <IntegrityBadge creator={lead} />}
               </p>
             )}
+            {lead && <Takeaway text={lead.pinned_note} className="mt-2.5" />}
           </div>
           <IconButton label={t("common.close")} onClick={onClose}>
             <X className="size-4" />
@@ -115,6 +121,7 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
             <LoadError error={error} retry={() => void refetch()} />
           ) : lead ? (
             <>
+              <DuplicateBanner lead={ref} onDone={(kept) => kept !== ref && onClose()} />
               <Body lead={lead} />
               <p className="p-(--card-p) text-sm text-ink-secondary">
                 <Link to={`/queue?${isEntity(lead) ? `type=${lead.entity_type}&entity` : "creator"}=${idOf(ref)}`} onClick={onClose} className="tap font-medium text-accent hover:underline">

@@ -1,0 +1,25 @@
+{
+  "title": "Export",
+  "open": "Export",
+  "dataset": "What",
+  "datasets": { "creators": "Creators", "entities": "Places & other", "outreach": "Outreach log" },
+  "scope": "Which rows",
+  "scopes": { "selected": "Selected", "view": "Current view", "all": "Everything in this workspace" },
+  "format": "File",
+  "bom": "Opens cleanly in Excel", "bomHelp": "Adds a mark that makes Excel show accents and other alphabets correctly.",
+  "pretty": "Easy to read", "prettyHelp": "One value per line. The file gets larger.",
+  "columns": "Columns", "chosen": "{count} of {total}", "all": "Select all", "essential": "Essential",
+  "groups": { "identity": "Identity", "metrics": "Metrics", "evaluation": "Evaluation", "contacts": "Contacts", "outreach": "Outreach", "notes": "Notes & tags" },
+  "preview": "Preview", "previewOf": "The first {count} of {total} rows", "empty": "There is nothing to export here.", "pick": "Choose at least one column.",
+  "download": "Download {count} rows", "started": "Saving {name}",
+  "names": {
+    "id": "ID", "name": "Name", "type": "Type", "subtitle": "Subtitle", "platform": "Platform", "handle": "Handle", "url": "Link", "country": "Country", "city": "City", "lat": "Latitude", "lng": "Longitude",
+    "language": "Language", "spoken_language": "Spoken language", "source": "Source", "external_id": "Source ID", "search": "Found by search", "found_at": "Found",
+    "subscribers": "Subscribers", "avg_views": "Average views", "views_per_subscriber": "Views per subscriber", "engagement_rate": "Engagement", "uploads_per_week": "Uploads per week", "shorts_share": "Share of Shorts", "last_upload_at": "Last upload", "details": "Details",
+    "fit_score": "Fit score", "promo_score": "Promo score", "status": "Status", "integrity": "Integrity", "integrity_score": "Integrity score", "why": "Why this score", "why_it_fits": "Why it fits", "watch_out_for": "Watch out for", "filtered_reason": "Why filtered out", "decision_reason": "Reason for the decision", "decision_note": "Note on the decision", "reviewed_at": "Reviewed",
+    "email": "Email", "other_emails": "Other emails", "phone": "Phone", "discord": "Discord", "instagram": "Instagram", "twitter": "X", "socials": "Social profiles", "to_email": "To", "from_email": "From",
+    "stage": "Stage", "last_contact_at": "Last contact", "reply": "Reply", "quoted_price": "Quoted price", "quoted_currency": "Currency", "agreed_price": "Agreed price",
+    "tags": "Tags", "pinned_note": "Pinned note", "notes": "All notes",
+    "direction": "Direction", "step": "Step", "subject": "Subject", "body": "Message", "scheduled_at": "Scheduled", "sent_at": "Sent", "template": "Template", "dry_run": "Dry run", "problem": "Problem", "created_at": "Created"
+  }
+}

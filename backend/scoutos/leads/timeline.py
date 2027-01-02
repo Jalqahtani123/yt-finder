@@ -39,7 +39,7 @@ AUDITED = {
     "lead.wake": ("decisions", "woken"),
     "lead.tag": ("decisions", "tagged"),
     "lead.untag": ("decisions", "untagged"),
-    "lead.merge": ("decisions", "merged"),
+    "duplicate_merged": ("decisions", "merged"),
 }
 
 

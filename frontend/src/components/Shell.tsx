@@ -8,6 +8,7 @@ import { t } from "../lib/i18n";
 import { useAuth, useWorkspace, useWorkspaces } from "../lib/session";
 import { read, write } from "../lib/storage";
 import { CommandPalette } from "./CommandPalette";
+import { ExportBuilderModal } from "./ExportBuilderModal";
 import { QuickSearch } from "./QuickSearch";
 import { ShortcutSheet } from "./ShortcutSheet";
 import { MenuDrawer, Sidebar, TabBar } from "./Sidebar";
@@ -87,6 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <TabBar onMore={() => setMenu(true)} />
       {menu && <MenuDrawer key={pathname} connected={connected} onClose={() => setMenu(false)} />}
       <CommandPalette open={palette} onClose={() => setPalette(false)} onShortcuts={openKeys} onSidebar={roomy ? collapse : undefined} />
+      <ExportBuilderModal />
       {keys && <ShortcutSheet onClose={closeKeys} />}
     </div>
   );

@@ -1,17 +1,16 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Check, CircleAlert, Download, Save } from "lucide-react";
+import { CircleAlert, Download, Save } from "lucide-react";
 import { DataTable } from "../../components/DataTable";
 import { Empty, LoadError } from "../../components/Empty";
+import { HealthTiles } from "../../components/HealthTiles";
 import { Badge, Button, PageSkeleton, Panel } from "../../components/ui";
 import { ExportButton, ImportButton } from "../../components/Transfer";
 import { UpdatesPanel } from "../../components/Updates";
 import { api } from "../../lib/api";
-import { ago, dateTime } from "../../lib/format";
+import { ago, bytes, dateTime } from "../../lib/format";
 import { t, tCode } from "../../lib/i18n";
 import type { AuditEntry, Diagnostics } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
-
-const megabytes = (bytes: number) => (bytes > 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : `${(bytes / 2 ** 20).toFixed(1)} MB`);
 
 export function Backups() {
   const change = useChange("backups", "diagnostics");
@@ -32,7 +31,7 @@ export function Backups() {
           {data.items.map((item) => (
             <li key={item.name} className="flex items-center gap-3 border-t border-line py-1.5 pe-2 ps-4 text-sm">
               <span className="flex-1">{dateTime(item.created_at)}</span>
-              <span className="text-ink-secondary tnum">{megabytes(item.size)}</span>
+              <span className="text-ink-secondary tnum">{bytes(item.size)}</span>
               <a href={`/api/backups/${item.name}`} download aria-label={`${t("settings.backups.download")} ${item.name}`} className="inline-flex size-(--control-h) items-center justify-center rounded-md text-ink-secondary hover:bg-sunken hover:text-ink"><Download className="size-4" /></a>
             </li>
           ))}
@@ -47,33 +46,24 @@ export function Health() {
   const { data, error, refetch } = useQuery({ queryKey: ["diagnostics"], queryFn: () => api.get<Diagnostics>("/system/diagnostics"), refetchInterval: 30_000 });
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
-  const facts: [string, string][] = [
-    [t("settings.health.version"), data.version],
-    [t("settings.health.started"), ago(data.started_at)],
-    [t("settings.health.database"), megabytes(data.database_bytes)],
-    [t("settings.health.disk"), megabytes(data.disk_free_bytes)],
-  ];
+  const trouble = Object.entries(data.checks).filter(([, value]) => value !== "ok");
   return (
     <>
       <Panel title={t("settings.health.title")} hint={t("settings.health.hint")} actions={<Badge tone={data.status === "ok" ? "positive" : "danger"}>{t(`settings.health.statuses.${data.status}`)}</Badge>}>
-        <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {Object.entries(data.checks).map(([name, value]) => (
-            <li key={name} className="flex items-center gap-2">
-              {value === "ok" ? <Check className="size-4 text-positive" aria-hidden /> : <CircleAlert className="size-4 text-danger" aria-hidden />}
-              {tCode("settings.health.checks", name)} <span className="text-ink-secondary">{value === "ok" ? t("settings.health.fine") : value}</span>
-            </li>
-          ))}
-        </ul>
-        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm sm:grid-cols-4">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-ink-secondary">{label}</dt>
-              <dd className="font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        {trouble.length > 0 && (
+          <ul className="mb-4 grid gap-1.5 text-sm">
+            {trouble.map(([name, value]) => (
+              <li key={name} className="flex items-center gap-2">
+                <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden /> {tCode("settings.health.checks", name)}: {value}
+              </li>
+            ))}
+          </ul>
+        )}
+        <HealthTiles data={data} />
       </Panel>
-      <UpdatesPanel />
+      <div id="updates" className="scroll-mt-20">
+        <UpdatesPanel />
+      </div>
       <div className="grid gap-(--card-gap) md:grid-cols-2">
         <Panel title={t("settings.health.jobs")}>
           <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">

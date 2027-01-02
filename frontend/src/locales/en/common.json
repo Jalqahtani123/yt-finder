@@ -79,6 +79,7 @@
     "density": "Switch density: {name}",
     "startEngine": "Start scouting",
     "pauseEngine": "Pause scouting",
+    "exportView": "Export current view",
     "exportBackup": "Export backup (.zip)",
     "backup": "Back up database now",
     "backedUp": "Backup saved"

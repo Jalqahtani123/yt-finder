@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import quote
 
 from ..context import AppContext
+from ..core.cells import safe_cell
 from ..core.clock import iso, utcnow
 from ..db.models import Creator, SystemState
 from .dispatch import deliver
@@ -50,11 +51,6 @@ def _remember(ctx: AppContext, key: str, record_id: str) -> None:
         s.merge(SystemState(key=key, value={"id": record_id}))
 
 
-def _cell(value: Any) -> Any:
-    """Stop a channel named "=IMPORTXML(...)" from becoming a live formula in someone's sheet."""
-    return f"'{value}" if isinstance(value, str) and value[:1] in "=+-@\t\r" else value
-
-
 def to_sheets(ctx: AppContext, ws: int, c: dict[str, Any], data: dict[str, Any]) -> None:
     from .oauth import access_token
 
@@ -63,7 +59,7 @@ def to_sheets(ctx: AppContext, ws: int, c: dict[str, Any], data: dict[str, Any])
         return  # one row per approved creator
     columns = ("name", "platform", "url", "email", "discord", "country", "language", "subscribers", "avg_views",
                "score", "stage", "scoutos_url")  # fmt: skip
-    row = [utcnow().strftime("%Y-%m-%d"), *(_cell(data[k]) for k in columns)]
+    row = [utcnow().strftime("%Y-%m-%d"), *(safe_cell(data[k]) for k in columns)]
     target = quote(f"{c.get('sheet_name') or 'Sheet1'}!A1", safe="")
     deliver(
         ctx.http,

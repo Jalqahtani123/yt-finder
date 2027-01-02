@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Query
-from sqlalchemy import ColumnElement, and_, exists, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..core.clock import utcnow
-from ..db.models import Creator, Entity, EntityTag, LeadNote, Tag
+from ..db.models import IS_CREATOR, Creator, Entity, EntityTag, LeadNote, Tag
 
 Lead = Creator | Entity
 Contact = Literal["", "email", "chat", "missing"]
@@ -93,6 +94,72 @@ def conditions(model: type[Lead], workspace_id: int, status: Status, q: LeadQuer
             options.append(exists(tagged.join(Tag, Tag.id == EntityTag.tag_id).where(Tag.slug.in_(named))))
         where.append(or_(*options))
     return where
+
+
+def _like(*columns: Any, text: str) -> ColumnElement[bool]:
+    return or_(*(column.ilike(f"%{text.strip()}%") for column in columns))
+
+
+def creators_where(
+    workspace_id: int,
+    status: Status,
+    q: LeadQuery,
+    search: str = "",
+    platform: Sequence[str] = (),
+    integrity: Sequence[str] = (),
+) -> list[ColumnElement[bool]]:
+    """Exactly what the review queue lists, also for an export of it."""
+    where = [Creator.workspace_id == workspace_id, IS_CREATOR, *conditions(Creator, workspace_id, status, q)]
+    if platform:
+        where.append(Creator.platform.in_(platform))
+    if integrity:
+        where.append(Creator.integrity_badge.in_(integrity))
+    if search.strip():
+        where.append(_like(Creator.title, Creator.handle, Creator.email, text=search))
+    return where
+
+
+def entities_where(
+    workspace_id: int,
+    status: Status,
+    q: LeadQuery,
+    type: str = "",
+    search: str = "",
+    city: str = "",
+    country: str = "",
+    source: str = "",
+    platform: Sequence[str] = (),
+    attributes: Sequence[str] = (),
+) -> list[ColumnElement[bool]]:
+    where = [Entity.workspace_id == workspace_id, *conditions(Entity, workspace_id, status, q)]
+    if type:
+        where.append(Entity.entity_type == type)
+    if search.strip():
+        email = Entity.contacts_json["email"].as_string()
+        where.append(_like(Entity.title, Entity.subtitle, Entity.url, email, text=search))
+    if city:
+        where.append(func.lower(Entity.city) == city.lower())
+    if country:
+        where.append(Entity.country == country.upper())
+    if finders := [*platform, *([source] if source else [])]:
+        where.append(Entity.source_plugin.in_(finders))
+    for attribute in attributes:
+        key, _, value = attribute.partition("=")
+        where.append(func.lower(Entity.attributes_json[key].as_string()) == value.lower())
+    return where
+
+
+SORTS: dict[type[Lead], dict[str, Any]] = {
+    Creator: {"score": Creator.ai_score, "promo": Creator.promo_score, "newest": Creator.found_at,
+              "subscribers": Creator.subscribers},
+    Entity: {"score": Entity.ai_score, "newest": Entity.discovered_at, "title": func.lower(Entity.title)},
+}  # fmt: skip
+
+
+def order_by(model: type[Lead], sort: str, reverse: bool = False) -> tuple[Any, Any]:
+    """The most first. Names start with A instead."""
+    column = SORTS[model][sort]
+    return column.asc() if reverse != (sort == "title") else column.desc(), model.id.desc()
 
 
 def decorate_contacts(s: Session, workspace_id: int, items: list[dict[str, Any]]) -> list[dict[str, Any]]:

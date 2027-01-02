@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import func, select
 
 from ..core.clock import iso
 from ..core.deps import Reviewer, Viewer
@@ -17,13 +17,12 @@ from ..entities.review import EntityReason, grade, undo
 from ..entities.schemas import EntityType
 from ..entities.scoring import entity_parts
 from ..entities.types import describe
-from ..leads.filters import Leads, Status, by_status, conditions, decorate
+from ..leads.filters import Leads, Status, by_status, decorate, entities_where, order_by
 from ..leads.timeline import timeline
 from ..learning.feedback import Action, FeedbackError
 from ..outreach.pitch import PitchError, create_draft
 
 router = APIRouter(prefix="/api/entities", tags=["entities"])
-SORTS = {"score": Entity.ai_score, "newest": Entity.discovered_at, "title": func.lower(Entity.title)}
 MAX_PINS = 5000
 _FIELDS = (
     "id", "entity_type", "external_id", "title", "subtitle", "url", "lat", "lng", "city", "country", "ai_score",
@@ -64,36 +63,6 @@ def search(c: Viewer, q: str = Query(min_length=2, max_length=100), type: str = 
 Attribute = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,40}=.{1,200}$")]
 
 
-def _filters(
-    c: Viewer,
-    entity_type: str,
-    search: str = "",
-    city: str = "",
-    country: str = "",
-    source: str = "",
-    attributes: list[str] | None = None,
-) -> list[ColumnElement[bool]]:
-    where: list[ColumnElement[bool]] = [Entity.workspace_id == c.ws]
-    if entity_type:
-        where.append(Entity.entity_type == entity_type)
-    if search.strip():
-        term = f"%{search.strip()}%"
-        email = Entity.contacts_json["email"].as_string()
-        where.append(
-            or_(Entity.title.ilike(term), Entity.subtitle.ilike(term), Entity.url.ilike(term), email.ilike(term))
-        )
-    if city:
-        where.append(func.lower(Entity.city) == city.lower())
-    if country:
-        where.append(Entity.country == country.upper())
-    if source:
-        where.append(Entity.source_plugin == source)
-    for attribute in attributes or []:
-        key, _, value = attribute.partition("=")
-        where.append(func.lower(Entity.attributes_json[key].as_string()) == value.lower())
-    return where
-
-
 @router.get("")
 def list_entities(
     c: Viewer,
@@ -114,12 +83,10 @@ def list_entities(
     offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     attributes = [*attr, *([f"{attribute}={value}"] if attribute and value else [])]
-    where = [*_filters(c, type, search, city, country, source, attributes), *conditions(Entity, c.ws, status, q)]
-    if platform:
-        where.append(Entity.source_plugin.in_(platform))
-    up = reverse != (sort == "title")  # names start with A, everything else with the most
-    order = SORTS[sort].asc() if up else SORTS[sort].desc()
-    rows = c.db.scalars(select(Entity).where(*where).order_by(order, Entity.id.desc()).limit(limit).offset(offset))
+    where = entities_where(c.ws, status, q, type, search, city, country, source, platform, attributes)
+    rows = c.db.scalars(
+        select(Entity).where(*where).order_by(*order_by(Entity, sort, reverse)).limit(limit).offset(offset)
+    )
     return {
         "items": decorate(c.db, c.ws, Entity, [entity_out(r) for r in rows]),
         "total": c.db.scalar(select(func.count(Entity.id)).where(*where)),
@@ -153,7 +120,7 @@ def pins(
     search: str = Query("", max_length=100),
 ) -> dict[str, Any]:
     """Everything with a position, as small rows. The best 5,000 if there are more."""
-    where = [*_filters(c, type, search), *conditions(Entity, c.ws, "all", q)]
+    where = entities_where(c.ws, "all", q, type or "", search)
     where += [Entity.lat.is_not(None), Entity.status.in_(status)]
     e = Entity
     rows = c.db.execute(

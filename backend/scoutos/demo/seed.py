@@ -6,9 +6,10 @@ import random
 import secrets
 from collections import Counter
 from datetime import timedelta
+from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session, aliased
 
 from ..agents.heuristics import heuristic_committee
 from ..agents.schemas import Candidate
@@ -22,6 +23,7 @@ from ..db.models import (
     Creator,
     CreatorLink,
     CreatorVideo,
+    Entity,
     FeedbackEvent,
     LaunchWave,
     OutreachMessage,
@@ -289,6 +291,7 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
         ]
     )
     seed_places(s, workspace, now)
+    _found_again(s, workspace.id)
     lines = [
         ("engine", "info", "Demo workspace ready. Press Run one cycle to watch it work."),
         ("learning", "info", "Learned a new filter: skip channels where 90% of uploads are Shorts"),
@@ -308,6 +311,23 @@ def seed_demo(s: Session, crypto: Crypto, preset: str = "indie_games") -> Worksp
         )
     s.flush()
     return workspace
+
+
+def _found_again(s: Session, workspace_id: int) -> None:
+    """One creator and one place that are in the queue although they are known already, so there is a pair to compare."""
+
+    def pairs(model: type[Creator] | type[Entity], *same: str) -> list[Any]:
+        new, old = aliased(model), aliased(model)
+        alike = [getattr(new, name) == getattr(old, name) for name in ("workspace_id", *same)]
+        found = select(new, old).join(old, and_(*alike)).order_by(new.ai_score.desc())
+        mine = (new.workspace_id == workspace_id, new.status == "pending", old.status == "approved")
+        return list(s.execute(found.where(*mine)))
+
+    for new, old in pairs(Creator, "title")[1:2]:
+        new.email, new.emails = old.email, [old.email]
+    for new, old in pairs(Entity, "title", "city")[:1]:
+        new.lat, new.lng, new.source_plugin = old.lat + 0.0005, old.lng, "csv-import"
+    s.flush()
 
 
 def _rules(s: Session, workspace: Workspace, creators: list[Creator]) -> None:

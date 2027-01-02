@@ -49,7 +49,7 @@ def test_one_that_cannot_change_does_not_stop_the_others(many):
     with ctx.db.session() as s:
         talking = s.get_one(Creator, ids[2])
         talking.status, talking.stage = "approved", "contacted"
-    answer = act(client, [*ids, 999, ids[0]], "reject", reason="WRONG_NICHE", note="Same niche").json()
+    answer = act(client, [*ids, 999, ids[0]], "reject", reason_code="WRONG_NICHE", note="Same niche").json()
     assert answer["succeeded"] == [i for i in ids if i != ids[2]]  # each once, in the order they came
     assert [(x["id"], x["reason"]) for x in answer["skipped"]] == [
         (ids[2], "This creator is already in outreach. Move them to Declined instead."),
@@ -202,7 +202,7 @@ def test_undo_returns_to_what_it_was_before(many, before):
         counted, rules = (query.approved, query.rejected), s.query(AIFeedbackRule).filter_by(kind="penalty").count()
     second = {"action": "reject", "reason": "BAD_PROMO_FIT"} if before == "approved" else {"action": "approve"}
     event = client.post(f"{url}/feedback", json=second).json()["event_id"]
-    assert client.post(f"/api/feedback/{event}/undo").json() == {"id": ids[0], "status": before}
+    assert client.post(f"/api/feedback/{event}/undo").json() == {"creator_id": ids[0], "status": before}
     with ctx.db.session() as s:
         creator = s.get_one(Creator, ids[0])
         assert creator.status == before and creator.stage == ("approved" if before == "approved" else "")
@@ -219,7 +219,8 @@ def test_undo_by_event_for_places_and_strangers(demo):
     event = demo.post(f"/api/entities/{place}/feedback", json={"action": "ban", "reason": "LOW_QUALITY"}).json()[
         "event_id"
     ]
-    assert demo.post(f"/api/feedback/{event}/undo?kind=entity").json()["status"] == "pending"
+    answer = demo.post(f"/api/feedback/{event}/undo?kind=entity").json()
+    assert answer == {"entity_id": place, "status": "pending"}
     with ctx.db.session() as s:
         assert s.get_one(EntityFeedback, event).undone and not s.scalar(
             select(FraudEntry.id).where(FraudEntry.entity_id == place)

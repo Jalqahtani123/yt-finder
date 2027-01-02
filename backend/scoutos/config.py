@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     # Operations
     alert_score_threshold: int = 85
     backup_retention_days: int = 14
+    import_max_mb: int = Field(2048, ge=10)  # how large a backup may be once it is unpacked
     update_check: bool = True  # asks GitHub for the newest version, at most twice a day
     update_repository: str = Field("", pattern=r"^([\w.-]+/[\w.-]+)?$")  # normally known from the build
 

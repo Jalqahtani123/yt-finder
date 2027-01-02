@@ -147,12 +147,15 @@ class _Search:
         ]  # fmt: skip
 
 
-def search(s: Session, workspace_id: int, typed: str, kinds: list[str], limit: int = 20) -> list[Hit]:
-    typed = typed.strip()
+def search(s: Session, workspace_id: int, typed: str, kinds: list[str], limit: int = 20) -> dict[str, Any]:
+    """The results of each kind, and whether the index or a plain comparison found them."""
+    typed, groups = typed.strip(), {"creator": "creators", "entity": "entities", "note": "notes", "draft": "drafts"}
+    nothing: dict[str, Any] = {name: [] for name in groups.values()}
     if not typed:
-        return []
+        return nothing | {"engine": "like"}
     if len(typed) == 1:  # almost every longer text holds any one letter
         kinds = [kind for kind in kinds if kind in ("creator", "entity")]
     look = _Search(s, workspace_id, typed, limit)
     each = {"creator": look.creators, "entity": look.entities, "note": look.notes, "draft": look.drafts}
-    return [hit for kind in KINDS if kind in kinds for hit in each[kind]()]
+    found = {groups[kind]: each[kind]() for kind in KINDS if kind in kinds}
+    return nothing | found | {"engine": "like" if look.query is None else "fts5"}

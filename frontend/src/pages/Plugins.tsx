@@ -221,8 +221,8 @@ export default function Plugins() {
         <Panel flush title={t("plugins.recent")}>
           {runs.data?.length ? (
             <ul className="scroll-slim max-h-[36rem] overflow-y-auto">
-              {runs.data.slice(0, 20).map((run) => (
-                <RunRow key={run.id} run={run} plugin={find(run.plugin_id)} />
+              {runs.data.slice(0, 20).map((run, index) => (
+                <RunRow key={run.id} run={run} plugin={find(run.plugin_id)} recent={index < 3} />
               ))}
             </ul>
           ) : (

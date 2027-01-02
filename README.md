@@ -31,6 +31,8 @@ Then create the admin account and choose **Explore the demo**, or set up your ow
 | Docker | `./data`, or `SCOUTOS_DATA` from `.env` |
 | ZimaOS, CasaOS | `/DATA/AppData/scoutos/data` |
 
+> Keep this folder on a local disk. SQLite's log does not work reliably on a network share (NFS or SMB).
+
 > **Copy `.encryption_key` from that folder to a safe place.** Without it, saved API keys and passwords cannot be read again, not even from a backup.
 
 ### Desktop app
@@ -182,6 +184,7 @@ Copy [`.env.example`](.env.example) to `.env`. Every value is optional.
 | `MAP_TILE_URL` | OpenStreetMap | Any tile server you may use |
 | `BACKUP_RETENTION_DAYS` | `14` | How long daily backups are kept |
 | `UPDATE_CHECK` | `true` | Looks for a new version on GitHub |
+| `IMPORT_MAX_MB` | `2048` | The largest backup that may be imported, once it is unpacked |
 
 Use HTTPS or a VPN if anyone outside your network can reach it. Browsers also need HTTPS to install ScoutOS as a phone app. See [SECURITY.md](SECURITY.md).
 
@@ -208,11 +211,14 @@ curl -X POST http://localhost:8088/api/telemetry/event \
 
 **Move to another computer.** Under **Settings, Backups**, press **Export everything** and enter your password. You get one ZIP with the database, encryption key, settings, plugins and files. On the other computer, press **Import backup** there, or on the page that asks for the first account. It works between Docker, ZimaOS, Windows and Linux, and into a newer version, but not into an older one.
 
+- Before anything changes, ScoutOS shows what is in the file: when it was made, how many records it holds, whether it fits this version and whether it includes the encryption key.
 - Importing replaces everything, including accounts. What was there is saved first, as `backups/before-import-….zip` in the data folder. To undo an import, import that file. The newest three are kept.
 - ScoutOS checks the whole file and updates its database before it changes anything, then restarts itself. If something goes wrong, the earlier data is put back.
 - **Keep the ZIP as safe as a password.** Whoever has it can read your saved API keys.
 - Dry run is not carried over: the new copy uses its own setting, so that two copies never write to the same people. Addresses and ports stay as they are too.
 - Settings from `.env` arrive in a `.env` in the data folder. What you set for the container itself comes first. If that includes `ENCRYPTION_KEY`, the import asks you to remove it.
+
+**Take a copy of part of the data.** **Export** in the review queue and in Outreach saves chosen columns of the selected rows, the current view or everything as CSV or JSON.
 
 **Backups.** The database is copied every day to `backups` in the data folder. `make backup` or **Settings, Backups** makes a copy now. To restore one, stop ScoutOS, delete `scoutos.db-wal` and `scoutos.db-shm` in the data folder, copy the backup over `scoutos.db`, and start it again. Use the same encryption key, or saved credentials can't be read.
 

@@ -7,6 +7,8 @@ import { t, tCode } from "../lib/i18n";
 import { useWorkspace } from "../lib/session";
 import { creatorBreakdown, creatorDebate, scoreTone, TONE_TEXT } from "../lib/score";
 import type { Creator } from "../lib/types";
+import { DuplicateBanner } from "./DuplicateBanner";
+import { Takeaway } from "./LeadNotesPanel";
 import { AuditorDebateCard } from "./AuditorDebateCard";
 import { CreatorEvidence } from "./Evidence";
 import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
@@ -119,6 +121,8 @@ export function CreatorCard({ creator, actions, details }: { creator: Creator; a
         </div>
         {details}
       </header>
+      <DuplicateBanner lead={`creator:${creator.id}`} />
+      <Takeaway text={creator.pinned_note} className="mx-4 mb-4" />
 
       {creator.filtered_reason && <p className="border-t border-line bg-warning-soft px-4 py-2 text-sm text-warning">{creator.filtered_reason}</p>}
       <div className="border-t border-line">

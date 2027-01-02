@@ -112,7 +112,7 @@
     }
   },
   "select": {
-    "start": "Select", "done": "Done", "all": "Select all in the list", "one": "Select {name}", "shown": "{count} of {total}", "count": "{count} selected", "bar": "Selection", "clear": "Clear selection",
+    "start": "Select", "done": "Done", "all": "Select all in the list", "one": "Select {name}", "shown": "{count} of {total}", "count": "{count} selected", "bar": "Selection", "clear": "Clear selection", "chosen": "selected", "export": "Export",
     "approved": "Approved {count}", "rejected": "Rejected {count}", "banned": "Banned {count}", "tagged": "Tagged {count} with {tag}", "left": "{done}. {count} unchanged ({reason})", "nothing": "Nothing changed ({reason})", "undone": "All {count} are as they were", "addTag": "Add tag"
   },
   "reverse": "Reverse the order",

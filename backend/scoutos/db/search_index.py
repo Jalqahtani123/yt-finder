@@ -86,6 +86,18 @@ def rebuild(connection: Connection) -> list[str]:
     return list(tables())
 
 
+def remake(connection: Connection) -> list[str]:
+    """Throw every index away and build it again from the rows. One transaction, so a search never finds it missing."""
+    connection.execute(text("BEGIN IMMEDIATE"))
+    for name in triggers():
+        connection.execute(text(f"DROP TRIGGER IF EXISTS {name}"))
+    for name in tables():
+        connection.execute(text(f"DROP TABLE IF EXISTS {name}"))
+    made = list(tables()) if create(connection) else []
+    connection.commit()
+    return made
+
+
 def healthy(connection: Connection) -> bool:
     """Compare every index with its table."""
     try:

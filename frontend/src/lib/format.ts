@@ -3,6 +3,11 @@ const wholeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 
 
 export const compact = (value: number) => compactFormat.format(value < 1000 ? Math.round(value) : value);
 export const whole = (value: number) => wholeFormat.format(value);
+/** "312 KB", "2.4 MB" */
+export function bytes(value: number): string {
+  const [size, unit] = value >= 2 ** 30 ? [value / 2 ** 30, "GB"] : value >= 2 ** 20 ? [value / 2 ** 20, "MB"] : [value / 1024, "KB"];
+  return `${size >= 100 || unit === "KB" ? Math.round(size) : size.toFixed(1)} ${unit}`;
+}
 export const percent = (ratio: number, digits = 0) => `${(ratio * 100).toFixed(digits)}%`;
 
 export const money = (value: number, currency = "USD", digits = 0) =>

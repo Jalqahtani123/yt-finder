@@ -1,0 +1,30 @@
+{
+  "banner": "Possible duplicate of an existing record",
+  "bannerMany": "Possible duplicate of {count} existing records",
+  "compare": "Compare",
+  "one": "1 possible duplicate",
+  "many": "{count} possible duplicates",
+  "title": "Is this the same one twice?",
+  "list": "Possible duplicates",
+  "listHelp": "Nothing is merged on its own. Open a pair to compare the two.",
+  "levels": { "exact": "Very likely", "strong": "Likely" },
+  "reasons": {
+    "email": "Same email address", "url": "Same link", "person": "Same person on another platform", "external_id": "Same place ID",
+    "handle": "Same handle on the same platform", "place": "Same name in the same place"
+  },
+  "older": "Found first", "newer": "Found later", "found": "Found {when}",
+  "choose": "Choose what to keep where the two differ. Anything only one of them has is kept either way.",
+  "keep": "Keep {side}: {value}",
+  "fields": {
+    "title": "Name", "source": "Source and link", "email": "Email", "phone": "Phone", "discord": "Discord", "instagram": "Instagram", "twitter": "X", "country": "Country", "place": "Place",
+    "metrics": "Reach", "details": "Details", "score": "Fit score", "status": "Status", "notes": "Notes", "messages": "Messages", "promos": "Bookings"
+  },
+  "metrics": "{subscribers} subscribers, {views} views",
+  "detailCount": "{count} details",
+  "bothKept": "Notes, messages, bookings, tags and history of both are kept.",
+  "written": "One of them has been written to, so its status stays.",
+  "final": "Merging cannot be undone.",
+  "merge": "Merge into one", "keepBoth": "Keep both", "skipNew": "Skip the newer one",
+  "merged": "Merged into {name}", "kept": "Kept both. You won't be asked about these two again", "skipped": "Skipped {name}",
+  "fromRun": "{count} may be in your list already"
+}

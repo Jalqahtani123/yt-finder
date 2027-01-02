@@ -6,6 +6,8 @@ import { ago, dateTime, region } from "../lib/format";
 import { t } from "../lib/i18n";
 import { entityBreakdown, entityDebate } from "../lib/score";
 import type { Entity, EntityField, EntityKind } from "../lib/types";
+import { DuplicateBanner } from "./DuplicateBanner";
+import { Takeaway } from "./LeadNotesPanel";
 import { AuditorDebateCard } from "./AuditorDebateCard";
 import { CopyLine } from "./CreatorCard";
 import { EntityEvidence } from "./Evidence";
@@ -123,6 +125,8 @@ export function EntityCard({ entity, actions, details }: { entity: Entity; actio
         </div>
         {details}
       </header>
+      <DuplicateBanner lead={entity.ref} />
+      <Takeaway text={entity.pinned_note} className="mx-(--card-p) mb-(--card-p)" />
       {entity.filtered_reason && <p className="border-t border-line bg-warning-soft row text-warning">{entity.filtered_reason}</p>}
       <div className="border-y border-line">
         <EntityVerdict entity={entity} />

@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, ChevronRight, CornerDownLeft, DatabaseBackup, Keyboard, ListPlus, Palette, PanelLeft, Pause, Play, Puzzle, Rows3, RotateCw, Search, Settings2 } from "lucide-react";
+import { Archive, ChevronRight, CornerDownLeft, DatabaseBackup, Download, Keyboard, ListPlus, Palette, PanelLeft, Pause, Play, Puzzle, Rows3, RotateCw, Search, Settings2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { NAV } from "../app/nav";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { api } from "../lib/api";
 import { useCurrent } from "../lib/current";
+import { openExport } from "../lib/exporting";
 import { t } from "../lib/i18n";
 import { actionName, canRun, usePluginAction, usePlugins } from "../lib/plugins";
 import { hrefOf, useSearch } from "../lib/search";
@@ -89,6 +90,7 @@ function useCommands(onShortcuts: () => void, onSidebar?: () => void): { root: C
     for (const item of THEMES) if (item.id !== theme) add({ id: `theme-${item.id}`, label: t("common.palette.theme", { name: t(item.label) }), also: t("appearance.theme"), face: <Palette className={icon} />, run: () => setTheme(item.id) });
     add({ id: "density", label: t("common.palette.density", { name: t(density === "compact" ? "appearance.comfortable" : "appearance.compact") }), face: <Rows3 className={icon} />, run: () => setDensity(density === "compact" ? "comfortable" : "compact") });
     if (onSidebar) add({ id: "sidebar", label: t("shortcuts.sidebar"), face: <PanelLeft className={icon} />, keys: "[", run: onSidebar });
+    add({ id: "export-view", label: t("common.palette.exportView"), face: <Download className={icon} />, run: () => openExport() });
     if (isAdmin) {
       add({ id: "export", label: t("common.palette.exportBackup"), face: <Archive className={icon} />, run: go("/settings/backups?export=1") });
       add({ id: "backup", label: t("common.palette.backup"), face: <DatabaseBackup className={icon} />, run: call("/backups", t("common.palette.backedUp"), "backups") });

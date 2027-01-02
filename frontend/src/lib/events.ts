@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 /** Which cached data each server event makes stale. */
 const STALE: Record<string, string[]> = {
   activity: ["dashboard"],
-  "creator.found": ["dashboard", "creators", "badges"],
-  "creator.updated": ["dashboard", "creators", "outreach", "promos", "badges"],
+  "creator.found": ["dashboard", "creators", "badges", "duplicates"],
+  "creator.updated": ["dashboard", "creators", "outreach", "promos", "badges", "notes", "duplicates"],
   "entity.scanning": [],
-  "entity.found": ["dashboard", "entities", "badges"],
-  "entity.updated": ["dashboard", "entities", "learning", "outreach", "badges"],
+  "entity.found": ["dashboard", "entities", "badges", "duplicates"],
+  "entity.updated": ["dashboard", "entities", "learning", "outreach", "badges", "notes", "duplicates"],
   feedback: ["dashboard", "creators", "learning", "outreach", "badges"],
   quota: ["dashboard"],
   engine: ["dashboard"],

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
@@ -32,11 +33,21 @@ class Scheduler:
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
         self._stop = threading.Event()
+        self._beat, self.job = time.monotonic(), ""
         self._thread = threading.Thread(target=self._loop, name="scheduler", daemon=True)
 
     @property
     def alive(self) -> bool:
         return self._thread.is_alive()
+
+    @property
+    def age(self) -> float:
+        """Seconds since it last moved on."""
+        return time.monotonic() - self._beat
+
+    @property
+    def state(self) -> str:
+        return "running" if self.alive and self.age <= 3 * TICK_SECONDS else "stalled"
 
     def start(self) -> None:
         self._thread.start()
@@ -48,6 +59,7 @@ class Scheduler:
 
     def _loop(self) -> None:
         while not self._stop.wait(TICK_SECONDS):
+            self._beat = time.monotonic()
             self.tick()
 
     # Due dates live in the database, so a restart neither repeats nor skips a job.
@@ -63,6 +75,7 @@ class Scheduler:
             if not self._due(s, key, every, now):
                 return
             s.merge(SystemState(key=f"job:{key}", value={"ran_at": now.isoformat()}))
+        self._beat, self.job = time.monotonic(), key.partition(":")[0]
         try:
             job()
         except Exception as exc:
@@ -70,6 +83,8 @@ class Scheduler:
             name, _, workspace_id = key.partition(":")
             if workspace_id:
                 self._report(int(workspace_id), name, exc)
+        finally:
+            self._beat, self.job = time.monotonic(), ""
 
     def _report(self, workspace_id: int, name: str, exc: Exception) -> None:
         """Tell the user once a day, not on every retry."""

@@ -11,11 +11,11 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from ..core.cells import safe_cell
 from ..core.clock import iso, utcnow
 from ..core.deps import Reviewer, Viewer
 from ..core.events import emit
 from ..db.models import CONTACT_PLATFORM, Creator, DNCEntry, OutreachMessage, PitchTemplate, PromoCampaign
-from ..integrations.crm import _cell
 from ..integrations.registry import PROVIDERS
 from ..leads.filters import decorate_contacts
 from ..leads.pipeline import CONTACTED, REPLIED
@@ -107,7 +107,7 @@ def export(c: Viewer, format: Literal["csv", "json"] = "csv") -> Response:
     if rows:
         writer = csv.DictWriter(out, rows[0])
         writer.writeheader()
-        writer.writerows({k: _cell(v) for k, v in r.items()} for r in rows)
+        writer.writerows({k: safe_cell(v) for k, v in r.items()} for r in rows)
     return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8", headers=headers)
 
 
