@@ -5,7 +5,8 @@ import { toast, toastError, type Toast } from "./toast";
 interface Undoable {
   run: () => Promise<unknown>;
   undo: () => Promise<unknown>;
-  message: string;
+  /** A function if it depends on what the server answered. */
+  message: string | (() => string);
   tone?: Toast["tone"];
 }
 
@@ -27,7 +28,7 @@ export function useUndoable(...keys: string[]) {
   };
   return async ({ run, undo, message, tone = "info" }: Undoable): Promise<boolean> => {
     const done = await attempt(run);
-    if (done) toast(message, tone, { label: t("common.undo"), run: () => attempt(undo) });
+    if (done) toast(typeof message === "string" ? message : message(), tone, { label: t("common.undo"), run: () => attempt(undo) });
     return done;
   };
 }

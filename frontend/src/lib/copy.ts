@@ -2,8 +2,13 @@ import { t } from "./i18n";
 import { toast, toastError } from "./toast";
 
 /** The clipboard API needs HTTPS. A home server is often plain HTTP, where a marked text can still be copied. */
-export async function toClipboard(text: string): Promise<void> {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+export async function toClipboard(source: string | Promise<string>): Promise<void> {
+  if (navigator.clipboard && window.isSecureContext) {
+    if (typeof source === "string") return navigator.clipboard.writeText(source);
+    // Safari only lets a page copy right after a click, so it is handed the text before the text is there.
+    return navigator.clipboard.write([new ClipboardItem({ "text/plain": source.then((text) => new Blob([text], { type: "text/plain" })) })]);
+  }
+  const text = await source;
   const back = document.activeElement;
   const area = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
   area.setAttribute("aria-hidden", "true");

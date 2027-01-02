@@ -1,4 +1,5 @@
 import { Navigate } from "react-router";
+import { DryRunNote } from "../components/DryRunNote";
 import { PageHeader } from "../components/Shell";
 import { Tabs } from "../components/ui";
 import { useSavedView, useViewParams } from "../hooks/useSavedView";
@@ -28,6 +29,7 @@ export default function Outreach() {
         items={(Object.keys(TABS) as Tab[]).map((id) => ({ id, label: t(`outreach.tabs.${id}`) }))}
       />
       <div className="mt-4 grid gap-(--card-gap)">
+        <DryRunNote />
         <Current />
       </div>
     </>

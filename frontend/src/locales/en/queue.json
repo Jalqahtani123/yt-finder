@@ -1,6 +1,6 @@
 {
   "title": "Review queue",
-  "tabs": { "label": "Status", "pending": "To review", "approved": "Approved", "rejected": "Rejected", "banned": "Banned", "skipped": "Skipped", "filtered": "Filtered out", "screened": "Screened", "all": "All" },
+  "tabs": { "label": "Status", "pending": "To review", "snoozed": "Snoozed", "approved": "Approved", "rejected": "Rejected", "banned": "Banned", "skipped": "Skipped", "filtered": "Filtered out", "screened": "Screened", "all": "All" },
   "sort": { "label": "Sort by", "score": "Fit score", "promo": "Promo score", "newest": "Newest", "subscribers": "Subscribers" },
   "search": "Find by name, handle or email",
   "empty": "Queue is clear",
@@ -86,7 +86,7 @@
     "WRONG_NICHE": "Wrong niche", "TOO_BIG_OR_SMALL": "Too big or too small", "NO_CONTACT_INFO": "No contact info",
     "BAD_PROMO_FIT": "Bad promo fit", "CUSTOM_NOTE": "Something else"
   },
-  "tags": { "find": "Find or create a tag", "create": "Create “{name}”", "none": "No tags yet. Type a name to make one." },
+  "tags": { "find": "Find or create a tag", "create": "Create “{name}”", "none": "No tags yet. Type a name to make one.", "add": "Add tag", "drop": "Remove tag {tag}", "added": "Tagged {tag}", "dropped": "Tag {tag} removed", "tone": "Look of the tag", "tones": { "neutral": "Plain", "accent": "Accent", "positive": "Good", "warning": "Caution", "danger": "Risk", "info": "Info" } },
   "filters": {
     "label": "Filters", "count": "Filters ({count})", "clear": "Clear all", "cleared": "Filters cleared", "show": "Show {count} results", "remove": "Remove filter: {name}", "any": "Any",
     "score": "Min score", "scoreAt": "Score ≥ {score}", "scoreFrom": "{score}+",
@@ -125,5 +125,8 @@
     "ban": "Ban for good",
     "banHelp": "Counts three times as much, and blocks matching channels.",
     "submit": "Reject", "submitBan": "Ban"
-  }
+  },
+  "resize": "Width of the list",
+  "snooze": { "title": "Skip or snooze", "tomorrow": "Tomorrow 10 AM", "three_days": "In 3 days", "next_monday": "Next Monday", "good": "Skip for good", "zone": "10 AM where the lead is.", "done": "Snoozed {name} until {when} ({zone} time)", "until": "Snoozed until {when}", "wake": "Bring back now", "woken": "{name} is back in the queue", "allTitle": "Everything waiting is snoozed", "allHelp": "Check back later or peek at your snoozed list now.", "show": "Show snoozed" },
+  "views": { "title": "Saved views", "saveThis": "Save this view", "save": "Save view", "name": "Name of the view", "help": "Keeps the filters, the sorting and the type. Everyone in this workspace sees it.", "example": "Madrid cafes", "twice": "There is a view with that name already.", "saved": "Saved the view {name}", "removed": "Removed the view {name}", "remove": "Remove the view {name}", "full": "{count} views are the most. Remove one to save another." }
 }

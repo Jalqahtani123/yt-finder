@@ -7,7 +7,7 @@ import type { Brief } from "../lib/types";
 import { IconButton } from "./ui";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section>
+  <section className="print:break-inside-avoid">
     <h2 className="mb-1.5 text-base font-semibold">{title}</h2>
     {children}
   </section>
@@ -16,12 +16,13 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 export function BriefView({ brief }: { brief: Brief }) {
   const facts: [string, ReactNode][] = [[t("outreach.brief.format"), brief.format_label]];
   if (brief.drop_at) {
-    const zone = brief.timezone === "UTC" ? undefined : brief.timezone;
+    // Where the creator is. If that is not known, where the reader is.
+    const zone = brief.timezone === "UTC" ? Intl.DateTimeFormat().resolvedOptions().timeZone : brief.timezone;
     facts.push([
       t("outreach.brief.live"),
       <>
-        {dateTime(brief.drop_at, "UTC")} UTC
-        {zone && <span className="block text-ink-secondary">{t("outreach.brief.yourTime", { time: dateTime(brief.drop_at, zone), zone: zone.replace(/_/g, " ") })}</span>}
+        <span className="print:me-2">{dateTime(brief.drop_at, "UTC")} UTC</span>
+        {zone !== "UTC" && <span className="block text-ink-secondary print:inline">{t("outreach.brief.yourTime", { time: dateTime(brief.drop_at, zone), zone: zone.replace(/_/g, " ") })}</span>}
       </>,
     ]);
   } else facts.push([t("outreach.brief.live"), t("outreach.brief.tba")]);
@@ -52,7 +53,7 @@ export function BriefView({ brief }: { brief: Brief }) {
       <Section title={t("outreach.brief.snippet")}>
         <div className="flex items-start gap-2 rounded-md border border-line bg-sunken py-1.5 pe-1.5 ps-3">
           <pre className="flex-1 py-1 font-mono text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">{brief.description_snippet}</pre>
-          <IconButton label={t("common.copy")} onClick={() => void copyText(brief.description_snippet)}>
+          <IconButton className="print:hidden" label={t("common.copy")} onClick={() => void copyText(brief.description_snippet)}>
             <Copy className="size-4" />
           </IconButton>
         </div>

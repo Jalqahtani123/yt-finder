@@ -32,6 +32,7 @@ LISTEN_TIMEOUT = 300.0  # how long a finished session stays open for questions w
 ALONE_TIMEOUT = 15.0
 GLIDE = 0.45  # the time the cursor needs to arrive in the viewer, so a click is seen where it lands
 MAX_BIO_LINKS = 3
+NO_BROWSER = "Chromium is not installed"
 MISSING = "Executable doesn't exist"  # how Playwright says that a browser is not installed
 KEYS = {"Enter", "Backspace", "Delete", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home",
         "End", "PageUp", "PageDown"}  # fmt: skip
@@ -466,7 +467,7 @@ class BrowserAgent:
         except PlaywrightError as exc:
             reason = str(exc).splitlines()[0][:300]
             self.error = (
-                "Chromium is not installed. Use the Docker image, or run: playwright install chromium"
+                f"{NO_BROWSER}. Use the Docker image, or run: playwright install chromium"
                 if MISSING in str(exc)
                 else reason
             )

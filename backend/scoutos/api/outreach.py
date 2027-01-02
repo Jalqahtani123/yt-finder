@@ -352,6 +352,7 @@ def draft(creator_id: int, body: DraftIn, c: Reviewer) -> dict[str, Any]:
 @router.patch("/{creator_id}/stage")
 def move(creator_id: int, body: StageIn, c: Reviewer) -> dict[str, str]:
     row = _approved(c, creator_id)
+    before = row.stage
     try:
         promo = c.db.scalar(select(PromoCampaign.id).filter_by(creator_id=creator_id).limit(1))
         if body.stage == "booked" and not promo and row.platform != CONTACT_PLATFORM:  # only creators make videos
@@ -362,7 +363,7 @@ def move(creator_id: int, body: StageIn, c: Reviewer) -> dict[str, str]:
         raise HTTPException(409, str(exc)) from exc
     if body.stage in ("declined", "booked", "replied"):
         sender.cancel_pending(c.db, creator_id, f"Moved to {body.stage}")
-    c.audit("outreach.stage", "creator", creator_id, stage=body.stage)
+    c.audit("outreach.stage", "creator", creator_id, title=row.title, stage=body.stage, was={"stage": before})
     emit(c.db, c.ws, "outreach", {"creator_id": creator_id})
     c.db.commit()
     return {"stage": body.stage}

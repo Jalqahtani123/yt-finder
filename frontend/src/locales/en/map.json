@@ -38,5 +38,6 @@
   "close": "Close details",
   "openCard": "Open in the queue",
   "reportIssue": "Report a map issue",
-  "contributors": "OpenStreetMap contributors"
+  "contributors": "OpenStreetMap contributors",
+  "resize": "Width of the list"
 }

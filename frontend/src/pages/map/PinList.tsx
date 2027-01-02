@@ -24,7 +24,7 @@ export function PinList({ pins, current, hovered, onLight, onPick, onClose, shee
     <section
       aria-label={t("map.listTitle")}
       data-part="pins"
-      className={clsx("flex min-h-0 flex-col overflow-hidden bg-surface", sheet ? "from-below absolute inset-x-0 bottom-0 z-[1100] max-h-[60%] rounded-t-xl shadow-overlay" : "w-80 shrink-0 rounded-lg border border-line")}
+      className={clsx("flex min-h-0 flex-col overflow-hidden bg-surface", sheet ? "from-below absolute inset-x-0 bottom-0 z-[1100] max-h-[60%] rounded-t-xl shadow-overlay" : "w-(--pane) shrink-0 rounded-lg border border-line")}
     >
       <header className="flex items-center justify-between gap-2 border-b border-line py-1.5 ps-(--card-p) pe-1.5">
         <h2 className="text-base font-semibold">

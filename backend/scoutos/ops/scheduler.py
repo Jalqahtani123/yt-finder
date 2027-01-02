@@ -17,6 +17,7 @@ from ..core.activity import record
 from ..core.clock import utcnow
 from ..db.models import ActivityLog, SystemState, Workspace
 from ..integrations.chat import Notice
+from ..leads.snooze import wake_due
 from ..outreach import inbox, sender
 from ..promo.attribution import learn_traits
 from ..promo.guard import run_checks
@@ -105,6 +106,7 @@ class Scheduler:
             recovery.expire(ctx)
             transfer.expire(ctx.settings)
             with ctx.db.session() as s:
+                wake_due(s, now)
                 workspaces = list(s.scalars(select(Workspace)))
             for w in workspaces:
                 if ctx.flag(w, "outreach_enabled"):

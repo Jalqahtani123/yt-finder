@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { DataTable } from "../../components/DataTable";
 import { Empty, LoadError } from "../../components/Empty";
 import { Button, IconButton, Input, PageSkeleton, Panel } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -32,12 +33,12 @@ export function DoNotContact() {
   };
   return (
     <Panel flush title={t("settings.dnc.title")} hint={t("settings.dnc.hint")}>
-      {canEdit && (
+      <Needs role="REVIEWER">
         <form onSubmit={add} className="flex gap-2 border-t border-line row">
           <Input aria-label={t("settings.dnc.value")} placeholder={t("settings.dnc.placeholder")} required value={value} onChange={(e) => setValue(e.target.value)} />
           <Button type="submit" busy={change.isPending}>{t("common.add")}</Button>
         </form>
-      )}
+      </Needs>
       {data.length > 0 && (
         <DataTable
           label={t("settings.dnc.title")}

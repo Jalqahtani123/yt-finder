@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
 import { Badge, Bar, Button, Field, IconButton, Input, PageSkeleton, Panel, Select, Textarea } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { money, shortDay, whole } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -117,7 +118,7 @@ export function Campaigns() {
                       {item.starts_on && ` · ${shortDay(item.starts_on)}${item.ends_on ? ` to ${shortDay(item.ends_on)}` : ""}`}
                     </p>
                   </div>
-                  {canEdit && (
+                  <Needs role="REVIEWER">
                     <div className="flex">
                       <IconButton label={`${t("common.edit")} ${item.name}`} onClick={() => setEditing(item)}>
                         <Pencil className="size-4" />
@@ -126,7 +127,7 @@ export function Campaigns() {
                         <Trash2 className="size-4" />
                       </IconButton>
                     </div>
-                  )}
+                  </Needs>
                 </div>
                 {item.budget > 0 && (
                   <div className="mt-2.5 flex items-center gap-3 text-sm">
@@ -138,7 +139,7 @@ export function Campaigns() {
             ))}
           </ul>
         ) : (
-          <Empty mark="list-lines" title={t("settings.campaigns.empty")} action={canEdit && <Button onClick={() => setEditing("new")}>{t("settings.campaigns.new")}</Button>}>{t("settings.campaigns.emptyHelp")}</Empty>
+          <Empty mark="list-lines" title={t("settings.campaigns.empty")} action={<Needs role="REVIEWER"><Button onClick={() => setEditing("new")}>{t("settings.campaigns.new")}</Button></Needs>}>{t("settings.campaigns.emptyHelp")}</Empty>
         )}
       </Panel>
       {editing && <Form campaign={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

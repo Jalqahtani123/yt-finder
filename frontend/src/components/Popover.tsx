@@ -1,5 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLocked } from "../lib/locked";
+import { toast } from "../lib/toast";
 
 const FOCUSABLE = "input:not([readonly], :disabled), button:not(:disabled), select, textarea, a[href]";
 
@@ -13,6 +15,9 @@ export function Popover({
   className,
   up,
   end,
+  id: name,
+  disabled,
+  wide,
 }: {
   label: string;
   button: ReactNode;
@@ -25,8 +30,15 @@ export function Popover({
   up?: boolean;
   /** Ends where the button ends, for a button at the end of its row. */
   end?: boolean;
+  /** For a button that a key opens, too. */
+  id?: string;
+  disabled?: boolean;
+  /** Takes the room there is beside other buttons. */
+  wide?: boolean;
 }) {
   const id = useId();
+  const buttonId = name ?? `${id}-button`;
+  const locked = useLocked();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -43,7 +55,7 @@ export function Popover({
 
   const close = () => {
     setOpen(false);
-    document.getElementById(`${id}-button`)?.focus();
+    document.getElementById(buttonId)?.focus();
   };
   useEffect(() => {
     if (!open) return;
@@ -53,7 +65,7 @@ export function Popover({
       event.stopPropagation();
       event.preventDefault();
       setOpen(false);
-      document.getElementById(`${id}-button`)?.focus();
+      document.getElementById(buttonId)?.focus();
     };
     addEventListener("pointerdown", away, true);
     addEventListener("focusin", away);
@@ -63,11 +75,11 @@ export function Popover({
       removeEventListener("focusin", away);
       removeEventListener("keydown", escape, true);
     };
-  }, [open, id]);
+  }, [open, buttonId]);
 
   return (
-    <span ref={root} className="relative inline-flex">
-      <button id={`${id}-button`} type="button" aria-label={buttonLabel} title={buttonLabel} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? `${id}-panel` : undefined} onClick={() => setOpen(!open)} className={buttonClass}>
+    <span ref={root} className={clsx("relative inline-flex", wide && "flex-1")}>
+      <button id={buttonId} type="button" disabled={disabled} aria-disabled={!!locked || undefined} aria-label={buttonLabel} title={locked ?? buttonLabel} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? `${id}-panel` : undefined} onClick={() => (locked ? toast(locked, "info") : setOpen(!open))} className={buttonClass}>
         {button}
       </button>
       {open && (

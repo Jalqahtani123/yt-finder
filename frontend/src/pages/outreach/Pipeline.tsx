@@ -34,7 +34,7 @@ function Notice({ board }: { board: OutreachBoard }) {
   const [text, action, to] = !board.enabled
     ? [t("outreach.off"), t("outreach.turnOn"), "/settings/features"]
     : board.simulated
-      ? [t("outreach.rehearsal")]
+      ? []
       : !board.email_provider
         ? [t("outreach.noAccount"), t("outreach.connect"), "/integrations"]
         : [];

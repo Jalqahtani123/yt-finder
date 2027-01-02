@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Copy, Download, FileText, Pencil, RotateCw, Trash2, Video } from "lucide-react";
+import { Copy, Download, FileText, Pencil, Printer, RotateCw, Trash2, Video } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { BriefView } from "../../components/BriefView";
@@ -9,18 +9,18 @@ import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
 import { LinkStatus } from "../../components/LinkStatus";
 import { Avatar, Badge, Button, IconButton, LinkButton, PageSkeleton, Panel } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { copyText } from "../../lib/copy";
 import { dateTime, money, whole } from "../../lib/format";
 import { t } from "../../lib/i18n";
-import { useCan, useWorkspace } from "../../lib/session";
+import { useWorkspace } from "../../lib/session";
 import type { Brief, Promo, PromoResult } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
 import { EditPromo, LiveDialog } from "./PromoForms";
 
 const STATUS_TONE = { booked: "accent", live: "positive", completed: "neutral", cancelled: "neutral" } as const;
 function BriefDialog({ promo, onClose }: { promo: Promo; onClose: () => void }) {
-  const canEdit = useCan("REVIEWER");
   const change = useChange("promos");
   const { data, error, refetch } = useQuery({ queryKey: ["promos", promo.id, "brief"], queryFn: () => api.get<Brief>(`/promos/${promo.id}/brief`) });
   const file = `/api/briefs/${promo.share_token}/download?format=`;
@@ -34,21 +34,25 @@ function BriefDialog({ promo, onClose }: { promo: Promo; onClose: () => void }) 
       footer={
         <>
           <p className="me-auto self-center text-sm text-ink-secondary">{t("outreach.brief.linkHelp")}</p>
-          {canEdit && <Button variant="ghost" icon={<RotateCw className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post(`/promos/${promo.id}/hooks`))}>{t("outreach.brief.newHooks")}</Button>}
+          <Needs role="REVIEWER"><Button variant="ghost" icon={<RotateCw className="size-4" />} busy={change.isPending} onClick={() => change.mutate(() => api.post(`/promos/${promo.id}/hooks`))}>{t("outreach.brief.newHooks")}</Button></Needs>
           <a className={link} href={`${file}md`} download><Download className="size-4" aria-hidden />{t("outreach.brief.markdown")}</a>
           <a className={link} href={`${file}pdf`} download><Download className="size-4" aria-hidden />{t("outreach.brief.pdf")}</a>
+          <Button variant="ghost" icon={<Printer className="size-4" />} onClick={() => window.print()}>{t("outreach.brief.print")}</Button>
           <Button variant="primary" icon={<Copy className="size-4" />} onClick={() => void copyText(`${location.origin}/b/${promo.share_token}`)}>{t("outreach.brief.copyLink")}</Button>
         </>
       }
     >
-      {error && !data ? <LoadError error={error} retry={() => void refetch()} /> : data ? <BriefView brief={data} /> : <PageSkeleton />}
+      {error && !data ? <LoadError error={error} retry={() => void refetch()} /> : data ? (
+        <div data-printable>
+          <h1 className="mb-6 hidden text-2xl font-semibold print:block">{`${data.product} × ${data.creator}`}</h1>
+          <BriefView brief={data} />
+        </div>
+      ) : <PageSkeleton />}
     </Modal>
   );
 }
 
 function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; onOpen: (kind: "brief" | "edit" | "live") => void }) {
-  const canEdit = useCan("REVIEWER");
-  const canDelete = useCan("ADMIN");
   const change = useChange("promos", "outreach", "campaigns");
   const numbers: [string, string][] = result
     ? [
@@ -72,10 +76,10 @@ function Row({ promo, result, onOpen }: { promo: Promo; result?: PromoResult; on
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          {canEdit && promo.status === "booked" && <Button size="sm" icon={<Video className="size-4" />} onClick={() => onOpen("live")}>{t("outreach.promos.live")}</Button>}
+          {promo.status === "booked" && <Needs role="REVIEWER"><Button size="sm" icon={<Video className="size-4" />} onClick={() => onOpen("live")}>{t("outreach.promos.live")}</Button></Needs>}
           <Button size="sm" icon={<FileText className="size-4" />} onClick={() => onOpen("brief")}>{t("outreach.promos.brief")}</Button>
-          {canEdit && <IconButton label={`${t("common.edit")} ${promo.title}`} onClick={() => onOpen("edit")}><Pencil className="size-4" /></IconButton>}
-          {canDelete && <IconButton label={`${t("outreach.promos.delete")}: ${promo.title}`} onClick={() => change.mutate(() => api.delete(`/promos/${promo.id}`))}><Trash2 className="size-4" /></IconButton>}
+          <Needs role="REVIEWER"><IconButton label={`${t("common.edit")} ${promo.title}`} onClick={() => onOpen("edit")}><Pencil className="size-4" /></IconButton></Needs>
+          <Needs role="ADMIN"><IconButton label={`${t("outreach.promos.delete")}: ${promo.title}`} onClick={() => change.mutate(() => api.delete(`/promos/${promo.id}`))}><Trash2 className="size-4" /></IconButton></Needs>
         </div>
       </div>
       {(promo.snapshots.length > 0 || numbers.length > 0) && (

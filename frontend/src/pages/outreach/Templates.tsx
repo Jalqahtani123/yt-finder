@@ -4,10 +4,10 @@ import { useRef, useState, type FormEvent } from "react";
 import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
 import { Badge, Bar, Button, Field, IconButton, Input, PageSkeleton, Panel, Select, Switch } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { percent } from "../../lib/format";
 import { t } from "../../lib/i18n";
-import { useCan } from "../../lib/session";
 import type { PitchTemplate } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
 
@@ -65,7 +65,6 @@ function Form({ template, placeholders, onClose }: { template?: PitchTemplate; p
 }
 
 export function Templates() {
-  const canEdit = useCan("REVIEWER");
   const change = useChange("outreach");
   const [editing, setEditing] = useState<PitchTemplate | "new" | null>(null);
   const { data, error, refetch } = useQuery({ queryKey: ["outreach", "templates"], queryFn: () => api.get<Data>("/outreach/templates") });
@@ -82,9 +81,9 @@ export function Templates() {
         <p className="max-w-2xl text-sm text-ink-secondary">
           {t("outreach.templates.hint")} {verdict}
         </p>
-        {canEdit && <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>{t("outreach.templates.new")}</Button>}
+        <Needs role="REVIEWER"><Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>{t("outreach.templates.new")}</Button></Needs>
       </div>
-      {!data.items.length && <Panel><Empty mark="envelope-fold" title={t("outreach.templates.empty")} action={canEdit && <Button variant="primary" onClick={() => setEditing("new")}>{t("outreach.templates.new")}</Button>}>{t("outreach.templates.emptyHelp")}</Empty></Panel>}
+      {!data.items.length && <Panel><Empty mark="envelope-fold" title={t("outreach.templates.empty")} action={<Needs role="REVIEWER"><Button variant="primary" onClick={() => setEditing("new")}>{t("outreach.templates.new")}</Button></Needs>}>{t("outreach.templates.emptyHelp")}</Empty></Panel>}
       {KINDS.filter((kind) => data.items.some((item) => item.kind === kind)).map((kind) => (
         <section key={kind}>
           <h2 className="mb-2 text-base font-semibold">{t(`outreach.templates.kinds.${kind}`)}</h2>
@@ -94,13 +93,13 @@ export function Templates() {
                 <header className="flex items-center gap-2">
                   <h3 className="min-w-0 flex-1 truncate font-medium">{item.name}</h3>
                   {!item.active && <Badge>{t("outreach.templates.paused")}</Badge>}
-                  {canEdit && (
+                  <Needs role="REVIEWER">
                     <>
                       <Switch label={`${t("outreach.templates.active")}: ${item.name}`} checked={item.active} onChange={(active) => change.mutate(() => api.put(`/outreach/templates/${item.id}`, { name: item.name, kind: item.kind, subject: item.subject, body: item.body, active }))} />
                       <IconButton label={`${t("common.edit")} ${item.name}`} onClick={() => setEditing(item)}><Pencil className="size-4" /></IconButton>
                       <IconButton label={`${t("common.delete")} ${item.name}`} onClick={() => change.mutate(() => api.delete(`/outreach/templates/${item.id}`))}><Trash2 className="size-4" /></IconButton>
                     </>
-                  )}
+                  </Needs>
                 </header>
                 <p className="mt-2 text-sm font-medium">{item.subject}</p>
                 <p className="mt-1 mb-4 line-clamp-5 flex-1 text-sm whitespace-pre-line text-ink-secondary">{item.body}</p>

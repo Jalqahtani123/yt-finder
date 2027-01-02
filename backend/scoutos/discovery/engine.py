@@ -44,6 +44,7 @@ class ScoutEngine:
         self._active: int | None = None
         self._cancel = threading.Event()
         self._closing = False
+        self.problems: dict[int, str] = {}  # what keeps a workspace's scouting from working, until it works again
         self._thread: threading.Thread | None = None
         ctx.bus.on("creator.approved", self._on_approved)
 
@@ -186,10 +187,13 @@ class ScoutEngine:
         """Turn failures into activity entries. Returns when to resume if a daily quota ran out."""
         try:
             work()
+            self.problems.pop(workspace_id, None)
         except QuotaExhausted as exc:
             self._fail(workspace_id, f"{exc}. Scouting resumes then.", level="warning")
             return exc.resets_at
         except YouTubeError as exc:
+            if exc.status in (400, 401, 403):  # asking again changes nothing before someone looks at the key
+                self.problems[workspace_id] = "refused"
             self._fail(workspace_id, f"YouTube request failed: {exc}")
         except ConnectorError as exc:
             self._fail(workspace_id, str(exc), level="warning")

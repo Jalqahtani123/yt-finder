@@ -5,10 +5,11 @@ import { Link } from "react-router";
 import { useKeys } from "../hooks/useKeys";
 import { api } from "../lib/api";
 import { typeName } from "../lib/entities";
-import { ago, compact, languageName } from "../lib/format";
+import { ago, compact, dateTime, languageName } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { idOf, isEntity, pathOf, reasonsFor, refOf, useLead, type Lead } from "../lib/lead";
 import { useReview } from "../lib/review";
+import { isSnoozed, useSnooze } from "../lib/snooze";
 import type { Creator, Promo, PromoResult } from "../lib/types";
 import { ActivityTimeline } from "./ActivityTimeline";
 import { CreatorContacts, CreatorVerdict, IntegrityBadge } from "./CreatorCard";
@@ -17,6 +18,7 @@ import { LoadError } from "./Empty";
 import { EntityContacts, EntityFacts, EntityVerdict, KindTile, placeLine } from "./EntityCard";
 import { DuplicateBanner } from "./DuplicateBanner";
 import { LeadActions } from "./LeadActions";
+import { LeadTags } from "./LeadTags";
 import { LeadNotesPanel, Takeaway } from "./LeadNotesPanel";
 import { LinkStatus } from "./LinkStatus";
 import { RejectModal } from "./review";
@@ -83,6 +85,7 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
   const path = pathOf(ref);
   const { data: lead, error, refetch } = useLead(ref);
   const { decide, undo } = useReview<Lead>(path);
+  const { snooze } = useSnooze();
   const [rejecting, setRejecting] = useState(false);
   const writer = useWriter();
   const id = useId();
@@ -107,9 +110,11 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
             {lead && (
               <p className="mt-1.5 flex flex-wrap gap-1.5">
                 <Badge tone={STATUS_TONE[lead.status]}>{tCode("queue.tabs", lead.status)}</Badge>
+                {isSnoozed(lead) && <Badge>{t("queue.snooze.until", { when: dateTime(lead.snoozed_until!) })}</Badge>}
                 {isEntity(lead) ? <Badge>{typeName(lead.entity_type, undefined, true)}</Badge> : <IntegrityBadge creator={lead} />}
               </p>
             )}
+            {lead && <LeadTags lead={lead} />}
             {lead && <Takeaway text={lead.pinned_note} className="mt-2.5" />}
           </div>
           <IconButton label={t("common.close")} onClick={onClose}>
@@ -140,7 +145,7 @@ export function LeadDrawer({ lead: ref, onClose }: { lead: string; onClose: () =
         </div>
         {lead && (
           <footer className="@container flex flex-wrap items-center gap-2 border-t border-line px-(--card-p) pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <LeadActions compact writer={writer} lead={lead} busy={decide.isPending} undoing={undo.isPending} undo={() => undo.mutate(lead)} act={(action) => (action === "reject" ? setRejecting(true) : decide.mutate({ item: lead, action }))} />
+            <LeadActions compact snooze={(preset) => void snooze(lead, preset)} writer={writer} lead={lead} busy={decide.isPending} undoing={undo.isPending} undo={() => undo.mutate(lead)} act={(action) => (action === "reject" ? setRejecting(true) : decide.mutate({ item: lead, action }))} />
           </footer>
         )}
       </div>

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import parse_qsl, urlencode
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..core.clock import iso
-from ..core.deps import Admin, Viewer
+from ..core.deps import Admin, Reviewer, Viewer
 from ..db.models import SystemState
 from ..discovery.connectors import CONNECTORS, state_key
 from ..discovery.pipeline import DEFAULT_MIN_QUEUE_SCORE
@@ -91,6 +92,63 @@ def _out(c: Viewer) -> dict[str, Any]:
 @router.get("")
 def read(c: Viewer) -> dict[str, Any]:
     return _out(c)
+
+
+class SavedView(BaseModel):
+    """A name for an address of the queue. Only what the queue understands is kept of it."""
+
+    id: str = Field(pattern=r"^[a-z0-9-]{4,40}$")
+    name: str = Field(min_length=1, max_length=40)
+    query: str = Field(min_length=1, max_length=800)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        if not (text := " ".join(value.split())):
+            raise ValueError("a name is needed")
+        return text
+
+    @field_validator("query")
+    @classmethod
+    def _query(cls, value: str) -> str:
+        known = [(k, v) for k, v in parse_qsl(value) if k in VIEW_KEYS]
+        if not known:
+            raise ValueError("there is nothing to save in this view")
+        return urlencode(known)
+
+
+VIEW_KEYS = {"type", "tab", "sort", "reverse", "min_score", "contact", "notes", "tag", "attr", "platform", "integrity",
+             "city", "country", "source"}  # fmt: skip
+MAX_VIEWS = 20
+
+
+class SavedViews(BaseModel):
+    views: list[SavedView] = Field(max_length=MAX_VIEWS)
+
+    @model_validator(mode="after")
+    def _apart(self) -> SavedViews:
+        for key in ("id", "name"):
+            values = [getattr(view, key).lower() for view in self.views]
+            if len(set(values)) != len(values):
+                raise ValueError(f"two views have the same {key}")
+        return self
+
+
+@router.get("/saved-views")
+def saved_views(c: Viewer) -> dict[str, Any]:
+    return {"views": c.workspace.settings.get("saved_views", [])}
+
+
+@router.put("/saved-views")
+def save_views(body: SavedViews, c: Reviewer) -> dict[str, Any]:
+    """The whole list at once, in its order. The views belong to the workspace, so everyone sees the same ones."""
+    views = [view.model_dump() for view in body.views]
+    before = {view["name"] for view in c.workspace.settings.get("saved_views", [])}
+    after = {view["name"] for view in views}
+    c.workspace.settings = {**c.workspace.settings, "saved_views": views}
+    c.audit("views.update", "workspace", c.ws, added=sorted(after - before), removed=sorted(before - after))
+    c.db.commit()
+    return {"views": views}
 
 
 @router.patch("")

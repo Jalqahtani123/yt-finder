@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Printer } from "lucide-react";
 import { useParams } from "react-router";
 import { BriefView } from "../components/BriefView";
 import { Empty } from "../components/Empty";
@@ -20,12 +21,14 @@ export default function PublicBrief() {
       ) : (
         <>
           <title>{`${data.product} × ${data.creator}`}</title>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {data.product} × {data.creator}
-          </h1>
-          {data.sender && <p className="mt-1 text-ink-secondary">{t("outreach.brief.from", { name: data.sender })}</p>}
-          <div className="mt-8">
-            <BriefView brief={data} />
+          <div data-printable>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {data.product} × {data.creator}
+            </h1>
+            {data.sender && <p className="mt-1 text-ink-secondary">{t("outreach.brief.from", { name: data.sender })}</p>}
+            <div className="mt-8">
+              <BriefView brief={data} />
+            </div>
           </div>
           <p className="mt-10 flex gap-(--card-gap) border-t border-line pt-4 text-sm">
             {(["pdf", "md"] as const).map((format) => (
@@ -33,6 +36,9 @@ export default function PublicBrief() {
                 {t(format === "pdf" ? "outreach.brief.pdf" : "outreach.brief.markdown")}
               </a>
             ))}
+            <button type="button" className="ms-auto inline-flex min-h-6 items-center gap-1.5 text-accent hover:underline max-md:min-h-11" onClick={() => window.print()}>
+              <Printer className="size-4" aria-hidden /> {t("outreach.brief.print")}
+            </button>
           </p>
         </>
       )}

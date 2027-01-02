@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Empty } from "../../components/Empty";
 import { useLeadDrawer } from "../../components/LeadDrawer";
 import { Badge, Button, Disclosure, IconButton, Input, LinkButton, Panel, Skeleton, Switch, Textarea, type Tone } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { ago, shortDay, whole } from "../../lib/format";
 import { t, tCode } from "../../lib/i18n";
@@ -90,7 +91,7 @@ function RuleCard({ rule }: { rule: Rule }) {
           </p>
           {filter && rule.source === "learned" && rule.evidence_count > 0 && <Evidence rule={rule} />}
         </div>
-        {canEdit && suggested && (
+        {suggested && <Needs role="REVIEWER">
           <div className="ms-auto flex gap-1.5">
             <Button size="sm" variant="primary" disabled={change.isPending} onClick={() => patch({ status: "active" }, () => toast(t("learning.applied")))}>
               {t("learning.filters.apply")}
@@ -99,8 +100,8 @@ function RuleCard({ rule }: { rule: Rule }) {
               {t("learning.filters.ignore")}
             </Button>
           </div>
-        )}
-        {canEdit && !suggested && (
+        </Needs>}
+        {!suggested && <Needs role="REVIEWER">
           <div className="-my-1 ms-auto flex">
             <IconButton label={t("learning.editRule", { rule: sentence })} aria-expanded={editing} onClick={() => setEditing(!editing)}>
               <Pencil className="size-4" />
@@ -109,7 +110,7 @@ function RuleCard({ rule }: { rule: Rule }) {
               <Trash2 className="size-4" />
             </IconButton>
           </div>
-        )}
+        </Needs>}
       </div>
       {editing && filter && (
         <div className="mt-3">
@@ -218,7 +219,7 @@ export function Rules({ data, type }: { data: Data; type: EntityKind }) {
           ) : (
             <p className="border-t border-line row text-ink-secondary">{t("learning.guidance.empty")}</p>
           )}
-          {canEdit && (
+          <Needs role="REVIEWER">
             <form
               className="flex gap-2 border-t border-line p-(--card-p)"
               onSubmit={(event) => {
@@ -231,7 +232,7 @@ export function Rules({ data, type }: { data: Data; type: EntityKind }) {
                 {t("common.add")}
               </Button>
             </form>
-          )}
+          </Needs>
         </Panel>
       </div>
     </div>

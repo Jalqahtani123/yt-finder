@@ -8,6 +8,7 @@ import { Empty, LoadError } from "../../components/Empty";
 import { useLeadDrawer } from "../../components/LeadDrawer";
 import { LinkStatus } from "../../components/LinkStatus";
 import { Badge, Button, Field, PageSkeleton, Select, Textarea } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { ago, dateTime, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -130,11 +131,11 @@ export function ConversationDialog({ creatorId, onClose }: { creatorId: number; 
               <Button size="sm" variant="ghost" className="ms-auto" icon={<PanelRightOpen className="size-4 rtl:-scale-x-100" />} onClick={() => openDrawer(data.creator.ref)}>
                 {t("queue.details")}
               </Button>
-              {canEdit && isCreator && (
+              {isCreator && <Needs role="REVIEWER">
                 <Button size="sm" icon={<CalendarCheck className="size-4" />} onClick={() => (data.promo_id ? close() : setBooking(true))}>
                   {t(data.promo_id ? "outreach.conversation.viewPromo" : "outreach.conversation.book")}
                 </Button>
-              )}
+              </Needs>}
             </div>
             {promo && promo.snapshots.length > 0 && (
               <div className="rounded-lg border border-line p-3.5">
@@ -151,7 +152,7 @@ export function ConversationDialog({ creatorId, onClose }: { creatorId: number; 
             )}
             {!data.messages.length && <Empty mark="envelope-fold" title={t("outreach.conversation.none")}>{t("outreach.conversation.noneHelp")}</Empty>}
             {composing && <TextForm creatorId={creatorId} kind={composing} onDone={() => setComposing(null)} />}
-            {canEdit && !composing && (
+            {!composing && <Needs role="REVIEWER">
               <div className="flex flex-wrap items-center gap-2">
                 {answered ? (
                   <Button icon={<PenLine className="size-4" />} onClick={() => setComposing("answer")}>{t("outreach.conversation.writeAnswer")}</Button>
@@ -174,7 +175,7 @@ export function ConversationDialog({ creatorId, onClose }: { creatorId: number; 
                   {t("outreach.conversation.logReply")}
                 </Button>
               </div>
-            )}
+            </Needs>}
           </div>
           {isCreator && <Negotiation key={data.advice?.quote ?? 0} data={data} currency={currency} />}
         </div>

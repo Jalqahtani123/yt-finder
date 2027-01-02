@@ -11,7 +11,7 @@ const STALE: Record<string, string[]> = {
   "entity.found": ["dashboard", "entities", "badges", "duplicates"],
   "entity.updated": ["dashboard", "entities", "learning", "outreach", "badges", "notes", "duplicates"],
   feedback: ["dashboard", "creators", "learning", "outreach", "badges"],
-  quota: ["dashboard"],
+  quota: ["dashboard", "quota"],
   engine: ["dashboard"],
   cycle: ["dashboard", "learning"],
   rules: ["learning"],

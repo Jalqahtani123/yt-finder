@@ -7,12 +7,14 @@ import { useAutosave, type Phase, type Saved } from "../lib/autosave";
 import { ago, dateTime } from "../lib/format";
 import { t } from "../lib/i18n";
 import { idOf, pathOf } from "../lib/lead";
+import { useLocked } from "../lib/locked";
 import { useCan } from "../lib/session";
 import { toastError } from "../lib/toast";
 import type { LeadNote } from "../lib/types";
 import { useUndoable } from "../lib/undo";
 import { LoadError } from "./Empty";
 import { Button, IconButton, Skeleton } from "./ui";
+import { Needs } from "./Needs";
 
 const field = (ref: string) => (pathOf(ref) === "creators" ? "creator_id" : "entity_id");
 const listOf = (ref: string) => `/notes?${field(ref)}=${idOf(ref)}`;
@@ -80,6 +82,7 @@ function State({ phase, retry, mine, theirs }: { phase: Phase; retry: () => void
 function Editor({ lead, note, onCreated, onLeave }: { lead: string; note?: LeadNote; onCreated?: (id: number) => void; onLeave: () => void }) {
   const client = useQueryClient();
   const area = useRef<HTMLTextAreaElement>(null);
+  const locked = useLocked();
   const store = async (body: string, before: Saved, over: boolean): Promise<Saved> => {
     const create = () => api.post<{ note: LeadNote }>("/notes", { [field(lead)]: Number(idOf(lead)), body });
     if (!before.id && !body.trim()) return { ...before, body }; // nothing worth keeping yet
@@ -124,6 +127,7 @@ function Editor({ lead, note, onCreated, onLeave }: { lead: string; note?: LeadN
         aria-label={t(note ? "notes.edit" : "notes.add")}
         placeholder={t("notes.placeholder")}
         value={text}
+        disabled={!!locked}
         onChange={(event) => change(event.target.value)}
         className="control reading-surface max-w-none resize-none overflow-hidden max-md:min-h-11"
       />
@@ -132,7 +136,7 @@ function Editor({ lead, note, onCreated, onLeave }: { lead: string; note?: LeadN
   );
 }
 
-function Note({ lead, note, canEdit }: { lead: string; note: LeadNote; canEdit: boolean }) {
+function Note({ lead, note }: { lead: string; note: LeadNote }) {
   const client = useQueryClient();
   const undoable = useUndoable("notes", pathOf(lead), "search");
   const [editing, setEditing] = useState(false);
@@ -156,7 +160,7 @@ function Note({ lead, note, canEdit }: { lead: string; note: LeadNote; canEdit: 
         <time dateTime={note.updated_at} title={dateTime(note.updated_at)} className="text-sm text-ink-secondary">
           {t(edited ? "notes.byEdited" : "notes.by", { name: note.author_name, when: ago(edited ? note.updated_at : note.created_at) })}
         </time>
-        {canEdit && (
+        <Needs role="REVIEWER">
           <span className="-me-2 flex">
             <IconButton small label={t(note.pinned ? "notes.unpin" : "notes.pin")} aria-pressed={note.pinned} onClick={pin}>
               {note.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
@@ -168,7 +172,7 @@ function Note({ lead, note, canEdit }: { lead: string; note: LeadNote; canEdit: 
               <Trash2 className="size-3.5" />
             </IconButton>
           </span>
-        )}
+        </Needs>
       </div>
     </li>
   );
@@ -184,7 +188,7 @@ export function LeadNotesPanel({ lead }: { lead: string }) {
   const notes = (data ?? []).filter((note) => note.id !== writing && note.body.trim());
   return (
     <div data-part="notes" className="grid gap-1">
-      {canEdit && (
+      <Needs role="REVIEWER">
         <Editor
           key={fresh}
           lead={lead}
@@ -194,8 +198,8 @@ export function LeadNotesPanel({ lead }: { lead: string }) {
             setFresh((count) => count + 1);
           }}
         />
-      )}
-      {!data ? <Skeleton className="h-12" /> : notes.length ? <ul className="divide-y divide-line">{notes.map((note) => <Note key={note.id} lead={lead} note={note} canEdit={canEdit} />)}</ul> : !canEdit && <p className="text-sm text-ink-secondary">{t("notes.none")}</p>}
+      </Needs>
+      {!data ? <Skeleton className="h-12" /> : notes.length ? <ul className="divide-y divide-line">{notes.map((note) => <Note key={note.id} lead={lead} note={note} />)}</ul> : !canEdit && <p className="text-sm text-ink-secondary">{t("notes.none")}</p>}
     </div>
   );
 }

@@ -29,6 +29,12 @@ def toast(page: Page, text: str | re.Pattern):
     return page.locator("[data-toast]", has_text=text)
 
 
+def skip(page: Page) -> None:
+    """S asks for how long. The last choice is for good."""
+    page.keyboard.press("s")
+    page.get_by_role("dialog", name="Skip or snooze").get_by_role("button", name="Skip for good").click()
+
+
 def keep_still(page: Page) -> None:
     """Hold the pointer over the messages, which stops their clock."""
     page.locator("[data-toast]").last.hover()
@@ -155,7 +161,7 @@ def test_the_queue_can_be_worked_through_with_the_keyboard(visit):
     expect(page.get_by_role("tab", selected=True)).to_contain_text(str(len(names)))
 
     page.mouse.move(5, 5)
-    page.keyboard.press("s")
+    skip(page)
     keep_still(page)
     expect(toast(page, re.compile("Skipped|Snoozed|set aside"))).to_be_visible()
     toast(page, re.compile("Skipped|Snoozed|set aside")).get_by_role("button", name="Undo").click()
@@ -373,7 +379,7 @@ def test_a_card_moves_without_being_dragged(visit):
 def test_undo_waits_while_it_is_looked_at_and_says_when_it_fails(visit):
     page = settled(visit("/queue", allow=("500",)))
     count = leads(page).count()
-    page.keyboard.press("s")
+    skip(page)
     message = page.locator("[data-toast]")
     message.get_by_role("button", name="Undo").focus()
     page.wait_for_timeout(5600)  # longer than it would stay by itself
@@ -388,7 +394,7 @@ def test_undo_waits_while_it_is_looked_at_and_says_when_it_fails(visit):
 def test_undo_goes_by_itself_without_motion(visit):
     page = settled(visit("/queue", reduced_motion="reduce"))
     page.mouse.move(5, 5)
-    page.keyboard.press("s")
+    skip(page)
     message = page.locator("[data-toast]")
     expect(message).to_be_visible()
     page.wait_for_timeout(4200)

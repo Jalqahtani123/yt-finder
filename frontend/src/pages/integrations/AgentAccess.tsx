@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal } from "../../components/Dialog";
 import { LoadError } from "../../components/Empty";
 import { Badge, Button, Disclosure, Field, IconButton, Input, Panel, Skeleton, Switch } from "../../components/ui";
+import { Trouble } from "../../components/Trouble";
 import { api } from "../../lib/api";
 import { copyText } from "../../lib/copy";
 import { ago } from "../../lib/format";
@@ -209,7 +210,13 @@ function ServerRow({ server, onEdit }: { server: MCPServerItem; onEdit: () => vo
           </IconButton>
         </span>
       </div>
-      {server.status === "error" && <p className="text-danger">{server.status_message}</p>}
+      {server.status === "error" && (
+        <Trouble kind="mcp" name={server.name} detail={server.status_message}>
+          <Button size="sm" busy={change.isPending} onClick={test}>
+            {t("errors.trouble.mcp.action")}
+          </Button>
+        </Trouble>
+      )}
       {server.tools.length ? (
         <ul className="grid gap-2 rounded-md bg-sunken/60 p-3">
           {server.tools.map((tool) => (

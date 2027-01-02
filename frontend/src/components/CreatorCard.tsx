@@ -8,6 +8,7 @@ import { useWorkspace } from "../lib/session";
 import { creatorBreakdown, creatorDebate, scoreTone, TONE_TEXT } from "../lib/score";
 import type { Creator } from "../lib/types";
 import { DuplicateBanner } from "./DuplicateBanner";
+import { TagBadges } from "./LeadTags";
 import { Takeaway } from "./LeadNotesPanel";
 import { AuditorDebateCard } from "./AuditorDebateCard";
 import { CreatorEvidence } from "./Evidence";
@@ -117,6 +118,7 @@ export function CreatorCard({ creator, actions, details }: { creator: Creator; a
                 {tCode("queue.flags", flag)}
               </Badge>
             ))}
+            <TagBadges tags={creator.tags} />
           </div>
         </div>
         {details}

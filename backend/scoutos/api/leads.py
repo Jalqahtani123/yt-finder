@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
-from ..core.clock import utcnow
+from ..core.clock import iso, utcnow
 from ..core.deps import Current, Reviewer, Viewer
 from ..core.events import emit
 from ..db.models import Creator, Entity, LeadNote, Tag
-from ..leads import tags
+from ..leads import snooze, tags
 from ..leads.notes import MAX_BODY, note_out, notes_of
 
 router = APIRouter(prefix="/api", tags=["notes and tags"])
@@ -106,6 +107,37 @@ def delete_note(note_id: int, c: Reviewer) -> dict[str, Any]:
     changed(c, lead)
     c.db.commit()
     return {"deleted": gone}
+
+
+# Snooze ---------------------------------------------------------------------------------
+
+
+class SnoozeIn(LeadRef):
+    """A preset, or an exact time as Undo needs it. With neither, the lead is back at once."""
+
+    preset: snooze.Preset | None = None
+    until: datetime | None = None
+    timezone: str = Field("", max_length=60)  # of whoever asks, in case the lead's country is unknown
+
+
+@router.post("/snooze")
+def snooze_lead(body: SnoozeIn, c: Reviewer) -> dict[str, Any]:
+    lead = body.load(c)
+    if lead.status != "pending":
+        raise HTTPException(409, "Only leads that wait for a decision can be snoozed")
+    zone, before = snooze.zone_for(lead.country, body.timezone), lead.snoozed_until
+    until = snooze.until(body.preset, zone) if body.preset else body.until
+    if until and until.tzinfo is None:
+        raise HTTPException(422, "Say which time zone the time is in")
+    if until and until > utcnow() + snooze.LONGEST:
+        raise HTTPException(422, "A year is the longest")
+    if until and until <= utcnow():
+        until = None
+    lead.snoozed_until = until
+    c.audit("lead.snooze" if until else "lead.wake", kind_of(lead), lead.id, title=lead.title, until=iso(until), timezone=zone)  # fmt: skip
+    changed(c, lead)
+    c.db.commit()
+    return {"until": iso(until), "timezone": zone, "before": iso(before)}
 
 
 # Tags -----------------------------------------------------------------------------------

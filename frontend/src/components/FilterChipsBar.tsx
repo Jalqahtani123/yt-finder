@@ -22,6 +22,8 @@ interface Props {
   total?: number;
   /** What stands in the same row on a phone, such as the search field. */
   before?: ReactNode;
+  /** What can be done with the whole choice, at the end of the row. */
+  after?: ReactNode;
   sort?: { value: string; options: Option[]; onChange: (value: string) => void };
   /** One button for everything, where there is no room for a row of chips. */
   compact?: boolean;
@@ -96,7 +98,7 @@ const PillButton = ({ pill, onRemove }: { pill: Pill; onRemove: () => void }) =>
   </button>
 );
 
-export function FilterChipsBar({ value, onChange, facets = [], tags = [], total, before, sort, compact, className }: Props) {
+export function FilterChipsBar({ value, onChange, facets = [], tags = [], total, before, after, sort, compact, className }: Props) {
   const phone = usePhone() || !!compact;
   const [sheet, setSheet] = useState(false);
   const pills = pillsOf(value, facets, tags);
@@ -175,6 +177,7 @@ export function FilterChipsBar({ value, onChange, facets = [], tags = [], total,
           {clearButton}
         </div>
       )}
+      {after}
       {sheet && phone && (
         <Modal
           open

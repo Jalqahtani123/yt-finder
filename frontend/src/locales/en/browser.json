@@ -48,5 +48,6 @@
   "statuses": {
     "starting": "Starting", "running": "Running", "paused": "Paused", "human": "You have control", "needs_human": "Needs a person", "listening": "Ready",
     "done": "Finished", "stopped": "Stopped", "failed": "Failed"
-  }
+  },
+  "resize": "Width of the log"
 }

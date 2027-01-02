@@ -14,6 +14,7 @@ from sqlalchemy import select
 from ..browser.cobrowse import MAX_POINTS, VIEWPORT
 from ..browser.manager import BrowserError, BrowserManager, Viewer
 from ..browser.policy import LINK_IN_BIO, PLATFORMS
+from ..browser.session import NO_BROWSER
 from ..core import deps
 from ..core.clock import iso
 from ..core.security import SESSION_COOKIE, Role
@@ -59,6 +60,7 @@ def session_out(
         "step_count": len(row.steps),
         "findings": row.findings,
         "error": row.error,
+        "problem": "no_browser" if NO_BROWSER in row.error else None,
     }
     return data | {"steps": row.steps, "viewport": VIEWPORT} if full else data
 

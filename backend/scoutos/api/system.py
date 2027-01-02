@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from ..core.clock import iso
+from ..core.clock import iso, utcnow
 from ..core.deps import Admin, Ctx, Viewer
 from ..db import search_index
 from ..db.models import AuditLog
@@ -112,6 +112,12 @@ def audit_log(c: Admin, before: int | None = None, limit: int = Query(50, ge=1, 
     return {"items": items, "next": rows[-1].id if len(rows) == limit else None}
 
 
-@router.get("/digest")
-def digest(c: Viewer) -> dict[str, str]:
-    return {"markdown": build(c.db, c.workspace)}
+@router.get("/digest", response_model=None)
+def digest(c: Viewer, days: Literal["7", "30"] = "7", format: Literal["json", "markdown"] = "json") -> Any:
+    """What happened lately, as Markdown. Put together from the database alone: no AI and no request to anyone."""
+    text = build(c.db, c.workspace, days=int(days))
+    if format == "json":
+        return {"markdown": text}
+    name = f"scoutos-digest-{utcnow():%Y-%m-%d}.md"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    return Response(text, media_type="text/markdown; charset=utf-8", headers=headers)

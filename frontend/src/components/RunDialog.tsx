@@ -8,6 +8,7 @@ import { isActive, useStartRun } from "../lib/plugins";
 import { useCan } from "../lib/session";
 import { toastError } from "../lib/toast";
 import type { PluginItem, PluginRun } from "../lib/types";
+import { BusyRun, isBusy } from "./BusyRun";
 import { DuplicatePill } from "./DuplicateBanner";
 import { SchemaForm } from "./SchemaForm";
 import { Modal } from "./Dialog";
@@ -73,6 +74,12 @@ export function RunRow({ run, plugin, recent }: { run: PluginRun; plugin?: Plugi
   const allowed = useCan("REVIEWER");
   const type = run.entity_type ?? plugin?.entity_schema?.entity_type ?? "custom";
   const reviewed = (run.approved ?? 0) + (run.rejected ?? 0);
+  if (recent && isBusy(run))
+    return (
+      <li className="border-t border-line p-2">
+        <BusyRun run={run} name={plugin?.name} />
+      </li>
+    );
   return (
     <li className="flex items-start gap-2.5 border-t border-line row">
       <span className="mt-0.5 shrink-0" title={t(`plugins.runStatus.${run.status}`)}>

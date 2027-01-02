@@ -7,6 +7,7 @@ import { PageHeader } from "../components/Shell";
 import { Modal } from "../components/Dialog";
 import { LoadError } from "../components/Empty";
 import { Badge, Button, Input, PageSkeleton, Switch } from "../components/ui";
+import { Needs } from "../components/Needs";
 import { api } from "../lib/api";
 import { ago } from "../lib/format";
 import { copyText } from "../lib/copy";
@@ -105,7 +106,6 @@ function Setup({ item, onClose }: { item: IntegrationItem; onClose: () => void }
 }
 
 function Row({ item, onOpen }: { item: IntegrationItem; onOpen: () => void }) {
-  const canEdit = useCan("ADMIN");
   const change = useChange("integrations");
   const [testing, setTesting] = useState(false);
   const test = () => {
@@ -131,21 +131,21 @@ function Row({ item, onOpen }: { item: IntegrationItem; onOpen: () => void }) {
       <p className="text-sm text-ink-secondary">{item.description}</p>
       {item.status === "error" && item.enabled && <p className="text-sm text-danger">{item.status_message}</p>}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {canEdit && (
+        <Needs role="ADMIN">
           <Button size="sm" onClick={onOpen}>
             {t(item.configured ? "integrations.manage" : "integrations.setUp")}
           </Button>
-        )}
-        {canEdit && ready && (
+        </Needs>
+        {ready && <Needs role="ADMIN">
           <Button size="sm" variant="ghost" busy={testing} onClick={test}>
             {t("integrations.test")}
           </Button>
-        )}
-        {canEdit && ready && item.active === false && (
+        </Needs>}
+        {ready && item.active === false && <Needs role="ADMIN">
           <Button size="sm" variant="ghost" onClick={() => change.mutate(() => api.post(`/integrations/${item.id}/activate`))}>
             {t("integrations.use")}
           </Button>
-        )}
+        </Needs>}
         {item.latency_ms !== null && item.status === "connected" && <span className="ms-auto tnum text-xs text-ink-muted">{item.latency_ms} ms</span>}
       </div>
     </li>

@@ -3,12 +3,14 @@ import { Database, FileDown, Gauge, Map as MapIcon, Play, Plus, Settings2, Shiel
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Permissions } from "../components/Permissions";
+import { LimitsButton } from "../components/QuotaStrip";
 import { RunDialog, RunRow, ServiceNotice } from "../components/RunDialog";
 import { SchemaForm } from "../components/SchemaForm";
 import { PageHeader } from "../components/Shell";
 import { Modal } from "../components/Dialog";
 import { Empty, LoadError } from "../components/Empty";
 import { Badge, Button, PageSkeleton, Panel, Switch } from "../components/ui";
+import { Needs } from "../components/Needs";
 import { api } from "../lib/api";
 import { ago } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -131,8 +133,6 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
 }
 
 function PluginRow({ plugin, onOpen, onRun }: { plugin: PluginItem; onOpen: () => void; onRun: () => void }) {
-  const isAdmin = useCan("ADMIN");
-  const canReview = useCan("REVIEWER");
   const change = useChange("plugins", "entities", "settings");
   return (
     <li className="flex flex-col gap-3 bg-surface p-(--card-p)">
@@ -143,25 +143,24 @@ function PluginRow({ plugin, onOpen, onRun }: { plugin: PluginItem; onOpen: () =
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <Badge tone={HEALTH[plugin.health]}>{t(`plugins.health.${plugin.health}`)}</Badge>
-          {isAdmin && plugin.health !== "broken" && (
-            <Switch checked={plugin.enabled} disabled={change.isPending} label={t("plugins.enabled", { name: plugin.name })} onChange={(enabled) => change.mutate(() => api.patch(`/plugins/${plugin.id}`, { enabled }))} />
-          )}
+          {plugin.health !== "broken" && <Needs role="ADMIN"><Switch checked={plugin.enabled} disabled={change.isPending} label={t("plugins.enabled", { name: plugin.name })} onChange={(enabled) => change.mutate(() => api.patch(`/plugins/${plugin.id}`, { enabled }))} /></Needs>}
         </div>
       </div>
       <p className="text-sm text-ink-secondary">{plugin.description}</p>
+      {plugin.id === "map-places-scout" && <p className="text-sm text-ink-muted">{t("dashboard.quota.polite")}</p>}
       {["needs_setup", "error", "broken"].includes(plugin.health) && <p className={plugin.health === "needs_setup" ? "text-sm text-warning" : "text-sm text-danger"}>{plugin.message}</p>}
       <Permissions plugin={plugin} />
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {canReview && canRun(plugin) && (
+        {canRun(plugin) && <Needs role="REVIEWER">
           <Button size="sm" icon={<Play className="size-3.5" />} disabled={plugin.health === "needs_setup"} onClick={onRun}>
             {t("plugins.run")}
           </Button>
-        )}
-        {isAdmin && (
+        </Needs>}
+        <Needs role="ADMIN">
           <Button size="sm" variant="ghost" icon={<Settings2 className="size-3.5" />} onClick={onOpen}>
             {t("plugins.configure")}
           </Button>
-        )}
+        </Needs>
         {!!plugin.latency_ms && plugin.tested && <span className="ms-auto tnum text-xs text-ink-muted">{plugin.latency_ms} ms</span>}
         {!plugin.tested && plugin.last_checked_at && <span className="ms-auto text-xs text-ink-muted">{ago(plugin.last_checked_at)}</span>}
       </div>
@@ -187,11 +186,14 @@ export default function Plugins() {
         title={t("plugins.title")}
         lead={t("plugins.lead")}
         actions={
-          isAdmin && (
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setInstalling(true)}>
-              {t("plugins.install")}
-            </Button>
-          )
+          <>
+            <LimitsButton />
+            <Needs role="ADMIN">
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setInstalling(true)}>
+                {t("plugins.install")}
+              </Button>
+            </Needs>
+          </>
         }
       />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
@@ -226,7 +228,7 @@ export default function Plugins() {
               ))}
             </ul>
           ) : (
-            <Empty mark="compass-ring" title={t("plugins.noRuns")} action={first && <Button onClick={() => setParams({ run: first.id })}>{t("queue.runFinder")}</Button>}>
+            <Empty mark="compass-ring" title={t("plugins.noRuns")} action={first && <Needs role="REVIEWER"><Button onClick={() => setParams({ run: first.id })}>{t("queue.runFinder")}</Button></Needs>}>
               {t("plugins.noRunsHelp")}
             </Empty>
           )}

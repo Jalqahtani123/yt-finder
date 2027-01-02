@@ -23,15 +23,15 @@ const Arrow = ({ color }: { color: string }) => (
 );
 
 /** A label beside a cursor. It changes sides near the edges so it always stays on the page. */
-function Pill({ x, y, color, children }: Spot & { color: string; children: ReactNode }) {
+function Pill({ x, y, tone, children }: Spot & { tone: "ai" | "you"; children: ReactNode }) {
   return (
     <span
       className={clsx(
-        "absolute flex w-max max-w-56 items-center gap-1.5 rounded-full border-2 bg-elevated px-2 py-0.5 text-xs font-medium text-ink shadow-pop max-sm:max-w-40 max-sm:text-xs",
+        "absolute flex w-max max-w-56 items-center gap-1.5 rounded-full border bg-elevated px-2 py-0.5 text-xs font-medium text-ink shadow-pop max-sm:max-w-40",
+        tone === "ai" ? "border-warning" : "border-accent",
         x > VIEW.width * 0.66 ? "right-1" : "left-4",
         y > VIEW.height * 0.88 ? "bottom-1" : "top-4",
       )}
-      style={{ borderColor: color }}
     >
       {children}
     </span>
@@ -59,10 +59,10 @@ export function AiCursor({ cursor, paused }: { cursor: Cursor; paused?: boolean 
   const busy = !paused && cursor.action !== "listening";
   const action = paused ? "paused" : cursor.action === "extracting" && !cursor.detail ? "extractingPage" : cursor.action;
   return (
-    <span data-cursor="ai" className="pointer-events-none absolute z-10 transition-[left,top] duration-[450ms] ease-out" style={at(cursor)}>
+    <span data-cursor="ai" className="pointer-events-none absolute z-10 transition-[left,top] duration-(--dur-panel) ease-(--ease-out-quart) motion-reduce:transition-none" style={at(cursor)}>
       {cursor.press && <span key={cursor.seq} className="ripple absolute -top-5 -left-5 size-10 rounded-full border-2 border-warning bg-warning/25" />}
       <Arrow color="var(--warning)" />
-      <Pill {...cursor} color="var(--warning)">
+      <Pill {...cursor} tone="ai">
         <span className={clsx("size-1.5 shrink-0 rounded-full bg-warning", !busy && "opacity-50")} />
         <span className="truncate">{t(`browser.acts.${action}`, { detail: cursor.detail ?? "" }).trim()}</span>
       </Pill>
@@ -71,9 +71,9 @@ export function AiCursor({ cursor, paused }: { cursor: Cursor; paused?: boolean 
 }
 
 export const YourCursor = ({ x, y, resting }: Spot & { resting?: boolean }) => (
-  <span data-cursor="you" className={clsx("pointer-events-none absolute z-20", resting && "opacity-60")} style={at({ x, y })}>
+  <span data-cursor="you" className={clsx("pointer-events-none absolute z-20 transition-opacity duration-(--dur-fast)", resting && "opacity-60")} style={at({ x, y })}>
     <Arrow color="var(--accent)" />
-    <Pill x={x} y={y} color="var(--accent)">
+    <Pill x={x} y={y} tone="you">
       {t("browser.you")}
     </Pill>
   </span>
@@ -106,7 +106,7 @@ export function usePointing(sessionId: number, url: string) {
 
 const REFERS = /\b(this|that|these|those|here|there|it)\b/i;
 
-export function AskBox({ sessionId, pointing, blocked }: { sessionId: number; pointing: ReturnType<typeof usePointing>; blocked: boolean }) {
+export function AskBox({ sessionId, pointing, blocked, framed }: { sessionId: number; pointing: ReturnType<typeof usePointing>; blocked: boolean; framed?: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const { points, rest } = pointing;
@@ -132,7 +132,7 @@ export function AskBox({ sessionId, pointing, blocked }: { sessionId: number; po
   const quick = points.at(-1)?.editable ? (["fill"] as const) : (["click", "email", "read"] as const);
   return (
     <form
-      className="grid gap-2 border-t border-line p-3 max-lg:order-first"
+      className={clsx("grid gap-2 p-3", framed ? "rounded-lg border border-line bg-surface" : "border-t border-line")}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
         void ask(text);

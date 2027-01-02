@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -617,12 +618,21 @@ class PluginService:
         self.web.close()
 
 
+BUSY = re.compile(r"\b(429|502|503|504)\b|server is busy|took too long|timed out|too many requests", re.I)
+
+
+def problem_of(run: PluginRun) -> str | None:
+    """A failure that has a better answer than its message: a public server that asks for a break."""
+    return "busy" if run.status == "failed" and BUSY.search(run.message or "") else None
+
+
 def run_out(run: PluginRun) -> dict[str, Any]:
     fields = ("id", "plugin_id", "trigger", "input", "goal", "status", "message", "found", "queued", "filtered",
               "duplicates")  # fmt: skip
     area = {k: run.input[k] for k in GEO_KEYS} if all(run.input.get(k) is not None for k in GEO_KEYS) else None
     return {f: getattr(run, f) for f in fields} | {
         "area": area,
+        "problem": problem_of(run),
         "created_at": iso(run.created_at),
         "ended_at": iso(run.ended_at),
     }

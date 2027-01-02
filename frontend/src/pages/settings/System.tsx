@@ -1,12 +1,15 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { CircleAlert, Download, Save } from "lucide-react";
+import { ArrowRight, CircleAlert, Download, Save } from "lucide-react";
+import { useState } from "react";
 import { DataTable } from "../../components/DataTable";
+import { DigestButtons } from "../../components/Digest";
 import { Empty, LoadError } from "../../components/Empty";
 import { HealthTiles } from "../../components/HealthTiles";
-import { Badge, Button, PageSkeleton, Panel } from "../../components/ui";
+import { Badge, Button, Disclosure, PageSkeleton, Panel, Segmented } from "../../components/ui";
 import { ExportButton, ImportButton } from "../../components/Transfer";
 import { UpdatesPanel } from "../../components/Updates";
 import { api } from "../../lib/api";
+import { describe } from "../../lib/audit";
 import { ago, bytes, dateTime } from "../../lib/format";
 import { t, tCode } from "../../lib/i18n";
 import type { AuditEntry, Diagnostics } from "../../lib/types";
@@ -43,6 +46,7 @@ export function Backups() {
 }
 
 export function Health() {
+  const [days, setDays] = useState<7 | 30>(7);
   const { data, error, refetch } = useQuery({ queryKey: ["diagnostics"], queryFn: () => api.get<Diagnostics>("/system/diagnostics"), refetchInterval: 30_000 });
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
@@ -60,6 +64,12 @@ export function Health() {
           </ul>
         )}
         <HealthTiles data={data} />
+      </Panel>
+      <Panel title={t("dashboard.digest.title")} hint={t("dashboard.digest.help")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented label={t("dashboard.charts.range")} value={String(days)} onChange={(next) => setDays(next === "7" ? 7 : 30)} items={["7", "30"].map((count) => ({ id: count, label: t("dashboard.charts.days", { count }) }))} />
+          <DigestButtons days={days} />
+        </div>
       </Panel>
       <div id="updates" className="scroll-mt-20">
         <UpdatesPanel />
@@ -91,7 +101,39 @@ export function Health() {
   );
 }
 
-const detail = (entry: AuditEntry) => Object.entries(entry.detail).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(", ");
+/** What happened in words, and what changed. The data behind it is one click away, for whoever looks into a problem. */
+function What({ entry }: { entry: AuditEntry }) {
+  const { text, changes, note } = describe(entry);
+  const raw = { action: entry.action, entity_type: entry.entity_type, entity_id: entry.entity_id, ip: entry.ip, ...entry.detail };
+  return (
+    <div className="max-w-[70ch] font-normal">
+      <p className="font-medium [overflow-wrap:anywhere]">{text}</p>
+      {changes.length > 0 && (
+        <ul className="mt-1 grid gap-0.5 text-sm">
+          {changes.map(({ label, from, to }) => (
+            <li key={label} className="flex flex-wrap items-center gap-x-1.5">
+              <span className="text-ink-secondary">{label}:</span>
+              <del className="text-ink-muted decoration-line-strong">{from}</del>
+              <ArrowRight className="size-3.5 text-ink-muted rtl:-scale-x-100" aria-hidden />
+              <ins className="font-medium no-underline">{to}</ins>
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && <p className="mt-0.5 text-sm text-ink-secondary [overflow-wrap:anywhere]">{note}</p>}
+      <Disclosure className="mt-1 text-sm" label={t("audit.raw")}>
+        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 rounded-md bg-sunken p-2.5 font-mono text-xs">
+          {Object.entries(raw).map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="text-ink-secondary">{key}</dt>
+              <dd className="[overflow-wrap:anywhere]">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </Disclosure>
+    </div>
+  );
+}
 
 export function Audit() {
   const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
@@ -108,11 +150,10 @@ export function Audit() {
         label={t("settings.audit.title")}
         rows={data.pages.flatMap((page) => page.items)}
         rowKey={(entry) => entry.id}
-        head={{ id: "action", label: t("settings.audit.action"), cell: (entry) => <span className="font-mono text-sm font-normal">{entry.action}</span> }}
+        head={{ id: "action", label: t("settings.audit.action"), cell: (entry) => <What entry={entry} /> }}
         columns={[
           { id: "who", label: t("settings.audit.who"), cell: (entry) => entry.actor },
           { id: "when", label: t("settings.audit.when"), cell: (entry) => <time dateTime={entry.created_at} title={dateTime(entry.created_at)}>{ago(entry.created_at)}</time>, className: "text-ink-secondary whitespace-nowrap" },
-          { id: "detail", label: t("settings.audit.detail"), cell: (entry) => detail(entry), className: "w-1/2 text-sm text-ink-secondary [overflow-wrap:anywhere]" },
         ]}
       />
       {!data.pages[0]?.items.length && <Empty title={t("settings.audit.empty")}>{t("settings.audit.emptyHelp")}</Empty>}

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, ChevronRight, CornerDownLeft, DatabaseBackup, Download, Keyboard, ListPlus, Palette, PanelLeft, Pause, Play, Puzzle, Rows3, RotateCw, Search, Settings2 } from "lucide-react";
+import { Archive, Bookmark, ChevronRight, CornerDownLeft, DatabaseBackup, Download, Keyboard, ListPlus, Palette, PanelLeft, Pause, Play, Puzzle, Rows3, RotateCw, Search, Settings2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { NAV } from "../app/nav";
@@ -9,6 +9,7 @@ import { useCurrent } from "../lib/current";
 import { openExport } from "../lib/exporting";
 import { t } from "../lib/i18n";
 import { actionName, canRun, usePluginAction, usePlugins } from "../lib/plugins";
+import { useSavedViews } from "../lib/savedViews";
 import { hrefOf, useSearch } from "../lib/search";
 import { useCan } from "../lib/session";
 import { readJson, writeJson } from "../lib/storage";
@@ -58,6 +59,7 @@ function useCommands(onShortcuts: () => void, onSidebar?: () => void): { root: C
   const plugins = usePlugins().data;
   const current = useCurrent();
   const { mutate: runAction } = usePluginAction();
+  const { views } = useSavedViews();
   const { theme, setTheme, density, setDensity } = useTheme();
   return useMemo(() => {
     const go = (to: string) => () => void navigate(to);
@@ -97,11 +99,12 @@ function useCommands(onShortcuts: () => void, onSidebar?: () => void): { root: C
     }
     add({ id: "shortcuts", label: t("shortcuts.title"), face: <Keyboard className={icon} />, keys: "?", run: onShortcuts });
 
+    for (const view of views) root.push({ id: `view-${view.id}`, group: t("queue.views.title"), again: true, label: view.name, also: t("queue.title"), face: <Bookmark className={icon} />, run: go(`/queue?${view.query}`) });
     const jump = t("common.palette.go");
     for (const item of NAV) root.push({ id: item.to, group: jump, again: true, label: t(item.label), face: <item.icon className={icon} />, run: go(item.to) });
     for (const section of SECTIONS) if (isAdmin || !forAdmins(section)) root.push({ id: `settings-${section.id}`, group: jump, again: true, label: t("common.palette.settings", { name: t(`settings.sections.${section.id}`) }), face: <Settings2 className={icon} />, run: go(`/settings/${section.id}`) });
     return { root, finders };
-  }, [navigate, client, canReview, isAdmin, plugins, current, runAction, theme, setTheme, density, setDensity, onShortcuts, onSidebar]);
+  }, [navigate, client, canReview, isAdmin, plugins, current, runAction, theme, setTheme, density, setDensity, onShortcuts, onSidebar, views]);
 }
 
 function PaletteBody({ onClose, onShortcuts, onSidebar }: { onClose: () => void; onShortcuts: () => void; onSidebar?: () => void }) {

@@ -3,6 +3,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { LoadError } from "../../components/Empty";
 import { Badge, Button, Field, Input, PageSkeleton, Panel, Switch, Textarea } from "../../components/ui";
+import { DryRunNote } from "../../components/DryRunNote";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -66,14 +68,14 @@ function ProfileForm({ data }: { data: SettingsData }) {
             <div className="sm:col-span-2">{field("exclude_keywords", (id) => <Textarea id={id} rows={2} {...bind("exclude_keywords")} />, t("common.commaHelp"))}</div>
           </div>
         </Panel>
-        {canEdit && (
-          <div>
-            <Button type="submit" variant="primary" busy={change.isPending}>
-              {t("common.save")}
-            </Button>
-          </div>
-        )}
       </fieldset>
+      <div className="mt-(--card-gap)">
+        <Needs role="ADMIN">
+          <Button type="submit" variant="primary" busy={change.isPending}>
+            {t("common.save")}
+          </Button>
+        </Needs>
+      </div>
     </form>
   );
 }
@@ -127,6 +129,7 @@ export function Features() {
     <WithSettings>
       {(data) => (
         <>
+          <DryRunNote />
           <Panel title={t("settings.features.title")} flush>
             <ul className="border-t border-line">
               <Toggle

@@ -1,4 +1,5 @@
 import appearance from "./appearance.json";
+import audit from "./audit.json";
 import backup from "./backup.json";
 import browser from "./browser.json";
 import common from "./common.json";
@@ -20,4 +21,4 @@ import settings from "./settings.json";
 import shortcuts from "./shortcuts.json";
 import system from "./system.json";
 
-export default { appearance, backup, browser, common, dashboard, duplicates, entities, errors, export: exporting, integrations, learning, map, mcp, notes, onboarding, outreach, plugins, queue, settings, shortcuts, system };
+export default { appearance, audit, backup, browser, common, dashboard, duplicates, entities, errors, export: exporting, integrations, learning, map, mcp, notes, onboarding, outreach, plugins, queue, settings, shortcuts, system };

@@ -17,6 +17,8 @@ from ..db.models import (
     FeedbackEvent,
     OutreachMessage,
     PromoCampaign,
+    PromoSnapshot,
+    Query,
     Workspace,
 )
 from ..learning.metrics import NEGATIVE, POSITIVE
@@ -44,9 +46,51 @@ def _others(count, since: datetime) -> list[str]:
     return [f"- {found} places, businesses and other finds: {good} approved, {bad} rejected, {waiting} waiting"]
 
 
-def build(s: Session, workspace: Workspace, now: datetime | None = None) -> str:
+def _best_search(s: Session, workspace: Workspace, since: datetime) -> list[str]:
+    """The search whose finds were approved most often in this time."""
+    good = func.count().filter(FeedbackEvent.action.in_(POSITIVE))
+    rows = s.execute(
+        select(Query.text, good, func.count())
+        .join(FeedbackEvent, FeedbackEvent.query_id == Query.id)
+        .where(Query.workspace_id == workspace.id, FeedbackEvent.created_at >= since, FeedbackEvent.undone.is_(False),
+               FeedbackEvent.action.in_((*POSITIVE, *NEGATIVE)))
+        .group_by(Query.id)
+        .order_by(good.desc(), func.count())
+        .limit(1)
+    ).first()  # fmt: skip
+    return [f"- Best search: \u201c{rows[0]}\u201d, {rows[1]} of {rows[2]} approved"] if rows and rows[1] else []
+
+
+def _top_rule(s: Session, workspace: Workspace) -> list[str]:
+    """Of the rules ScoutOS learned itself, the one that has spared the most reviews so far."""
+    rule = s.scalar(
+        select(AIFeedbackRule)
+        .filter_by(workspace_id=workspace.id, source="learned", status="active", kind="filter")
+        .where(AIFeedbackRule.hits > 0)
+        .order_by(AIFeedbackRule.hits.desc())
+        .limit(1)
+    )
+    return [f"- Most useful learned rule: {rule.description} ({rule.hits} skipped so far)"] if rule else []
+
+
+def _links(s: Session, workspace: Workspace, since: datetime) -> list[str]:
+    """Where the link stood at the last check of each sponsored video that was looked at."""
+    last: dict[int, bool] = {}
+    for promo, present in s.execute(
+        select(PromoSnapshot.promo_id, PromoSnapshot.link_present)
+        .join(PromoCampaign)
+        .where(PromoCampaign.workspace_id == workspace.id, PromoSnapshot.taken_at >= since,
+               PromoSnapshot.link_present.is_not(None))
+        .order_by(PromoSnapshot.taken_at)
+    ):  # fmt: skip
+        last[promo] = present
+    there = sum(last.values())
+    return [f"- Promo links: {there} in place, {len(last) - there} missing"] if last else []
+
+
+def build(s: Session, workspace: Workspace, now: datetime | None = None, days: int = 7) -> str:
     now = now or utcnow()
-    since = now - timedelta(days=7)
+    since = now - timedelta(days=days)
 
     def count(model, *where) -> int:
         return s.scalar(select(func.count(model.id)).where(model.workspace_id == workspace.id, *where)) or 0
@@ -69,16 +113,19 @@ def build(s: Session, workspace: Workspace, now: datetime | None = None) -> str:
     booked = count(PromoCampaign, PromoCampaign.created_at >= since, PromoCampaign.status != "cancelled")
     precision = f" ({100 * good / (good + bad):.0f}% precision)" if good + bad else ""
     lines = [
-        f"# {workspace.name}: week to {now:%d %B %Y}",
+        f"# {workspace.name}: {'week' if days == 7 else f'{days} days'} to {now:%d %B %Y}",
         "",
         "## Scouting",
         f"- {found} creators found, {avoided} skipped by filters",
-        f"- {good} approved, {bad} rejected{precision}",
+        f"- {good + bad} reviewed: {good} approved, {bad} rejected{precision}",
         f"- {pending} waiting for review",
         *_others(count, since),
+        *_best_search(s, workspace, since),
+        *_top_rule(s, workspace),
         "",
         "## Outreach",
         f"- {sent} first emails, {replies} replies, {booked} booked",
+        *_links(s, workspace, since),
     ]
     top = s.scalars(
         select(Creator)

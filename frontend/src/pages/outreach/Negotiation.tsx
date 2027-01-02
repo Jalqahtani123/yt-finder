@@ -2,10 +2,10 @@ import { useMutation } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 import { Badge, Button, Disclosure, Field, Input, Select, Textarea } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { compact, money } from "../../lib/format";
 import { t } from "../../lib/i18n";
-import { useCan } from "../../lib/session";
 import { toast, toastError } from "../../lib/toast";
 import type { Advice, Conversation, PriceEstimate, RateRow, VideoFormat } from "../../lib/types";
 import { useChange } from "../../lib/useChange";
@@ -33,7 +33,6 @@ function PriceScale({ fair, quote, currency }: { fair: PriceEstimate; quote: num
 }
 
 function Options({ advice, creatorId, currency }: { advice: Advice; creatorId: number; currency: string }) {
-  const canEdit = useCan("REVIEWER");
   const change = useChange("outreach");
   if (advice.verdict === "unknown")
     return <p className="text-sm text-ink-secondary">{advice.reason === "currency" ? t("outreach.negotiation.currency", { currency: advice.currency, ours: currency }) : t("outreach.negotiation.noViews")}</p>;
@@ -53,11 +52,11 @@ function Options({ advice, creatorId, currency }: { advice: Advice; creatorId: n
           </div>
           <Disclosure className="mt-1.5 text-sm" label={t("outreach.conversation.message")}>
             <p className="mt-1.5 whitespace-pre-wrap text-ink-secondary">{option.message}</p>
-            {canEdit && (
+            <Needs role="REVIEWER">
               <Button size="sm" className="mt-2" busy={change.isPending} onClick={() => change.mutate(() => api.post(`/outreach/${creatorId}/messages`, { text: option.message }), { onSuccess: () => toast(t("outreach.negotiation.used")) })}>
                 {t("outreach.negotiation.use")}
               </Button>
-            )}
+            </Needs>
           </Disclosure>
         </li>
       ))}

@@ -10,6 +10,7 @@ import { DataTable } from "../components/DataTable";
 import { Empty, LoadError } from "../components/Empty";
 import { Sparkline } from "../components/Sparkline";
 import { Badge, Button, IconButton, LinkButton, PageSkeleton, Panel, Tabs } from "../components/ui";
+import { Needs } from "../components/Needs";
 import { api } from "../lib/api";
 import { useEntityType, useSavedView, useViewParams } from "../hooks/useSavedView";
 import { ago, languageName, region, shortDay, whole } from "../lib/format";
@@ -30,7 +31,7 @@ function Searches({ queries }: { queries: SearchQuery[] }) {
   const field = useRef<HTMLInputElement>(null);
   return (
     <Panel flush title={t("learning.searches.title")} hint={t("learning.searches.hint")}>
-      {canEdit && (
+      <Needs role="REVIEWER">
         <form
           className="flex max-w-lg gap-2 px-4 pb-4"
           onSubmit={(event) => {
@@ -48,7 +49,7 @@ function Searches({ queries }: { queries: SearchQuery[] }) {
             {t("learning.searches.add")}
           </Button>
         </form>
-      )}
+      </Needs>
       {queries.length ? (
         <DataTable
           label={t("learning.searches.title")}
@@ -106,7 +107,7 @@ function Searches({ queries }: { queries: SearchQuery[] }) {
           }
         />
       ) : (
-        <Empty mark="list-lines" title={t("learning.searches.empty")} action={canEdit && <Button onClick={() => field.current?.focus()}>{t("learning.searches.add")}</Button>}>{t("learning.searches.emptyHelp")}</Empty>
+        <Empty mark="list-lines" title={t("learning.searches.empty")} action={<Needs role="REVIEWER"><Button onClick={() => field.current?.focus()}>{t("learning.searches.add")}</Button></Needs>}>{t("learning.searches.emptyHelp")}</Empty>
       )}
     </Panel>
   );

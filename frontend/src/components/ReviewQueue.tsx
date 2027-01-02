@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, ListChecks, PanelRightOpen, Pin, StickyNote } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, Clock, ListChecks, PanelRightOpen, Pin, StickyNote } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useMedia, usePhone } from "../hooks/useMedia";
 import { useQueueShortcuts } from "../hooks/useQueueShortcuts";
@@ -12,11 +12,12 @@ import { useSetCurrent } from "../lib/current";
 import { openExport, useExportable } from "../lib/exporting";
 import { useFacets, useTags } from "../lib/facets";
 import { isFiltered, NO_FILTERS, toQuery } from "../lib/filters";
-import { compact, languageName } from "../lib/format";
+import { compact, languageName, whole } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { isEntity, reasonsFor, refOf, useLead, type Lead, type LeadPath } from "../lib/lead";
 import { useReview, type Action } from "../lib/review";
 import { useCan } from "../lib/session";
+import { useSnooze } from "../lib/snooze";
 import { toast } from "../lib/toast";
 import type { EntityKind } from "../lib/types";
 import { BulkBar } from "./BulkBar";
@@ -29,12 +30,15 @@ import { canDecide, LeadActions } from "./LeadActions";
 import { useLeadDrawer } from "./LeadDrawer";
 import { Rail, type RailItem } from "./Rail";
 import { RejectModal, Swipe } from "./review";
+import { SavedViews, SaveView } from "./SavedViews";
 import { PageHeader } from "./Shell";
+import { openSkipMenu } from "./SkipMenu";
+import { SplitPaneResizer, usePane } from "./SplitPaneResizer";
 import { TypeSwitch } from "./TypeSwitch";
 import { useWriter } from "./Writer";
 import { Avatar, Button, IconButton, Input, LinkButton, PageSkeleton, Select, Tabs } from "./ui";
 
-const TABS = ["pending", "approved", "rejected", "banned", "skipped", "filtered", "screened", "all"] as const;
+const TABS = ["pending", "snoozed", "approved", "rejected", "banned", "skipped", "filtered", "screened", "all"] as const;
 type Tab = (typeof TABS)[number];
 /** These hold leads in any state, so a decision does not take a lead out of them. */
 const MIXED: Tab[] = ["screened", "all"];
@@ -78,11 +82,12 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
   const [params, change] = useViewParams("queue");
   const status = TABS.find((tab) => tab === (params.get("tab") ?? params.get("status"))) ?? "pending";
   const mixed = MIXED.includes(status);
+  const asked = status === "snoozed" ? "pending" : status; // a snoozed lead still waits for a decision
   const direct = params.get(param) ?? params.get("focus");
   const sort = SORTS[path].find((id) => id === params.get("sort")) ?? "score";
   const reversed = params.get("reverse") === "true";
   const [filters, setFilters] = useFilters("queue");
-  const facets = useFacets(type, status);
+  const facets = useFacets(type, asked);
   const tags = useTags();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number>();
@@ -95,7 +100,7 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
   const key = [path, "list", type, status, sort, reversed, search, toQuery(filters)];
   const list = useQuery({
     queryKey: key,
-    queryFn: () => api.get<Listing>(`/${path}?${creators ? "" : `type=${type}&`}status=${status}&sort=${sort}&reverse=${reversed}&limit=60&search=${encodeURIComponent(search)}${toQuery(filters)}`),
+    queryFn: () => api.get<Listing>(`/${path}?${creators ? "" : `type=${type}&`}status=${asked}&snoozed=${status === "snoozed"}&sort=${sort}&reverse=${reversed}&limit=60&search=${encodeURIComponent(search)}${toQuery(filters)}`),
     placeholderData: (previous, query) => (query?.queryKey[3] === status ? previous : undefined),
   });
   const single = useLead(direct ? `${param}:${direct}` : "");
@@ -106,14 +111,15 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
   const current = direct ? single.data : items?.[index];
   const selection = useSelection((items ?? []).map((item) => item.id));
 
-  const { decide: { mutate, isPending }, undo } = useReview<Lead>(path, (lead) => {
-    if (mixed) return;
+  const leave = (lead: Lead) => {
     if (lead.id === current?.id && !direct) setSelected((items?.[index + 1] ?? items?.[index - 1])?.id);
     client.setQueryData<Listing>(key, (old) => old && { ...old, items: old.items.filter((other) => other.id !== lead.id) });
     window.scrollTo({ top: 0 });
-  });
+  };
+  const { decide: { mutate, isPending }, undo } = useReview<Lead>(path, (lead) => !mixed && leave(lead));
+  const { snooze } = useSnooze((lead) => status === "pending" && leave(lead));
   const ref = current && refOf(current);
-  useExportable({ dataset: path, query: `${creators ? "" : `type=${type}&`}status=${status}&sort=${sort}&reverse=${reversed}${search && `&search=${encodeURIComponent(search)}`}${toQuery(filters)}` });
+  useExportable({ dataset: path, query: `${creators ? "" : `type=${type}&`}status=${asked}${status === "snoozed" ? "&snoozed=true" : ""}&sort=${sort}&reverse=${reversed}${search && `&search=${encodeURIComponent(search)}`}${toQuery(filters)}` });
   useSetCurrent(ref, current?.title, type);
 
   const act = useCallback(
@@ -136,7 +142,7 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
       move: (step) => items && setSelected(items[Math.min(items.length - 1, Math.max(0, index + step))]?.id),
       approve: (strong) => (many ? bulk.approve() : act(strong ? "strong_approve" : "approve")),
       reject: () => (many ? bulk.ask("reject") : act("reject")),
-      skip: () => !many && act("skip"),
+      skip: () => !many && openSkipMenu(),
       details: () => ref && openDrawer(ref),
       write,
       mark: () => current && !direct && canReview && selection.toggle(current.id),
@@ -145,10 +151,13 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
     roomy && !direct,
   );
 
+  const pane = usePane("queue");
+  const waiting = counts?.snoozed ?? 0;
+
   const card = (lead: Lead) => {
     const actions = !many && (
       <footer className="@container sticky bottom-[calc(3.6rem+env(safe-area-inset-bottom))] flex flex-wrap items-center gap-2 border-t border-line bg-surface row md:bottom-0">
-        <LeadActions hints writer={writer} lead={lead} act={act} undo={() => undo.mutate(lead)} undoing={undo.isPending} busy={isPending} />
+        <LeadActions hints snooze={(preset) => void snooze(lead, preset)} writer={writer} lead={lead} act={act} undo={() => undo.mutate(lead)} undoing={undo.isPending} busy={isPending} />
       </footer>
     );
     const details = (
@@ -192,6 +201,10 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
             <Empty mark="filter-slit" title={t("queue.noMatches")} action={<Button onClick={() => { setSearch(""); setFilters(NO_FILTERS); }}>{t("queue.clearFilters")}</Button>}>
               {t("queue.noMatchesHelp")}
             </Empty>
+          ) : status === "pending" && waiting > 0 ? (
+            <Empty mark="clock-arc" title={t("queue.snooze.allTitle")} action={<Button variant="primary" onClick={() => show("snoozed")}>{t("queue.snooze.show")}</Button>}>
+              {t("queue.snooze.allHelp")}
+            </Empty>
           ) : status === "pending" ? (
             <Empty mark="inbox-lines" title={t("queue.empty")} action={<LinkButton variant="primary" to="/plugins">{t("queue.runFinder")}</LinkButton>}>
               {t("queue.emptyHelp")}
@@ -204,7 +217,7 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
         </div>
       );
     return (
-      <div className="grid items-start gap-(--card-gap) lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div style={pane.style} className="grid items-start gap-(--card-gap) lg:grid-cols-[var(--pane)_auto_minmax(0,1fr)] lg:gap-x-0">
         <Rail
           className={clsx((!listFirst || openOnPhone) && "max-lg:hidden")}
           items={items.map((lead) => railItem(lead, mixed))}
@@ -222,6 +235,7 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
             </IconButton>
           }
         />
+        <SplitPaneResizer className="max-lg:hidden" pane="start" label={t("queue.resize")} width={pane.width} onResize={pane.resize} onReset={pane.reset} />
         <div className={clsx("min-w-0", listFirst && !openOnPhone && "max-lg:hidden")}>
           {listFirst && (
             <Button variant="ghost" size="sm" className="mb-2 lg:hidden" icon={<ArrowLeft className="size-4 rtl:-scale-x-100" />} onClick={() => setMobileOpen(false)}>
@@ -289,10 +303,18 @@ export function ReviewQueue({ type }: { type: EntityKind }) {
         <>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <TypeSwitch page="queue" />
-            <DuplicatePill query={`kind=${param}`} type={type} />
+            <span className="flex flex-wrap items-center gap-2">
+              {status === "pending" && waiting > 0 && (
+                <button type="button" className="press inline-flex min-h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-sm text-ink-secondary hover:border-line-strong hover:text-ink max-md:min-h-11 max-md:px-3.5" onClick={() => show("snoozed")}>
+                  <Clock className="size-3.5" aria-hidden /> {t("queue.tabs.snoozed")} <span className="tnum">{whole(waiting)}</span>
+                </button>
+              )}
+              <DuplicatePill query={`kind=${param}`} type={type} />
+            </span>
           </div>
-          <Tabs label={t("queue.tabs.label")} value={status} onChange={show} items={TABS.map((id) => ({ id, label: t(`queue.tabs.${id}`), count: numbers[id] }))} />
-          <FilterChipsBar className="my-3" value={filters} onChange={setFilters} facets={facets} tags={tags} total={list.data?.total} before={field} sort={{ value: sort, options: sorts, onChange: setSort }} />
+          <SavedViews />
+          <Tabs label={t("queue.tabs.label")} value={status} onChange={show} items={TABS.filter((id) => id !== "snoozed" || status === id).map((id) => ({ id, label: t(`queue.tabs.${id}`), count: numbers[id] }))} />
+          <FilterChipsBar className="my-3" value={filters} onChange={setFilters} facets={facets} tags={tags} total={list.data?.total} before={field} after={<SaveView />} sort={{ value: sort, options: sorts, onChange: setSort }} />
         </>
       )}
       {body()}

@@ -3,26 +3,28 @@ import clsx from "clsx";
 import { CircleAlert, CircleCheck, Dot, Pause, Play, RotateCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, Navigate } from "react-router";
-import { ChartPanel, DailyBars, Meter, PercentLine, RankedBars } from "../components/charts";
+import { ChartPanel, DailyBars, PercentLine, RankedBars } from "../components/charts";
+import { DigestButtons } from "../components/Digest";
 import { Discover } from "../components/Discover";
 import { PipelinePulseStrip } from "../components/PipelinePulseStrip";
+import { QuotaStrip } from "../components/QuotaStrip";
 import { PageHeader } from "../components/Shell";
 import { Sparkline } from "../components/Sparkline";
+import { Trouble } from "../components/Trouble";
 import { TypeSwitch } from "../components/TypeSwitch";
 import { Empty, LoadError } from "../components/Empty";
 import { Button, LinkButton, PageSkeleton, Panel, Segmented } from "../components/ui";
+import { Needs } from "../components/Needs";
 import { api } from "../lib/api";
 import { useEntityType, useSavedView, useViewParams } from "../hooks/useSavedView";
 import { humanize } from "../lib/entities";
 import { ago, clock, languageName, region, shortDay, whole } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
-import { useCan } from "../lib/session";
 import { toastError } from "../lib/toast";
 import type { Activity, Dashboard as Data, EngineStatus } from "../lib/types";
 
 function EngineBar({ engine }: { engine: EngineStatus }) {
   const client = useQueryClient();
-  const allowed = useCan("REVIEWER");
   const act = useMutation({
     mutationFn: (action: string) => api.post(`/engine/${action}`),
     onError: toastError,
@@ -41,7 +43,7 @@ function EngineBar({ engine }: { engine: EngineStatus }) {
         <span className="font-medium">{t(`dashboard.engine.${state}`)}</span>
         <span className="ms-2 text-sm text-ink-secondary">{help}</span>
       </div>
-      {allowed && (
+      <Needs role="REVIEWER">
         <div className="flex gap-2">
           <Button size="sm" disabled={engine.cycling || act.isPending} icon={<RotateCw className="size-3.5" />} onClick={() => act.mutate("run-once")}>
             {t("dashboard.engine.once")}
@@ -56,7 +58,7 @@ function EngineBar({ engine }: { engine: EngineStatus }) {
             </Button>
           )}
         </div>
-      )}
+      </Needs>
     </div>
   );
 }
@@ -105,6 +107,7 @@ function Ticker({ items }: { items: Activity[] }) {
   );
 }
 
+const used = ({ used: count, limit }: { used: number; limit: number }) => t("dashboard.quota.of", { used: whole(count), limit: whole(limit) });
 const nameOf = (key: string, format: (code: string) => string) =>
   key === "unknown" ? t("common.unknown") : key === "other" ? t("common.other") : format(key) || key;
 
@@ -137,6 +140,16 @@ export default function Dashboard() {
       />
       <TypeSwitch page="dashboard" />
       <div className="grid gap-(--card-gap)">
+        {creators && data.youtube_problem && (
+          <Trouble kind="refused">
+            <LinkButton size="sm" to="/integrations?open=youtube">{t("errors.trouble.refused.action")}</LinkButton>
+          </Trouble>
+        )}
+        {creators && (quota.search.exhausted || quota.general.exhausted) && (
+          <Trouble kind={quota.search.exhausted ? "quota" : "units"} name={used(quota.search.exhausted ? quota.search : quota.general)} until={quota.resets_at}>
+            <LinkButton size="sm" to="/queue">{t("errors.trouble.quota.action")}</LinkButton>
+          </Trouble>
+        )}
         <PipelinePulseStrip counts={data.pipeline} type={type} />
         <Discover />
         <section className="overflow-hidden rounded-lg border border-line bg-surface">
@@ -153,10 +166,7 @@ export default function Dashboard() {
               trend={trends.flatMap((row) => (row.precision === null ? [] : [row.precision]))}
               note={t("dashboard.kpi.ofReviewed", { count: whole(kpis.approved + kpis.punished) })}
             />
-            {creators && <div className="grid content-center gap-2 bg-surface row max-xl:col-span-full max-sm:col-span-1 max-sm:col-start-2 sm:max-xl:col-span-1" title={t("dashboard.quota.resets", { when: ago(quota.resets_at) })}>
-              <Meter label={t("dashboard.quota.search")} {...quota.search} alert={quota.search.exhausted} />
-              <Meter label={t("dashboard.quota.general")} {...quota.general} alert={quota.general.exhausted} />
-            </div>}
+            {creators && <div className="grid content-center gap-2 bg-surface row max-xl:col-span-full max-sm:col-span-1 max-sm:col-start-2 sm:max-xl:col-span-1"><QuotaStrip quota={quota} /></div>}
           </div>
         </section>
         {data.ai.provider === "none" && !data.ai.demo && (
@@ -169,13 +179,16 @@ export default function Dashboard() {
         )}
         <div className="grid gap-(--card-gap) lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <div className="grid content-start gap-(--card-gap)">
-            <Segmented
-              className="justify-self-end"
-              label={t("dashboard.charts.range")}
-              value={String(days)}
-              onChange={(next) => change((address) => (next === "30" ? address.delete("days") : address.set("days", next)))}
-              items={["7", "30"].map((count) => ({ id: count, label: t("dashboard.charts.days", { count }) }))}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <DigestButtons days={days} />
+              <Segmented
+                className="ms-auto"
+                label={t("dashboard.charts.range")}
+                value={String(days)}
+                onChange={(next) => change((address) => (next === "30" ? address.delete("days") : address.set("days", next)))}
+                items={["7", "30"].map((count) => ({ id: count, label: t("dashboard.charts.days", { count }) }))}
+              />
+            </div>
             <ChartPanel
               title={t("dashboard.charts.precision")}
               hint={t(creators ? "dashboard.charts.precisionHint" : "dashboard.charts.precisionHintAny")}

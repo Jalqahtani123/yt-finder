@@ -28,7 +28,7 @@ export function PipelinePulseStrip({ counts, type }: { counts: Record<PipelineSt
           <Fragment key={id}>
             {index > 0 && (
               <span aria-hidden className="relative z-10 w-px shrink-0 bg-line">
-                <ChevronRight className="absolute top-1/2 left-1/2 size-4 -translate-1/2 rounded-full bg-surface text-ink-muted rtl:-scale-x-100" />
+                <ChevronRight className="absolute -start-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-surface text-ink-muted rtl:-scale-x-100" />
               </span>
             )}
             <button type="button" onClick={() => open(to)} className="group min-w-36 flex-1 snap-start px-(--card-p) py-3 text-start hover:bg-sunken focus-visible:-outline-offset-2">

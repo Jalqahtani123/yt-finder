@@ -12,6 +12,8 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
+import { useLocked } from "../lib/locked";
+import { toast } from "../lib/toast";
 import { Link } from "react-router";
 import { useFade } from "../hooks/useFade";
 import { t } from "../lib/i18n";
@@ -31,7 +33,7 @@ type Size = "sm" | "md";
 /** The look of a button, for links that act like one. */
 export const buttonClass = (variant: Variant = "secondary", size: Size = "md", className?: string) =>
   clsx(
-    "press inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap disabled:opacity-50 aria-disabled:opacity-50",
+    "press inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
     size === "sm" ? "h-(--control-h) px-3 text-sm md:h-[calc(var(--control-h)-4px)] md:px-2.5" : "h-(--control-h) px-3.5 text-base",
     BUTTON[variant],
     className,
@@ -44,9 +46,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: ReactNode;
 }
 
+/** A control that a role is missing for stays in reach, so that it can say why it does nothing. */
+function useLock(): ButtonHTMLAttributes<HTMLButtonElement> {
+  const locked = useLocked();
+  return locked ? { type: "button", disabled: false, title: locked, "aria-disabled": true, onClick: () => toast(locked, "info") } : {};
+}
+
 export function Button({ variant, size, busy, icon, children, className, ...rest }: ButtonProps) {
   return (
-    <button type="button" {...rest} disabled={rest.disabled || busy} className={buttonClass(variant, size, className)}>
+    <button type="button" {...rest} disabled={rest.disabled || busy} {...useLock()} className={buttonClass(variant, size, className)}>
       {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : icon}
       {children}
     </button>
@@ -67,8 +75,9 @@ export function IconButton({ label, small, children, className, ...rest }: Butto
       aria-label={label}
       title={label}
       {...rest}
+      {...useLock()}
       className={clsx(
-        "press inline-flex shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-sunken hover:text-ink disabled:opacity-50",
+        "press inline-flex shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-sunken hover:text-ink disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
         small ? "hit size-8 md:size-7" : "size-(--control-h)",
         className,
       )}
@@ -87,9 +96,11 @@ const BADGE: Record<Tone, string> = {
   info: "bg-info-soft text-info",
 };
 
+export const badgeClass = (tone: Tone = "neutral") => clsx("inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", BADGE[tone]);
+
 export function Badge({ tone = "neutral", icon, title, children }: { tone?: Tone; icon?: ReactNode; title?: string; children: ReactNode }) {
   return (
-    <span title={title} className={clsx("inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", BADGE[tone])}>
+    <span title={title} className={badgeClass(tone)}>
       {icon}
       <span className="truncate">{children}</span>
     </span>
@@ -151,13 +162,13 @@ export function Field({
 }
 
 export const Input = ({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...rest} className={clsx("control", className)} />
+  <input {...rest} disabled={!!useLocked() || rest.disabled} className={clsx("control", className)} />
 );
 export const Textarea = ({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
-  <textarea rows={4} {...rest} className={clsx("control scroll-slim", className)} />
+  <textarea rows={4} {...rest} disabled={!!useLocked() || rest.disabled} className={clsx("control scroll-slim", className)} />
 );
 export const Select = ({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) => (
-  <select {...rest} className={clsx("control pe-8", className)} />
+  <select {...rest} disabled={!!useLocked() || rest.disabled} className={clsx("control pe-8", className)} />
 );
 
 export function Switch({
@@ -171,6 +182,7 @@ export function Switch({
   label: string;
   disabled?: boolean;
 }) {
+  const locked = useLocked();
   return (
     <button
       type="button"
@@ -178,8 +190,9 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={clsx("hit h-5 w-9 shrink-0 rounded-full border transition-colors disabled:opacity-50", checked ? "border-accent bg-accent" : "border-line-strong bg-sunken")}
+      {...useLock()}
+      onClick={() => (locked ? toast(locked, "info") : onChange(!checked))}
+      className={clsx("hit h-5 w-9 shrink-0 rounded-full border transition-colors disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50", checked ? "border-accent bg-accent" : "border-line-strong bg-sunken")}
     >
       <span
         className={clsx(

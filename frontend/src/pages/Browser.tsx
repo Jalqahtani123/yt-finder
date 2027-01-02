@@ -4,9 +4,14 @@ import { ArrowRight, Ban, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, E
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AiCursor, AskBox, Highlight, usePointing, VIEW, YourCursor, type Spot } from "../components/CoBrowse";
+import { DryRunNote } from "../components/DryRunNote";
+import { Needs } from "../components/Needs";
 import { PageHeader } from "../components/Shell";
+import { SplitPaneResizer, usePane } from "../components/SplitPaneResizer";
+import { Trouble } from "../components/Trouble";
 import { Empty, LoadError } from "../components/Empty";
 import { Badge, Button, Disclosure, IconButton, Input, PageSkeleton, Panel, Skeleton } from "../components/ui";
+import { useMedia } from "../hooks/useMedia";
 import { api } from "../lib/api";
 import { typeName } from "../lib/entities";
 import { ago, clock } from "../lib/format";
@@ -175,30 +180,35 @@ function Findings({ findings }: { findings: BrowserSummary["findings"] }) {
 const subjectOf = (session: Pick<BrowserSummary, "creator" | "entity">) =>
   session.creator ? { title: session.creator.title, to: `/queue?creator=${session.creator.id}` } : session.entity ? { title: session.entity.title, to: `/queue?type=${session.entity.entity_type}&entity=${session.entity.id}` } : null;
 
-const Split = ({ main, side, subject }: { main: ReactNode; side: ReactNode; subject: ReturnType<typeof subjectOf> }) => (
-  <div className="grid gap-(--card-gap) grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">{main}</div>
-    <div className="relative">
-      <Panel
-        flush
-        title={t("browser.log")}
-        actions={
-          subject && (
-            <Link to={subject.to} className="max-w-36 truncate text-sm text-accent hover:underline">
-              {subject.title}
-            </Link>
-          )
-        }
-        className="[&>div]:flex [&>div]:flex-col lg:absolute lg:inset-0 lg:flex lg:flex-col lg:[&>div]:min-h-0 lg:[&>div]:flex-1">
-        {side}
-      </Panel>
+function Split({ main, side, subject }: { main: ReactNode; side: ReactNode; subject: ReturnType<typeof subjectOf> }) {
+  const pane = usePane("browser");
+  return (
+    <div style={pane.style} className="grid gap-(--card-gap) grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto_var(--pane)] lg:gap-x-0">
+      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">{main}</div>
+      <SplitPaneResizer className="max-lg:hidden" pane="end" label={t("browser.resize")} width={pane.width} onResize={pane.resize} onReset={pane.reset} />
+      <div className="relative">
+        <Panel
+          flush
+          title={t("browser.log")}
+          actions={
+            subject && (
+              <Link to={subject.to} className="tap inline-flex max-w-36 text-sm text-accent hover:underline">
+                <span className="truncate">{subject.title}</span>
+              </Link>
+            )
+          }
+          className="[&>div]:flex [&>div]:flex-col lg:absolute lg:inset-0 lg:flex lg:flex-col lg:[&>div]:min-h-0 lg:[&>div]:flex-1">
+          {side}
+        </Panel>
+      </div>
     </div>
-  </div>
-);
+  );
+}
 
 function Live({ session }: { session: BrowserSummary }) {
   const client = useQueryClient();
   const allowed = useCan("REVIEWER");
+  const roomy = useMedia("(min-width: 64rem)");
   const refresh = useCallback(() => void client.invalidateQueries({ queryKey: ["browser"] }), [client]);
   const { state, frame, cursor, send } = useLiveBrowser(session.id, refresh);
   const [text, setText] = useState("");
@@ -218,6 +228,12 @@ function Live({ session }: { session: BrowserSummary }) {
     <Button size="sm" variant={variant} icon={icon} disabled={control.isPending} onClick={() => control.mutate(action)}>
       {label}
     </Button>
+  );
+  // On a phone it is right under the page, where the tap was.
+  const ask = (
+    <Needs role="REVIEWER">
+      <AskBox sessionId={session.id} pointing={pointing} blocked={!askable} framed={!roomy} />
+    </Needs>
   );
   return (
     <Split
@@ -240,7 +256,8 @@ function Live({ session }: { session: BrowserSummary }) {
               {t("browser.connecting")}
             </span>
           </Frame>
-          {allowed && (
+          {!roomy && ask}
+          <Needs role="REVIEWER">
             <div className="flex flex-wrap items-center gap-2">
               {status === "running" && button("pause", t("browser.pause"), <Pause className="size-4" />)}
               {status === "paused" && button("resume", t("browser.resume"), <Play className="size-4" />, "primary")}
@@ -265,7 +282,7 @@ function Live({ session }: { session: BrowserSummary }) {
                 </form>
               )}
             </div>
-          )}
+          </Needs>
           {hands && <p className="text-sm text-ink-secondary">{t(status === "needs_human" ? "browser.captchaHint" : "browser.humanHint")}</p>}
           {askable && <p className="text-sm text-ink-secondary">{t("browser.pointHint")}</p>}
         </>
@@ -276,7 +293,7 @@ function Live({ session }: { session: BrowserSummary }) {
           <div className="border-t border-line">
             <Findings findings={state?.findings ?? {}} />
           </div>
-          {allowed && <AskBox sessionId={session.id} pointing={pointing} blocked={!askable} />}
+          {roomy && ask}
         </>
       }
     />
@@ -290,7 +307,6 @@ interface Target {
 }
 
 function Replay({ id, onAgain }: { id: number; onAgain: (target: Target) => void }) {
-  const allowed = useCan("REVIEWER");
   const { data, error, refetch } = useQuery({ queryKey: ["browser", "session", id], queryFn: () => api.get<BrowserDetail>(`/browser/sessions/${id}`) });
   const [picked, setStep] = useState<number>();
   const [playing, setPlaying] = useState(false);
@@ -315,8 +331,9 @@ function Replay({ id, onAgain }: { id: number; onAgain: (target: Target) => void
       subject={subjectOf(data)}
       main={
         <>
+          {data.problem === "no_browser" && <Trouble kind="noBrowser" />}
           <Frame url={current?.url ?? data.current_url} image={image} box={current?.box} status={<StatusBadge status={data.status} />}>
-            <span className="absolute inset-0 grid place-items-center px-6 text-center text-ink-secondary">{data.error || t("browser.noShot")}</span>
+            <span className="absolute inset-0 grid place-items-center px-6 text-center text-ink-secondary">{(!data.problem && data.error) || t("browser.noShot")}</span>
           </Frame>
           <div className="flex flex-wrap items-center gap-2">
             <IconButton
@@ -337,10 +354,12 @@ function Replay({ id, onAgain }: { id: number; onAgain: (target: Target) => void
               <ChevronRight className="size-4" />
             </IconButton>
             <span className="text-sm text-ink-secondary tnum">{t("browser.step", { n: Math.min(step, total), total })}</span>
-            {allowed && (data.creator || data.entity) && (
-              <Button size="sm" onClick={() => onAgain(data.creator ? { creator_id: data.creator.id } : { entity_id: data.entity!.id })}>
-                {t("browser.again")}
-              </Button>
+            {(data.creator || data.entity) && (
+              <Needs role="REVIEWER">
+                <Button size="sm" onClick={() => onAgain(data.creator ? { creator_id: data.creator.id } : { entity_id: data.entity!.id })}>
+                  {t("browser.again")}
+                </Button>
+              </Needs>
             )}
           </div>
         </>
@@ -434,7 +453,12 @@ export default function Browser() {
     <>
       <PageHeader title={t("browser.title")} lead={t("browser.lead")} />
       {!data.enabled && <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">{t("browser.disabled")}</p>}
-      {allowed && data.enabled && <StartForm key={creatorId ?? entityId} initial={initial} busy={start.isPending} onStart={(body) => start.mutate(body)} />}
+      <DryRunNote className="mb-4" />
+      {data.enabled && (
+        <Needs role="REVIEWER">
+          <StartForm key={creatorId ?? entityId} initial={initial} busy={start.isPending} onStart={(body) => start.mutate(body)} />
+        </Needs>
+      )}
       {session ? (
         FINISHED.includes(session.status) ? (
           <Replay key={session.id} id={session.id} onAgain={(target) => start.mutate({ ...target, force: true })} />

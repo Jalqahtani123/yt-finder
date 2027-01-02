@@ -211,6 +211,7 @@ def edit_rule(rule_id: int, body: RulePatch, c: Reviewer) -> dict[str, Any]:
     if rule.kind == "penalty":
         raise HTTPException(422, "Penalties follow the review. Undo it in the queue instead.")
     wanted = (body.field, body.operator, body.pattern)
+    before = {"status": rule.status, "description": rule.description}
     if rule.kind == "filter" and any(value is not None for value in wanted):
         now = (rule.field, rule.operator, rule.pattern)
         field, operator, pattern = (new if new is not None else old for new, old in zip(wanted, now, strict=True))
@@ -229,7 +230,9 @@ def edit_rule(rule_id: int, body: RulePatch, c: Reviewer) -> dict[str, Any]:
         rule.description = body.description.strip()
     if body.status:
         rule.status = body.status
-    c.audit("rule.update", "rule", rule.id, **body.model_dump(exclude_none=True))
+    after = {"status": rule.status, "description": rule.description}
+    was = {k: v for k, v in before.items() if v != after[k]}
+    c.audit("rule.update", "rule", rule.id, **body.model_dump(exclude_none=True) | after | {"was": was})
     emit(c.db, c.ws, "rules", {})
     c.db.commit()
     return rule_out(rule)
@@ -315,8 +318,8 @@ def add_query(body: QueryIn, c: Reviewer) -> dict[str, Any]:
 @router.patch("/queries/{query_id}")
 def edit_query(query_id: int, body: QueryPatch, c: Reviewer) -> dict[str, Any]:
     query = c.get(Query, query_id)
-    query.status = body.status
-    c.audit("query.update", "query", query.id, status=body.status)
+    before, query.status = query.status, body.status
+    c.audit("query.update", "query", query.id, text=query.text, status=body.status, was={"status": before})
     c.db.commit()
     return query_out(query)
 

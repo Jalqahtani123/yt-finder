@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, Globe, LoaderCircle, Mail, MessageCircle, Phone, Send, SkipForward, Undo2, X } from "lucide-react";
+import { Check, Globe, LoaderCircle, Mail, MessageCircle, Phone, Send, Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Handle, usePull } from "../../components/BottomSheet";
 import { LoadError } from "../../components/Empty";
@@ -7,13 +7,15 @@ import { FieldValue, KindTile, placeLine, present } from "../../components/Entit
 import { canDecide } from "../../components/LeadActions";
 import { lookOf } from "../../components/MapCanvas";
 import { Badge, Bar, Button, IconButton, Kbd, Skeleton } from "../../components/ui";
+import { SKIP_MENU, SkipMenu } from "../../components/SkipMenu";
 import { useWriter } from "../../components/Writer";
+import { Needs } from "../../components/Needs";
 import { useFields } from "../../lib/entities";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import type { Action } from "../../lib/review";
 import { scoreTone, TONE_TEXT } from "../../lib/score";
-import { useCan } from "../../lib/session";
+import { useSnooze } from "../../lib/snooze";
 import type { Entity, EntityField, MapPin } from "../../lib/types";
 
 const PIN_TONE = { pending: "warning", shortlisted: "info", approved: "positive", contacted: "accent", rejected: "danger", scanning: "info" } as const;
@@ -62,7 +64,7 @@ function Contacts({ entity }: { entity: Entity }) {
 
 /** What a pin is, and the quick decision. Everything else is one click further, in the details. */
 export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetails, onClose }: { pin: MapPin; entity?: Entity; error: unknown; retry: () => void; act: (action: Action) => void; undo: () => void; busy: boolean; onDetails: () => void; onClose: () => void }) {
-  const canReview = useCan("REVIEWER");
+  const { snooze } = useSnooze();
   const writer = useWriter();
   const pull = usePull(onClose);
   const look = lookOf(pin);
@@ -117,16 +119,14 @@ export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetai
           ) : (
             <Skeleton className="h-16" />
           )}
-          {canReview && entity && (
+          {entity && <Needs role="REVIEWER">
             <div className="flex gap-2">
               {canDecide(entity) ? (
                 <>
                   <Button variant="positive" className="flex-1" icon={<Check className="size-4" />} disabled={busy} onClick={() => act("approve")}>
                     {t("queue.approve")} <Kbd className="max-lg:hidden">A</Kbd>
                   </Button>
-                  <Button className="flex-1" icon={<SkipForward className="size-4" />} disabled={busy} onClick={() => act("skip")}>
-                    {t("queue.skip")} <Kbd className="max-lg:hidden">S</Kbd>
-                  </Button>
+                  <SkipMenu grow hint id={SKIP_MENU} busy={busy} onSnooze={(preset) => void snooze(entity, preset).then((done) => done && onClose())} onSkip={() => act("skip")} />
                 </>
               ) : (
                 <>
@@ -141,7 +141,7 @@ export function PinPreview({ pin, entity, error, retry, act, undo, busy, onDetai
                 </>
               )}
             </div>
-          )}
+          </Needs>}
         </>
       )}
       {writer.dialog}

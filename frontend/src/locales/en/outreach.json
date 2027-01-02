@@ -12,7 +12,6 @@
   "turnOn": "Open Features",
   "noAccount": "Connect an email account to send approved pitches.",
   "connect": "Connect email",
-  "rehearsal": "Rehearsal: approved emails are marked as simulated and never leave this server.",
   "search": "Filter by name or handle",
   "board": "Board",
   "table": "Table",
@@ -101,6 +100,7 @@
     "recheck": "Re-check now", "rechecked": "Checked just now", "planned": "Planned checks after going live", "views": "Views so far", "numbers": "{views} views, {likes} likes, {comments} comments"
   },
   "brief": {
+    "print": "Print",
     "title": "Brief for {name}", "copyLink": "Copy link", "linkHelp": "Anyone with this link can read the brief. No account needed.", "newHooks": "New hooks",
     "pdf": "PDF", "markdown": "Markdown", "about": "About {product}", "glance": "At a glance", "format": "Format", "live": "Goes live", "fee": "Agreed fee", "code": "Your code", "tba": "To be agreed",
     "yourTime": "{time} your time ({zone})", "snippet": "Put this in the first lines of the description", "hooks": "Three ways to open", "notes": "Notes", "before": "Before you publish",

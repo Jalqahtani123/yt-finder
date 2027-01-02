@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { DataTable } from "../../components/DataTable";
 import { Empty, LoadError } from "../../components/Empty";
 import { Button, IconButton, Input, LinkButton, PageSkeleton, Panel, Select } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -15,7 +16,6 @@ import { useChange } from "../../lib/useChange";
 const KINDS = ["handle", "email", "discord", "domain"] as const;
 
 export function Blacklist() {
-  const canAdd = useCan("REVIEWER");
   const canDelete = useCan("ADMIN");
   const change = useChange("fraud");
   const undoable = useUndoable("fraud");
@@ -30,7 +30,7 @@ export function Blacklist() {
   };
   return (
     <Panel flush title={t("settings.blacklist.title")} hint={t("settings.blacklist.hint")}>
-      {canAdd && (
+      <Needs role="REVIEWER">
         <form onSubmit={add} className="flex flex-wrap gap-2 border-t border-line row">
           <Select aria-label={t("settings.blacklist.kind")} className="max-w-36" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             {KINDS.map((item) => (
@@ -44,7 +44,7 @@ export function Blacklist() {
             {t("common.add")}
           </Button>
         </form>
-      )}
+      </Needs>
       {data.length ? (
         <DataTable
           label={t("settings.blacklist.title")}

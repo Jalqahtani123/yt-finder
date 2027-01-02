@@ -4,6 +4,10 @@ import type { LatLngBounds, Map as LeafletMap } from "leaflet";
 import { Crosshair, List, LoaderCircle, PanelLeftOpen } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { BusyRun, isBusy } from "../components/BusyRun";
+import { canDecide } from "../components/LeadActions";
+import { openSkipMenu } from "../components/SkipMenu";
+import { SplitPaneResizer, usePane } from "../components/SplitPaneResizer";
 import { Empty, LoadError } from "../components/Empty";
 import { FilterChipsBar } from "../components/FilterChipsBar";
 import { useLeadDrawer } from "../components/LeadDrawer";
@@ -11,6 +15,7 @@ import { lookOf, MapCanvas, type Area, type PinLook } from "../components/MapCan
 import { MapControls } from "../components/MapControls";
 import { RejectModal } from "../components/review";
 import { Button, IconButton, Input, PageSkeleton, Select } from "../components/ui";
+import { Needs } from "../components/Needs";
 import { useKeys } from "../hooks/useKeys";
 import { useMedia } from "../hooks/useMedia";
 import { useFilters } from "../hooks/useSavedView";
@@ -90,6 +95,7 @@ export default function WorldMap() {
   const [bounds, setBounds] = useState<LatLngBounds | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [drawer, openDrawer] = useLeadDrawer();
+  const pane = usePane("map");
   const plugins = usePlugins().data;
   const types = useEntityTypes().data ?? [];
   const runs = useRuns().data;
@@ -142,7 +148,8 @@ export default function WorldMap() {
     const key = event.key.toLowerCase();
     if (key === "escape") close();
     else if (key === "d" && entity) openDrawer(entity.ref);
-    else if (entity && canReview && ["pending", "skipped", "filtered"].includes(entity.status) && ["a", "s", "r"].includes(key)) act(key === "a" ? "approve" : key === "s" ? "skip" : "reject");
+    else if (entity && canReview && canDecide(entity) && ["a", "r"].includes(key)) act(key === "a" ? "approve" : "reject");
+    else if (entity && canReview && key === "s") openSkipMenu();
     else return false;
     return true;
   });
@@ -185,6 +192,8 @@ export default function WorldMap() {
 
   if (error && !data) return <LoadError error={error} retry={() => void refetch()} />;
   if (!data || !plugins) return <PageSkeleton />;
+  const latest = runs?.find((run) => run.area);
+  const busy = !current && isBusy(latest);
   const open = listed ?? wide;
   const list = open && (wide || (!area && !current)) && (
     <PinList
@@ -218,11 +227,11 @@ export default function WorldMap() {
           </Select>
         )}
         <Input type="search" className="w-44 max-sm:min-w-0 max-sm:flex-1" value={search} placeholder={t("map.search")} aria-label={t("map.search")} onChange={(event) => setSearch(event.target.value)} />
-        {canReview && (
+        <Needs role="REVIEWER">
           <Button variant={area ? "secondary" : "primary"} className="lg:order-last lg:ms-auto" aria-pressed={!!area} title={t("map.searchView")} icon={<Crosshair className="size-4" />} onClick={() => (area ? setArea(null) : searchView())}>
             {t("map.searchHere")}
           </Button>
-        )}
+        </Needs>
         <div role="group" aria-label={t("map.status.label")} className="scroll-slim flex gap-1 overflow-x-auto max-sm:w-full max-sm:gap-1.5">
           {LEGEND.map((tone) => (
             <button
@@ -243,8 +252,9 @@ export default function WorldMap() {
           )}
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div style={pane.style} className={clsx("flex min-h-0 flex-1", !(wide && list) && "gap-3")}>
         {wide && list}
+        {wide && list && <SplitPaneResizer pane="start" label={t("map.resize")} width={pane.width} onResize={pane.resize} onReset={pane.reset} />}
         <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-line">
           <MapCanvas pins={pins} fresh={fresh} selected={current?.ref} lit={lit} onHover={setHovered} onSelect={pick} picking={!!area} area={area} onArea={place} scanning={scanning} tiles={tiles} focus={focus} start={focusId ? null : left.at} onReady={ready} />
           {view && <MapControls map={view} className={current && !wide ? "max-md:top-8 max-md:bottom-auto bottom-3" : "bottom-3"} />}
@@ -260,14 +270,15 @@ export default function WorldMap() {
           {!items.length && !checking.size && !area && (
             <div className="absolute inset-0 z-[900] grid place-items-center p-(--card-p)">
               <div className="rounded-lg bg-elevated shadow-overlay">
-                <Empty mark={search ? "filter-slit" : "viewport-frame"} title={t(search ? "queue.noMatches" : "map.empty")} action={canReview && !search && <Button variant="primary" onClick={searchView}>{t("map.searchHere")}</Button>}>
+                <Empty mark={search ? "filter-slit" : "viewport-frame"} title={t(search ? "queue.noMatches" : "map.empty")} action={!search && <Needs role="REVIEWER"><Button variant="primary" onClick={searchView}>{t("map.searchHere")}</Button></Needs>}>
                   {search ? t("queue.noMatchesHelp") : t("map.emptyHelp")}
                 </Empty>
               </div>
             </div>
           )}
-          {active.length > 0 && !area && (
+          {(active.length > 0 || busy) && !area && (
             <div className="absolute start-3 top-3 z-[1000] grid max-w-[calc(100%-1.5rem)] gap-2 max-lg:top-8">
+              {busy && latest && <BusyRun run={latest} name={plugins.items.find((item) => item.id === latest.plugin_id)?.name} />}
               {active.map((run) => (
                 <p key={run.id} role="status" className="flex items-center gap-2 truncate rounded-md bg-elevated px-3 py-1.5 text-sm shadow-overlay">
                   <LoaderCircle className="size-3.5 shrink-0 animate-spin text-accent" aria-hidden /> <span className="truncate">{run.message || t("map.running", { radius: distance(run.area!.radius_m) })}</span>

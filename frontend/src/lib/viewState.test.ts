@@ -19,7 +19,7 @@ test("each wrong value becomes the usual one and the right ones stay", () => {
   });
   expect(view.queue).toMatchObject({ type: "creator", tab: "pending", sort: "newest", reversed: false, width: 272 });
   expect(view.queue.filters).toEqual({ score: 75, contact: "", notes: "", tags: ["a"], picks: { platform: ["youtube"] } });
-  expect(view.map).toEqual({ at: null, list: null, hidden: ["pending"], radius: 1500 });
+  expect(view.map).toEqual({ at: null, list: null, hidden: ["pending"], radius: 1500, width: 320 });
   expect(view.dashboard.days).toBe(30);
   expect(clean({ map: { at: { lat: 38.7, lng: -9.1, zoom: 12 } } }).map.at).toEqual({ lat: 38.7, lng: -9.1, zoom: 12 });
 });
@@ -63,4 +63,10 @@ test("a reset keeps the theme, the density and everything else", () => {
   vi.advanceTimersByTime(1000);
   expect(viewOf(1)).toEqual(USUAL);
   expect(Object.keys(localStorage).sort()).toEqual(["other", "scoutos.density", "scoutos.sidebar.collapsed", "scoutos.theme"]);
+});
+
+test("keeps the width of each split pane within what is usable", () => {
+  const widths = (width: unknown) => [clean({ queue: { width }, map: { width }, browser: { width } })].flatMap((view) => [view.queue.width, view.map.width, view.browser.width]);
+  expect(widths(400)).toEqual([400, 400, 400]);
+  for (const wrong of [100, 5000, "400", NaN, null]) expect(widths(wrong)).toEqual([272, 320, 320]);
 });

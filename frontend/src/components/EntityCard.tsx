@@ -7,6 +7,7 @@ import { t } from "../lib/i18n";
 import { entityBreakdown, entityDebate } from "../lib/score";
 import type { Entity, EntityField, EntityKind } from "../lib/types";
 import { DuplicateBanner } from "./DuplicateBanner";
+import { TagBadges } from "./LeadTags";
 import { Takeaway } from "./LeadNotesPanel";
 import { AuditorDebateCard } from "./AuditorDebateCard";
 import { CopyLine } from "./CreatorCard";
@@ -121,6 +122,7 @@ export function EntityCard({ entity, actions, details }: { entity: Entity; actio
             {badges.map((field) => (
               <Badge key={field.key}>{humanize(String(entity.attributes[field.key]))}</Badge>
             ))}
+            <TagBadges tags={entity.tags} />
           </div>
         </div>
         {details}

@@ -216,6 +216,7 @@ def update_user(user_id: int, body: UserPatch, db: Db, admin: AdminUser) -> dict
     others = db.scalar(select(func.count(User.id)).where(User.role == Role.ADMIN, User.is_active, User.id != user.id))
     if loses_admin and not others:
         raise HTTPException(409, "Keep at least one active admin")
+    before = {"role": user.role, "is_active": user.is_active}
     if body.role:
         user.role = body.role
     if body.is_active is not None:
@@ -223,6 +224,7 @@ def update_user(user_id: int, body: UserPatch, db: Db, admin: AdminUser) -> dict
     if body.password:
         user.password_hash = hash_password(body.password)
     user.session_version += 1
-    audit(db, admin, "user.update", "user", user.id, **body.model_dump(exclude={"password"}, exclude_none=True))
+    audit(db, admin, "user.update", "user", user.id, name=user.username, password_changed=bool(body.password),
+          role=user.role, is_active=user.is_active, was={k: v for k, v in before.items() if v != getattr(user, k)})  # fmt: skip
     db.commit()
     return user_out(user)

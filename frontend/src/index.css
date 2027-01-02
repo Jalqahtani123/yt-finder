@@ -2,6 +2,7 @@
 @import "@fontsource-variable/geist/index.css";
 @import "@fontsource-variable/geist-mono/index.css";
 @import "./styles/tokens.css";
+@import "./styles/print.css";
 @import "./styles/map.css";
 
 @layer base {

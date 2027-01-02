@@ -58,7 +58,15 @@ def dashboard(c: Viewer, entity_type: EntityType = "creator") -> dict[str, Any]:
     }
     c.db.rollback()
     result["quota"] = c.ctx.quota(c.ws).snapshot()
+    result["youtube_problem"] = c.ctx.engine.problems.get(c.ws)
     return result
+
+
+@router.get("/quota")
+def quota(c: Viewer) -> dict[str, Any]:
+    """Today's use of the YouTube API, and when it starts again."""
+    c.db.rollback()
+    return c.ctx.quota(c.ws).snapshot()
 
 
 @router.get("/badges")

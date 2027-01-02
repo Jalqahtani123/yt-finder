@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
 import { Badge, Button, Field, IconButton, Input, PageSkeleton, Panel, Textarea } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { ago } from "../../lib/format";
 import { t } from "../../lib/i18n";
@@ -81,7 +82,7 @@ export function Competitors() {
                       {[...rival.domains, ...rival.keywords.map((k) => `“${k}”`)].join(", ")}
                     </p>
                   </div>
-                  {canEdit && (
+                  <Needs role="REVIEWER">
                     <div className="flex">
                       <IconButton label={t("settings.competitors.scan", { name: rival.name })} disabled={change.isPending} onClick={() => scan(rival)}>
                         <ScanSearch className="size-4" />
@@ -93,7 +94,7 @@ export function Competitors() {
                         <Trash2 className="size-4" />
                       </IconButton>
                     </div>
-                  )}
+                  </Needs>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-sm">
                   <Badge tone={rival.matches ? "accent" : "neutral"}>{t("settings.competitors.matches", { count: rival.matches })}</Badge>
@@ -110,7 +111,7 @@ export function Competitors() {
             ))}
           </ul>
         ) : (
-          <Empty mark="compass-ring" title={t("settings.competitors.empty")} action={canEdit && <Button onClick={() => setEditing("new")}>{t("settings.competitors.new")}</Button>}>
+          <Empty mark="compass-ring" title={t("settings.competitors.empty")} action={<Needs role="REVIEWER"><Button onClick={() => setEditing("new")}>{t("settings.competitors.new")}</Button></Needs>}>
             {t("settings.competitors.emptyHelp")}
           </Empty>
         )}

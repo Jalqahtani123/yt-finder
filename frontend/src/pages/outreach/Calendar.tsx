@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Modal } from "../../components/Dialog";
 import { Empty, LoadError } from "../../components/Empty";
 import { Button, Field, IconButton, Input, PageSkeleton, Panel } from "../../components/ui";
+import { Needs } from "../../components/Needs";
 import { api } from "../../lib/api";
 import { fromLocalInput, toLocalInput } from "../../lib/copy";
 import { clock, dateTime } from "../../lib/format";
@@ -125,7 +126,7 @@ export function Calendar() {
           })}
         </div>
       </Panel>
-      <Panel flush title={t("outreach.calendar.waves")} hint={t("outreach.calendar.wavesHint")} actions={canEdit && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>{t("outreach.calendar.new")}</Button>}>
+      <Panel flush title={t("outreach.calendar.waves")} hint={t("outreach.calendar.wavesHint")} actions={<Needs role="REVIEWER"><Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>{t("outreach.calendar.new")}</Button></Needs>}>
         {waves.map((wave) => (
           <section key={wave.id} className="border-t border-line row">
             <div className="flex items-start gap-2">
@@ -135,12 +136,12 @@ export function Calendar() {
                   {dateTime(wave.drop_at)} {t("outreach.calendar.yours")}
                 </p>
               </div>
-              {canEdit && (
+              <Needs role="REVIEWER">
                 <span className="-me-2 flex">
                   <IconButton label={`${t("common.edit")} ${wave.name}`} onClick={() => setEditing(wave)}><Pencil className="size-4" /></IconButton>
                   <IconButton label={`${t("common.delete")} ${wave.name}`} onClick={() => change.mutate(() => api.delete(`/waves/${wave.id}`))}><Trash2 className="size-4" /></IconButton>
                 </span>
-              )}
+              </Needs>
             </div>
             <ul className="mt-2 grid gap-1.5">
               {wave.slots.map((slot) => {
@@ -163,7 +164,7 @@ export function Calendar() {
             )}
           </section>
         ))}
-        {!waves.length && <Empty mark="clock-arc" title={t("outreach.calendar.empty")} action={canEdit && <Button onClick={() => setEditing("new")}>{t("outreach.calendar.new")}</Button>}>{t("outreach.calendar.emptyHelp")}</Empty>}
+        {!waves.length && <Empty mark="clock-arc" title={t("outreach.calendar.empty")} action={<Needs role="REVIEWER"><Button onClick={() => setEditing("new")}>{t("outreach.calendar.new")}</Button></Needs>}>{t("outreach.calendar.emptyHelp")}</Empty>}
       </Panel>
       {editing && <WaveForm wave={editing === "new" ? undefined : editing} promos={promos} onClose={() => setEditing(null)} />}
     </div>

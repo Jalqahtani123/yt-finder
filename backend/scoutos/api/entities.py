@@ -167,7 +167,8 @@ def review(entity_id: int, body: ReviewIn, c: Reviewer) -> dict[str, Any]:
         event = grade(c.db, c.workspace, row, body.action, body.reason, body.note, c.user)
     except FeedbackError as exc:
         raise HTTPException(422, str(exc)) from exc
-    c.audit(f"entity.{body.action}", row.entity_type, row.id, reason=body.reason, note=body.note)
+    c.audit(f"entity.{body.action}", row.entity_type, row.id, title=row.title, status=row.status,
+            was={"status": event.before}, reason=body.reason, note=body.note)  # fmt: skip
     c.db.commit()
     return entity_out(row) | {"event_id": event.id}
 
@@ -179,7 +180,7 @@ def undo_review(entity_id: int, c: Reviewer) -> dict[str, Any]:
         undo(c.db, c.workspace, row)
     except FeedbackError as exc:
         raise HTTPException(422, str(exc)) from exc
-    c.audit("entity.undo", row.entity_type, row.id)
+    c.audit("entity.undo", row.entity_type, row.id, title=row.title)
     c.db.commit()
     return entity_out(row)
 

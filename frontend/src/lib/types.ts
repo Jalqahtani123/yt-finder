@@ -105,7 +105,9 @@ export interface Dashboard {
   reasons: CountRow[];
   activity: Activity[];
   engine: EngineStatus;
-  quota: { search: QuotaBucket; general: QuotaBucket; resets_at: string };
+  quota: Quota;
+  /** "refused" when YouTube turned the key down at the last try. */
+  youtube_problem?: string | null;
   ai: { provider: string; demo: boolean };
   dry_run: boolean;
 }
@@ -172,6 +174,18 @@ export interface LeadTag {
   slug: string;
   name: string;
   tone: "neutral" | "accent" | "positive" | "warning" | "danger" | "info";
+}
+
+export interface Quota {
+  search: QuotaBucket;
+  general: QuotaBucket;
+  resets_at: string;
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  query: string;
 }
 
 /** What people add to any lead, whatever its type. */
@@ -424,6 +438,7 @@ export interface BrowserSummary {
   step_count: number;
   findings: { emails?: string[]; discord?: string; twitter?: string; instagram?: string; phone?: string };
   error: string;
+  problem?: "no_browser" | null;
 }
 
 export interface BrowserDetail extends BrowserSummary {
@@ -919,6 +934,8 @@ export interface PluginRun {
   queued: number;
   filtered: number;
   duplicates: number;
+  /** "busy" when a public server asked for a break. */
+  problem?: "busy" | null;
   approved?: number;
   rejected?: number;
   entity_type?: EntityKind | null;

@@ -113,7 +113,8 @@ def give_feedback(creator_id: int, body: FeedbackIn, c: Reviewer) -> dict[str, A
         event = grade(c.db, c.workspace, creator, body.action, body.reason, body.note, c.user)
     except FeedbackError as exc:
         raise HTTPException(422, str(exc)) from exc
-    c.audit(f"creator.{body.action}", "creator", creator.id, reason=body.reason, note=body.note)
+    c.audit(f"creator.{body.action}", "creator", creator.id, title=creator.title, status=creator.status,
+            was={"status": event.before}, reason=body.reason, note=body.note)  # fmt: skip
     c.db.commit()
     return _full(c, [creator])[0] | {"event_id": event.id}
 
@@ -125,6 +126,6 @@ def undo_feedback(creator_id: int, c: Reviewer) -> dict[str, Any]:
         undo(c.db, c.workspace, creator)
     except FeedbackError as exc:
         raise HTTPException(422, str(exc)) from exc
-    c.audit("creator.undo", "creator", creator.id)
+    c.audit("creator.undo", "creator", creator.id, title=creator.title)
     c.db.commit()
     return _full(c, [creator])[0]

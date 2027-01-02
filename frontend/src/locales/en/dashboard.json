@@ -35,8 +35,11 @@
   },
   "quota": {
     "search": "Searches",
-    "general": "Other units",
-    "resets": "Resets {when}, at midnight Pacific"
+    "general": "General units",
+    "resets": "Resets at midnight PT, in",
+    "title": "Limits", "youtube": "YouTube today", "maps": "OpenStreetMap", "of": "{used} of {limit}",
+    "paused": "Paused searches until midnight PT so we don't hit Google's limit.",
+    "polite": "1 request/sec · Cached results reused · OpenStreetMap terms"
   },
   "charts": {
     "found": "Creators found per day",
@@ -65,5 +68,6 @@
     "emptyHelp": "Run one cycle and each step shows up here."
   },
   "noAi": "No AI provider is connected, so creators are scored by rules.",
-  "connectAi": "Connect one"
+  "connectAi": "Connect one",
+  "digest": { "title": "Activity digest", "help": "What was found, decided and sent, as plain Markdown to paste into a chat or a document. Nothing leaves this server.", "copyWeek": "Copy weekly summary", "copyMonth": "Copy 30-day summary", "download": "Download digest (.md)" }
 }
