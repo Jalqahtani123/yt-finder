@@ -213,8 +213,9 @@ def test_a_brief_prints_black_on_white_without_the_app(visit, site, theme):
     for sheet in (inside, on_paper(page)):
         assert sheet["paper"] == "rgb(255, 255, 255)" and sheet["ink"] == "rgb(0, 0, 0)"
         assert sheet["title"] and sheet["buttons"] == 0
-        assert " UTC" in sheet["text"] or "To be agreed" in sheet["text"]
-    assert page.pdf().startswith(b"%PDF")
+        assert re.search(r"Goes live\s+(To be agreed|.+\sUTC\b)", sheet["text"])
+    sheet = page.pdf(format="A4")
+    assert sheet.startswith(b"%PDF") and sheet.count(b"/Type /Page\n") == 1  # one page to hand over
 
 
 # Tags ------------------------------------------------------------------------------------

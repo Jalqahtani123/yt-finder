@@ -91,6 +91,7 @@ def trend_rows(
                 "punished": bad[day],
                 "avoided": avoided[day],
                 "precision": round(100 * up / (up + down), 1) if up + down >= 3 else None,
+                "reviewed": up + down,
             }
         )
     return rows

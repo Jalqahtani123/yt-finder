@@ -228,6 +228,9 @@ Press **Forgot password?** on the sign-in page. ScoutOS writes `password-reset.t
 
 ## Good to know
 
+- **Keyboard:** press `?` for every key. `Ctrl K` (`⌘ K` on a Mac) finds any command, and `G` followed by a letter goes to a page, such as `G` `Q` for the review queue.
+- **Later:** `S` in the queue snoozes a lead until a better moment, at 10 in the morning where the lead is.
+- **Themes:** choose between Graphite, Paper, Forest and Midnight Ink under **Settings, Appearance**. A shared brief has its own light and dark page.
 - **Quota:** ScoutOS stops at 100 YouTube searches and 10,000 other units a day by default. Change the limits in `.env` if Google gives you more.
 - **The browser** is ordinary headless Chromium with no disguise, and it does not bypass CAPTCHAs. When one appears, it pauses and asks you to take over.
 - **Point and ask** lets you click a spot on the live page and tell the AI what to do there. It acts only on spots you point at, types only text you give it or details already found, stays on the allowlist, and leaves passwords, card details and CAPTCHAs to you. In dry-run mode it does not send forms. Your own mouse is never controlled.

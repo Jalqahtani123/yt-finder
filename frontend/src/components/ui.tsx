@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -164,6 +164,19 @@ export function Field({
 export const Input = ({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) => (
   <input {...rest} disabled={!!useLocked() || rest.disabled} className={clsx("control", className)} />
 );
+/** A key or a password that can be looked at while it is typed. What is saved is never sent back, so this only shows new text. */
+export function SecretInput({ name, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { name: string }) {
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <span className="relative block">
+      <Input autoComplete="off" spellCheck={false} {...rest} type={shown ? "text" : "password"} className={clsx("pe-11", className)} />
+      <IconButton className="absolute end-0 top-0 max-md:size-11" label={t(shown ? "common.hideSecret" : "common.showSecret", { name })} onClick={() => setShown(!shown)}>
+        <Icon className="size-4" aria-hidden />
+      </IconButton>
+    </span>
+  );
+}
 export const Textarea = ({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea rows={4} {...rest} disabled={!!useLocked() || rest.disabled} className={clsx("control scroll-slim", className)} />
 );

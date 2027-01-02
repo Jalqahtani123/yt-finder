@@ -111,8 +111,10 @@ export function UpdatesPanel() {
           <div role="status">
             {t(`settings.updates.progress.${state as "checking"}`)}
             {data.progress.percent !== null && ` ${data.progress.percent}%`}
-            {state === "downloading" && (
-              <Bar className="mt-2" share={(data.progress.percent ?? 0) / 100} />
+            {(state === "downloading" || state === "installing") && (
+              <div role="progressbar" aria-label={t("settings.updates.title")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={state === "installing" ? 100 : (data.progress.percent ?? 0)}>
+                <Bar className="mt-2" tone={state === "installing" ? "positive" : "accent"} share={state === "installing" ? 1 : (data.progress.percent ?? 0) / 100} />
+              </div>
             )}
           </div>
         )}

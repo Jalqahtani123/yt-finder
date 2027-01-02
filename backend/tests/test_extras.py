@@ -177,6 +177,14 @@ def test_a_refused_youtube_key_is_remembered_until_it_works(ctx, workspace):
     assert engine.problems == {}
 
 
+def test_a_trend_says_what_it_rests_on(demo):
+    for kind in ("creator", "place"):
+        rows = demo.get(f"/api/learning?entity_type={kind}").json()["trends"]
+        for at, row in enumerate(rows[6:], 6):
+            assert row["reviewed"] == sum(day["approved"] + day["punished"] for day in rows[at - 6 : at + 1])
+            assert (row["precision"] is None) == (row["reviewed"] < 3)
+
+
 def test_the_quota_can_be_read_alone(admin):
     answer = admin.get("/api/quota").json()
     assert set(answer) == {"search", "general", "resets_at"} and answer["search"]["limit"] == 100

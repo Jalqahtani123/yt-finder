@@ -109,6 +109,8 @@
   "hints": {
     "dismiss": "Hide this tip"
   },
+  "showSecret": "Show {name}",
+  "hideSecret": "Hide {name}",
   "viewOnly": "View-only account",
   "adminOnly": "Only an admin can do this",
   "dryRunNote": { "title": "Dry run is on — nothing will be sent or submitted.", "help": "Emails remain simulated drafts, form Submit clicks are paused, and MCP tools marked 'May change things' won't run." }

@@ -100,10 +100,11 @@
     "recheck": "Re-check now", "rechecked": "Checked just now", "planned": "Planned checks after going live", "views": "Views so far", "numbers": "{views} views, {likes} likes, {comments} comments"
   },
   "brief": {
-    "print": "Print",
+    "print": "Print", "light": "Light page", "dark": "Dark page", "save": "Keep a copy", "copyTracking": "Copy tracking link", "copyBlock": "Copy description block",
+    "checkFirst": "The block above is in the first lines of the description.", "checkOpens": "The link opens the right page when you click it.", "checked": "{done} of {total} done.", "checkedHere": "Your ticks stay in this browser.",
     "title": "Brief for {name}", "copyLink": "Copy link", "linkHelp": "Anyone with this link can read the brief. No account needed.", "newHooks": "New hooks",
     "pdf": "PDF", "markdown": "Markdown", "about": "About {product}", "glance": "At a glance", "format": "Format", "live": "Goes live", "fee": "Agreed fee", "code": "Your code", "tba": "To be agreed",
-    "yourTime": "{time} your time ({zone})", "snippet": "Put this in the first lines of the description", "hooks": "Three ways to open", "notes": "Notes", "before": "Before you publish",
+    "yourTime": "Your time", "snippet": "Put this in the first lines of the description", "hooks": "Three ways to open", "notes": "Notes", "before": "Before you publish",
     "keepLink": "Keep the link in the description for at least 30 days.", "gone": "This brief isn't available", "goneHelp": "The link may be old. Ask the sender for a new one.", "from": "From {name}"
   },
   "calendar": {

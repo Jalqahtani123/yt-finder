@@ -4,6 +4,7 @@
   "lead": "What your reviews have taught the AI, and what it will do differently next time.",
   "summary": { "precision": "AI precision", "punishments": "Total punishments", "avoided": "Mistakes avoided" },
   "charts": {
+    "added": "Added “{rule}” — {count} caught since", "advice": "Added “{rule}”", "early": "Early sample — percentages swing until 10+ reviews.",
     "precision": "AI precision over time", "avoided": "Mistakes avoided per day", "day": "Day", "avoidedSeries": "Avoided", "punishedSeries": "Punished",
     "punished": "Punishments per day", "noPrecision": "Review a few results to see precision.", "noAvoided": "Filters have not caught anyone yet.", "noPunished": "No rejections yet."
   },

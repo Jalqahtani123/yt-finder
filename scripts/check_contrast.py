@@ -13,6 +13,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent.parent / "frontend" / "src"
 TOKENS = SOURCE / "styles" / "tokens.css"
+DESKTOP = SOURCE.parent.parent / "desktop"
 THEMES = ("graphite", "paper", "forest", "midnight-ink")
 GROUNDS = ("bg-sunken", "bg-canvas", "bg-surface", "bg-elevated")
 TEXT = ("ink-primary", "ink-secondary", "ink-muted", "accent", "positive", "warning", "danger", "info")
@@ -63,6 +64,8 @@ def pairs(tokens: dict[str, str]) -> list[tuple[str, float, float]]:
               for edge in ("border-strong", "focus-ring") for ground in GROUNDS]  # fmt: skip
     found += [(f"accent-ink on {fill}", contrast(colour["accent-ink"], colour[fill]), 4.5)
               for fill in ("accent", "accent-hover")]  # fmt: skip
+    # The filled part of a bar next to its empty part, such as for the download of an update.
+    found += [(f"{tone} bar on bg-sunken", contrast(colour[tone], colour["bg-sunken"]), 3.0) for tone in TONES]
     found.append(("bg-canvas on positive", contrast(colour["bg-canvas"], colour["positive"]), 4.5))
     for tone in TONES:
         tint = mix(colour[tone], surface, share)
@@ -86,6 +89,38 @@ def stray_colours() -> list[str]:
     return problems
 
 
+def desktop_colours(css: str) -> list[str]:
+    """The desktop window and its start page are painted before the app's stylesheet is there, in colours of their own."""
+    splash = (DESKTOP / "splash" / "splash.css").read_text("utf-8")
+    window = (DESKTOP / "src-tauri" / "src" / "theme.rs").read_text("utf-8")
+    wanted = {theme: block(css, f'[data-theme="{theme}"]') for theme in THEMES}
+    problems = []
+    rules = [(f'[data-theme="{theme}"]', theme) for theme in THEMES] + [(":root:not([data-theme])", "paper")]
+    for selector, theme in rules:
+        found = re.search(re.escape(selector) + r"\s*\{([^{}]*--bg-canvas[^{}]*)\}", splash)
+        for name, value in re.findall(r"--([\w-]+):\s*([^;]+);", found[1]) if found else [("bg-canvas", "nothing")]:
+            if value.lower() != wanted[theme][name].lower():
+                problems.append(f"splash.css: {name} of {selector} is {value}, the app has {wanted[theme][name]}")
+    for theme in THEMES:
+        found = re.search(rf'"{theme}", canvas: Color\(0x(\w\w), 0x(\w\w), 0x(\w\w)', window)
+        if not found or f"#{''.join(found.groups())}".lower() != wanted[theme]["bg-canvas"].lower():
+            problems.append(f"theme.rs: the window is not painted like the {theme} theme")
+    return problems
+
+
+def icon_pairs() -> list[tuple[str, float, float]]:
+    """The icon in the tray lies on a dark or a light bar and has to be seen on both."""
+    icon = (SOURCE.parent / "public" / "icons" / "icon.svg").read_text("utf-8")
+    tile, waves, dot = (rgb(value) for value in re.findall(r'(?:fill|stroke)="(#[0-9a-fA-F]{6})"', icon))
+    dark, light = rgb("#202020"), rgb("#F3F3F3")
+    return [
+        ("icon waves on its tile", contrast(waves, tile), 3.0),
+        ("icon dot on its tile", contrast(dot, tile), 3.0),
+        ("icon tile on a light bar", contrast(tile, light), 3.0),
+        ("icon waves on a dark bar", contrast(waves, dark), 3.0),
+    ]
+
+
 def main() -> int:
     css = TOKENS.read_text("utf-8")
     failed = checked = 0
@@ -99,7 +134,12 @@ def main() -> int:
             print(f"FAIL  {theme}: {name} is {ratio:.2f}:1, needs {needed}:1")
         name, ratio, needed = min(rows, key=lambda row: row[1] / row[2])
         print(f"{theme}: {len(rows) - len(bad)} of {len(rows)} pairs pass. Closest: {name}, {ratio:.2f}:1 of {needed}:1")
-    problems = stray_colours()
+    for name, ratio, needed in icon_pairs():
+        checked += 1
+        if ratio < needed:
+            failed += 1
+            print(f"FAIL  {name} is {ratio:.2f}:1, needs {needed}:1")
+    problems = stray_colours() + desktop_colours(css)
     if block(css, ":root:not([data-theme])") != block(css, '[data-theme="paper"]'):
         problems.append("tokens.css: the fallback for pages without scripts differs from the paper theme")
     for problem in problems:

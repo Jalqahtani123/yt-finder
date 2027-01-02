@@ -77,6 +77,8 @@ export interface Trend {
   punished: number;
   avoided: number;
   precision: number | null;
+  /** What the precision rests on: the decisions of the same seven days. */
+  reviewed: number;
 }
 
 export interface CountRow {

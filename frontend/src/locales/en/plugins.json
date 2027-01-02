@@ -35,7 +35,7 @@
   "runStatus": { "queued": "Waiting to start", "running": "Running", "done": "Finished", "failed": "Failed", "stopped": "Stopped" },
   "permissions": { "network": "Web requests", "browser": "Live browser", "secrets": "Keeps a key", "filesystem_readonly": "Reads shared files" },
   "permissionHelp": {
-    "network": "Asks ScoutOS to fetch pages from {hosts}. It never reaches your local network.",
+    "network": "Can ask ScoutOS to load public pages from {hosts}. It never reaches your local network.",
     "networkAny": "any public website",
     "browser": "Opens public websites in the live browser, where you can watch.",
     "secrets": "Stores a key you enter, encrypted. Only this plugin receives it.",

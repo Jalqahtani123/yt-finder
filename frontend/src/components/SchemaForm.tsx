@@ -4,7 +4,7 @@ import { humanize } from "../lib/entities";
 import { t } from "../lib/i18n";
 import { toast } from "../lib/toast";
 import type { FormField, FormSchema } from "../lib/types";
-import { Field, Input, Select, Switch, Textarea } from "./ui";
+import { Field, Input, SecretInput, Select, Switch, Textarea } from "./ui";
 
 type Values = Record<string, unknown>;
 const isSecret = (field: FormField) => !!field.secret || field.format === "password";
@@ -58,8 +58,9 @@ export function SchemaForm({ id, schema, initial = {}, saved = {}, hidden = [], 
       }),
     ),
   );
+  const some = fields.some(([key]) => schema.required?.includes(key)); // only worth saying where others are not
   const set = (key: string, value: unknown) => setValues((old) => ({ ...old, [key]: value }));
-  const control = (key: string, field: FormField, inputId: string) => {
+  const control = (key: string, field: FormField, inputId: string, label: string) => {
     const required = !!schema.required?.includes(key);
     const text = String(values[key] ?? "");
     const example = field.examples?.[0] ? String(field.examples[0]) : undefined;
@@ -78,18 +79,19 @@ export function SchemaForm({ id, schema, initial = {}, saved = {}, hidden = [], 
     if (field.type === "array" || (field.maxLength ?? 0) > 500) return <Textarea id={inputId} rows={4} required={required} value={text} placeholder={example} onChange={(event) => set(key, event.target.value)} />;
     const number = field.type === "number" || field.type === "integer";
     const masked = isSecret(field) && saved[key] ? String(saved[key]) : undefined;
+    if (isSecret(field)) return <SecretInput id={inputId} name={label} maxLength={field.maxLength} required={required && !masked} placeholder={masked ?? example} value={text} onChange={(event) => set(key, event.target.value)} />;
     return (
       <Input
         id={inputId}
-        type={isSecret(field) ? "password" : number ? "number" : field.format === "uri" ? "url" : "text"}
+        type={number ? "number" : field.format === "uri" ? "url" : "text"}
         step={field.type === "integer" ? 1 : number ? "any" : undefined}
         min={field.minimum}
         max={field.maximum}
         maxLength={field.maxLength}
         autoComplete="off"
         spellCheck={false}
-        required={required && !masked}
-        placeholder={masked ?? example}
+        required={required}
+        placeholder={example}
         value={text}
         onChange={(event) => set(key, event.target.value)}
       />
@@ -109,17 +111,17 @@ export function SchemaForm({ id, schema, initial = {}, saved = {}, hidden = [], 
         const label = field.title ?? humanize(key);
         if (field.type === "boolean")
           return (
-            <div key={key} className="flex items-start gap-3">
-              <Switch checked={!!values[key]} label={label} onChange={(on) => set(key, on)} />
-              <div className="text-sm">
-                <div className="font-medium">{label}</div>
-                {field.description && <div className="text-ink-secondary">{field.description}</div>}
+            <div key={key} className="flex items-start justify-between gap-4 text-sm">
+              <div className="grid gap-0.5">
+                <span className="font-medium">{label}</span>
+                {field.description && <span className="text-ink-secondary">{field.description}</span>}
               </div>
+              <Switch checked={!!values[key]} label={label} onChange={(on) => set(key, on)} />
             </div>
           );
         return (
-          <Field key={key} label={label} help={field.description}>
-            {(inputId) => control(key, field, inputId)}
+          <Field key={key} label={some && !schema.required?.includes(key) ? `${label} (${t("common.optional")})` : label} help={field.description}>
+            {(inputId) => control(key, field, inputId, label)}
           </Field>
         );
       })}

@@ -55,6 +55,8 @@
   }
 }
 
+/* What gets the focus is never behind a bar at the end of the page. */
+html:has([data-bottombar]) { scroll-padding-bottom: 5rem; }
 /* Messages stand above the bar for marked rows, never behind it. Outside the layers, so it beats their own place. */
 body:has([data-bulkbar]) .toaster { bottom: calc(var(--nav-h) + 5rem + env(safe-area-inset-bottom)); }
 /* Inside a dialog, a message stays clear of the buttons at its end. */

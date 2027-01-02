@@ -27,8 +27,10 @@ interface ThemeState {
   setDensity: (density: Density) => void;
 }
 
+/** A shared brief is read by someone outside. It starts like paper, and what they choose there stays there. */
+const BRIEF = window.location.pathname.startsWith("/b/");
 // public/theme.js reads the first and the last of these before the page is painted.
-const THEME = "scoutos.theme";
+const THEME = BRIEF ? "scoutos.brief.theme" : "scoutos.theme";
 const LAST_DARK = "scoutos.theme.lastDark";
 const DENSITY = "scoutos.density";
 const known = (value: string | null | undefined): ThemeId | null => THEMES.find((item) => item.id === value)?.id ?? null;
@@ -56,7 +58,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const light = useMedia("(prefers-color-scheme: light)");
   const [lastDarkTheme, setLastDark] = useState<DarkTheme>(dark);
   const [density, setDensityState] = useState<Density>(() => (read(DENSITY) === "compact" ? "compact" : "comfortable"));
-  const theme = chosen ?? (light ? "paper" : "graphite");
+  const theme = chosen ?? (light || BRIEF ? "paper" : "graphite");
 
   useEffect(() => paint(theme), [theme]);
 
@@ -77,7 +79,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((next: ThemeId) => {
     setChosen(next);
     write(THEME, next);
-    if (next !== "paper") {
+    if (next !== "paper" && !BRIEF) {
       setLastDark(next);
       write(LAST_DARK, next);
     }

@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { toast, toastError } from "../lib/toast";
 import type { IntegrationItem } from "../lib/types";
-import { Button, Field, Input, Select } from "./ui";
+import { Button, Field, Input, SecretInput, Select } from "./ui";
 
 /** Credential form used by both the wizard and the Integrations page. */
 export function IntegrationForm({ item, onTested }: { item: IntegrationItem; onTested?: (ok: boolean) => void }) {
@@ -56,6 +56,8 @@ export function IntegrationForm({ item, onTested }: { item: IntegrationItem; onT
                   <option key={option}>{option}</option>
                 ))}
               </Select>
+            ) : field.type === "password" ? (
+              <SecretInput id={id} name={field.label} required={field.required && !item.values[field.key]} placeholder={item.values[field.key] || field.placeholder} value={values[field.key]} onChange={(e) => setValues({ ...values, [field.key]: e.target.value })} />
             ) : (
               <>
                 <Input

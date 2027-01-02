@@ -18,8 +18,8 @@ import { Button } from "./ui";
 export function ServiceNotice({ plugin }: { plugin: PluginItem }) {
   if (!plugin.notice) return null;
   return (
-    <div className="flex gap-2.5 rounded-md bg-warning-soft px-3 py-2.5 text-sm">
-      <Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+    <div className="flex gap-2.5 rounded-md bg-info-soft px-3 py-2.5 text-sm">
+      <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
       <p>
         {plugin.notice}{" "}
         {plugin.notice_url && (

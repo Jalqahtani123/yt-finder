@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleHelp, Menu } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { useChords } from "../hooks/useChords";
 import { useKeys } from "../hooks/useKeys";
 import { useMedia } from "../hooks/useMedia";
 import { useLiveEvents } from "../lib/events";
@@ -27,6 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { connected, lost, retry } = useLiveEvents(workspace?.id);
   const client = useQueryClient();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const roomy = useMedia("(min-width: 64rem)");
   const [collapsed, setCollapsed] = useState(() => read(COLLAPSED) === "true");
   const [menu, setMenu] = useState(false);
@@ -45,6 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
       }),
     [],
   );
+  useChords((to) => void navigate(to));
   useKeys((event) => {
     if (event.key === "?") setKeys(true);
     else if (event.key === "[" && roomy) collapse();

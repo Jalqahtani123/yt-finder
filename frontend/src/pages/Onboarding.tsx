@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { IntegrationForm } from "../components/IntegrationForm";
 import { Mark } from "../components/Logo";
+import { ThemeSwatches } from "../components/ThemePicker";
 import { Button, Field, Input, Skeleton, Textarea } from "../components/ui";
+import { usePhone } from "../hooks/useMedia";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { toastError } from "../lib/toast";
@@ -97,7 +99,7 @@ function NicheStep({ onDone }: { onDone: (workspace: Workspace) => void }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setFocus(on ? focus.filter((id) => id !== option.id) : [...focus, option.id])}
-                  className={clsx("rounded-full border px-3 py-1 text-sm transition", on ? "border-accent bg-accent-soft text-accent" : "border-line-strong text-ink-secondary hover:text-ink")}
+                  className={clsx("press rounded-full border px-3 py-1 text-sm max-md:min-h-11 max-md:px-4", on ? "border-accent bg-accent-soft text-accent" : "border-line-strong text-ink-secondary hover:text-ink")}
                 >
                   {option.label}
                 </button>
@@ -143,7 +145,7 @@ function AiStep({ items }: { items: IntegrationItem[] }) {
             role="radio"
             aria-checked={item.id === picked}
             onClick={() => setPicked(item.id)}
-            className={clsx("flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-base transition", item.id === picked ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface hover:bg-sunken")}
+            className={clsx("press flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-base max-md:min-h-11", item.id === picked ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface hover:bg-sunken")}
           >
             {item.status === "connected" && <Check className="size-3.5" aria-hidden />}
             {item.name}
@@ -188,6 +190,7 @@ function Fact({ ok, children }: { ok: boolean; children: string }) {
 export default function Onboarding() {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const phone = usePhone();
   const [step, setStep] = useState(0);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -288,6 +291,12 @@ export default function Onboarding() {
             </Button>
           </div>
         </div>
+      )}
+      {step === 0 && (
+        <aside data-bottombar aria-label={t("onboarding.look")} className="sticky bottom-0 -mx-5 mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-canvas px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <span className="text-sm text-ink-secondary max-sm:sr-only">{t("onboarding.look")}</span>
+          <ThemeSwatches names={!phone} />
+        </aside>
       )}
       {step > 0 && (
         <footer className="mt-8 flex justify-between border-t border-line pt-4">

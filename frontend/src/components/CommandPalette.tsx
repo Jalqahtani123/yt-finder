@@ -101,7 +101,7 @@ function useCommands(onShortcuts: () => void, onSidebar?: () => void): { root: C
 
     for (const view of views) root.push({ id: `view-${view.id}`, group: t("queue.views.title"), again: true, label: view.name, also: t("queue.title"), face: <Bookmark className={icon} />, run: go(`/queue?${view.query}`) });
     const jump = t("common.palette.go");
-    for (const item of NAV) root.push({ id: item.to, group: jump, again: true, label: t(item.label), face: <item.icon className={icon} />, run: go(item.to) });
+    for (const item of NAV) root.push({ id: item.to, group: jump, again: true, label: t(item.label), face: <item.icon className={icon} />, keys: `G ${item.chord.toUpperCase()}`, run: go(item.to) });
     for (const section of SECTIONS) if (isAdmin || !forAdmins(section)) root.push({ id: `settings-${section.id}`, group: jump, again: true, label: t("common.palette.settings", { name: t(`settings.sections.${section.id}`) }), face: <Settings2 className={icon} />, run: go(`/settings/${section.id}`) });
     return { root, finders };
   }, [navigate, client, canReview, isAdmin, plugins, current, runAction, theme, setTheme, density, setDensity, onShortcuts, onSidebar, views]);

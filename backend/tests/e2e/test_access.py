@@ -89,6 +89,8 @@ def test_what_opens_over_a_page_meets_wcag(visit, axe):
     look("export", "/outreach?layout=table", "Export")
     look("conversation", "/outreach?layout=table", "Copper Demos")
     look("duplicate", "/queue", "1 possible duplicate", "Compare")
+    look("plugin", "/plugins?open=web-domain-scout")
+    look("run", "/plugins?run=map-places-scout")
     assert found == {}
 
 
@@ -96,6 +98,15 @@ def test_what_opens_over_a_page_meets_wcag(visit, axe):
 def test_the_first_steps_meet_wcag(visit, axe, viewport):
     page = visit("/onboarding", viewport=viewport)
     page.locator("h1").first.wait_for()
+    assert problems(page, axe) == []
+
+
+def test_a_shared_brief_meets_wcag_on_both_pages(visit, axe):
+    token = visit("/").request.get("/api/promos").json()["items"][0]["share_token"]
+    page = visit(f"/b/{token}", signed_in=False)
+    page.locator("h1").first.wait_for()
+    assert problems(page, axe) == []
+    page.get_by_role("button", name="Dark page").click()
     assert problems(page, axe) == []
 
 

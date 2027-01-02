@@ -71,7 +71,7 @@ export function ThemeSwatches({ names }: { names?: boolean }) {
             title={names ? undefined : t(item.label)}
             tabIndex={on ? 0 : -1}
             onClick={() => setTheme(item.id)}
-            className={clsx("press flex min-h-11 items-center gap-2 rounded-md border p-1.5 md:min-h-0", names ? "pe-3 text-sm" : "flex-1 justify-center", on ? "border-accent bg-accent-soft font-medium" : "border-line hover:border-line-strong")}
+            className={clsx("press flex min-h-11 items-center gap-2 rounded-md border p-1.5 md:min-h-0", names ? "pe-3 text-sm" : "min-w-11 flex-1 justify-center", on ? "border-accent bg-accent-soft font-medium" : "border-line hover:border-line-strong")}
           >
             <span data-theme={item.id} className="flex size-7 items-end justify-end rounded border border-line-strong bg-canvas p-1" aria-hidden>
               <span className="size-2.5 rounded-full bg-accent" />

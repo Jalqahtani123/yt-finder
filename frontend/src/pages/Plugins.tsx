@@ -135,7 +135,8 @@ function SettingsDialog({ plugin, onClose }: { plugin: PluginItem; onClose: () =
 function PluginRow({ plugin, onOpen, onRun }: { plugin: PluginItem; onOpen: () => void; onRun: () => void }) {
   const change = useChange("plugins", "entities", "settings");
   return (
-    <li className="flex flex-col gap-3 bg-surface p-(--card-p)">
+    <li className="relative flex flex-col gap-3 bg-surface p-(--card-p)">
+      {plugin.enabled && <span aria-hidden data-enabled className="absolute inset-y-4 start-0 w-0.5 rounded-full bg-positive" />}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-medium">{plugin.name}</h3>

@@ -13,12 +13,15 @@ function TooltipCard({
   label,
   series,
   suffix = "",
+  few,
 }: {
   active?: boolean;
-  payload?: readonly { value?: unknown }[];
+  payload?: readonly { value?: unknown; payload?: { few?: boolean } }[];
   label?: ReactNode;
   series: string;
   suffix?: string;
+  /** What to add where the number rests on little. */
+  few?: string;
 }) {
   const value = payload?.[0]?.value;
   if (!active || value === undefined || value === null) return null;
@@ -29,6 +32,7 @@ function TooltipCard({
         {suffix} <span className="font-normal text-ink-secondary">{series}</span>
       </div>
       <div className="text-ink-secondary">{shortDay(String(label))}</div>
+      {few && payload?.[0]?.payload?.few && <div className="mt-1 max-w-44 text-ink-secondary">{few}</div>}
     </div>
   );
 }
@@ -104,14 +108,14 @@ export function DailyBars({ data, series }: { data: { day: string; value: number
   );
 }
 
-export function PercentLine({ data, series }: { data: { day: string; value: number | null }[]; series: string }) {
+export function PercentLine({ data, series, few }: { data: { day: string; value: number | null; few?: boolean }[]; series: string; few?: string }) {
   return (
     <ResponsiveContainer width="100%" height={208}>
       <AreaChart data={data} margin={{ top: 6, right: 4, left: -16, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
         <XAxis dataKey="day" tickFormatter={shortDay} tick={AXIS} tickLine={false} axisLine={false} minTickGap={40} />
         <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} tick={AXIS} tickLine={false} axisLine={false} />
-        <Tooltip cursor={{ stroke: "var(--border-strong)" }} content={<TooltipCard series={series} suffix="%" />} />
+        <Tooltip cursor={{ stroke: "var(--border-strong)" }} content={<TooltipCard series={series} suffix="%" few={few} />} />
         <Area
           dataKey="value"
           type="monotone"

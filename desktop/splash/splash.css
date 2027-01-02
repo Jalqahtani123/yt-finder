@@ -1,11 +1,16 @@
-:root { color-scheme: light dark; --page: #f6f7f7; --ink: #14181a; --muted: #5d666a; }
-@media (prefers-color-scheme: dark) { :root { --page: #0e1113; --ink: #eef1f2; --muted: #98a2a7; } }
-body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 6px; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; text-align: center; cursor: default; user-select: none; }
+/* The colours of frontend/src/styles/tokens.css. scripts/check_contrast.py says so if they stop being the same. */
+:root, [data-theme="graphite"] { color-scheme: dark; --bg-canvas: #14161A; --ink-primary: #EDEAE4; --ink-secondary: #B4B9C4; --accent: #839AE8; }
+[data-theme="paper"] { color-scheme: light; --bg-canvas: #F6F3EC; --ink-primary: #1E1D1A; --ink-secondary: #4A4740; --accent: #2E4A8F; }
+[data-theme="forest"] { --bg-canvas: #111A16; --ink-primary: #EAEFE9; --ink-secondary: #B1C2B7; --accent: #82B89A; }
+[data-theme="midnight-ink"] { --bg-canvas: #06080F; --ink-primary: #E7EBF2; --ink-secondary: #A9B4C7; --accent: #89A8F0; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) { color-scheme: light; --bg-canvas: #F6F3EC; --ink-primary: #1E1D1A; --ink-secondary: #4A4740; --accent: #2E4A8F; } }
+
+html { background: var(--bg-canvas); }
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--ink-primary); font: 15px/1.5 system-ui, sans-serif; text-align: center; cursor: default; user-select: none; }
 h1 { margin: 14px 0 0; font-size: 24px; letter-spacing: -0.01em; }
-p { margin: 0; max-width: 30rem; padding: 0 24px; color: var(--muted); }
-.failed p { color: var(--ink); user-select: text; }
-.wave { animation: pulse 1.6s ease-in-out infinite; }
-.late { animation-delay: 0.25s; }
-.failed .wave { animation: none; }
-@keyframes pulse { 50% { opacity: 0.3; } }
-@media (prefers-reduced-motion: reduce) { .wave { animation: none; } }
+p { margin: 0; max-width: 30rem; padding: 0 24px; color: var(--ink-secondary); }
+.busy { margin-inline-end: 8px; vertical-align: -2px; animation: turn 1s linear infinite; }
+.failed p { color: var(--ink-primary); user-select: text; }
+.failed .busy { display: none; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .busy { animation: none; } }

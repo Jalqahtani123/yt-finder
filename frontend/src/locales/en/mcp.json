@@ -9,11 +9,11 @@
     "name": "Name", "namePlaceholder": "My laptop",
     "canRun": "Run finders", "canRunHelp": "Without this it can only read results.",
     "canAct": "Run plugin actions", "canActHelp": "Lets it use actions that can change things outside ScoutOS, unless this is a dry run.",
-    "made": "Copy this now. It is not shown again.",
+    "bearer": "Bearer token", "made": "Shown once — save it now",
     "connect": "Connect Claude Code",
     "none": "No tokens yet",
     "used": "Used {when}", "never": "Never used",
-    "readOnly": "Reads only", "runs": "Runs finders", "acts": "Runs actions",
+    "readOnly": "Read-only", "runs": "Runs finders", "acts": "Runs actions",
     "revoke": "Revoke",
     "tools": "What an agent can call ({count})"
   },
@@ -28,7 +28,7 @@
     "readOnly": "Read-only", "mayChange": "May change things",
     "allow": "Let the agent use {name}",
     "untested": "Test the connection to see its tools.",
-    "dryRun": "Dry run: only tools marked read-only are called."
+    "dryRun": "Dry run is on, so the agent only uses tools marked Read-only. Tools marked May change things wait until you turn the dry run off."
   },
   "discover": {
     "title": "Find anything",

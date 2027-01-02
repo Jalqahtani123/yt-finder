@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Copy, Plus, Trash2, Wrench } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { CopyButton } from "../../components/CopyButton";
 import { Modal } from "../../components/Dialog";
 import { LoadError } from "../../components/Empty";
-import { Badge, Button, Disclosure, Field, IconButton, Input, Panel, Skeleton, Switch } from "../../components/ui";
+import { Badge, Button, Disclosure, Field, IconButton, Input, Panel, SecretInput, Skeleton, Switch } from "../../components/ui";
 import { Trouble } from "../../components/Trouble";
 import { api } from "../../lib/api";
 import { copyText } from "../../lib/copy";
@@ -25,6 +26,23 @@ function CopyField({ label, value }: { label: string; value: string }) {
         </div>
       )}
     </Field>
+  );
+}
+
+/** Something to paste elsewhere, as it is, in a block that is easy to read. */
+function CopyBlock({ label, value, note }: { label: string; value: string; note?: string }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="grid gap-1.5">
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <h3 id={id} className="text-sm font-medium">
+          {label}
+        </h3>
+        <CopyButton size="sm" text={value} label={t("common.copy")} />
+      </div>
+      <code className="block rounded-md border border-line bg-sunken px-3.5 py-3 font-mono text-sm break-all select-all">{value}</code>
+      {note && <p className="text-sm font-medium text-warning">{note}</p>}
+    </section>
   );
 }
 
@@ -55,9 +73,8 @@ function TokenDialog({ url, onClose }: { url: string; onClose: () => void }) {
     <Modal open onClose={onClose} title={t("mcp.share.create")}>
       {token ? (
         <div className="grid gap-(--card-gap)">
-          <p className="rounded-md bg-warning-soft px-3 py-2 text-sm">{t("mcp.share.made")}</p>
-          <CopyField label={t("mcp.servers.token")} value={token} />
-          <CopyField label={t("mcp.share.connect")} value={`claude mcp add --transport http scoutos ${url} --header "Authorization: Bearer ${token}"`} />
+          <CopyBlock label={t("mcp.share.bearer")} value={token} note={t("mcp.share.made")} />
+          <CopyBlock label={t("mcp.share.connect")} value={`claude mcp add --transport http scoutos ${url} --header "Authorization: Bearer ${token}"`} />
         </div>
       ) : (
         <form
@@ -113,7 +130,7 @@ function Share({ data }: { data: MCPOverview }) {
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium">{token.name}</span> <span className="font-mono text-xs text-ink-muted">…{token.hint}</span>
             </span>
-            <Badge tone={token.can_act ? "warning" : "neutral"}>{t(token.can_act ? "mcp.share.acts" : token.can_run ? "mcp.share.runs" : "mcp.share.readOnly")}</Badge>
+            <Badge tone={token.can_act ? "warning" : token.can_run ? "neutral" : "positive"}>{t(token.can_act ? "mcp.share.acts" : token.can_run ? "mcp.share.runs" : "mcp.share.readOnly")}</Badge>
             <span className="text-ink-muted max-sm:hidden">{token.last_used_at ? t("mcp.share.used", { when: ago(token.last_used_at) }) : t("mcp.share.never")}</span>
             <IconButton label={`${t("mcp.share.revoke")} ${token.name}`} disabled={change.isPending} onClick={() => change.mutate(() => api.delete(`/mcp/tokens/${token.id}`))}>
               <Trash2 className="size-4" />
@@ -171,7 +188,7 @@ function ServerDialog({ server, onClose }: { server?: MCPServerItem; onClose: ()
         </Field>
         <div className="grid gap-(--card-gap) sm:grid-cols-[2fr_1fr]">
           <Field label={`${t("mcp.servers.token")} (${t("common.optional")})`} help={t("onboarding.keyStored")}>
-            {(id) => <Input id={id} type="password" autoComplete="off" value={form.token} placeholder={server?.token} onChange={set("token")} />}
+            {(id) => <SecretInput id={id} name={t("mcp.servers.token")} value={form.token} placeholder={server?.token} onChange={set("token")} />}
           </Field>
           <Field label={t("mcp.servers.header")}>{(id) => <Input id={id} value={form.header} onChange={set("header")} />}</Field>
         </div>
@@ -223,7 +240,7 @@ function ServerRow({ server, onEdit }: { server: MCPServerItem; onEdit: () => vo
             <li key={tool.name} className="flex items-start gap-3">
               <Switch checked={server.allowed_tools.includes(tool.name)} disabled={change.isPending} label={t("mcp.servers.allow", { name: tool.title })} onChange={(on) => allow(tool.name, on)} />
               <span className="min-w-0 flex-1">
-                <span className="font-medium">{tool.title}</span> <Badge tone={tool.read_only ? "neutral" : "warning"}>{t(tool.read_only ? "mcp.servers.readOnly" : "mcp.servers.mayChange")}</Badge>
+                <span className="font-medium">{tool.title}</span> <Badge tone={tool.read_only ? "positive" : "warning"}>{t(tool.read_only ? "mcp.servers.readOnly" : "mcp.servers.mayChange")}</Badge>
                 <span className="line-clamp-2 text-ink-secondary">{tool.description}</span>
               </span>
             </li>
@@ -259,7 +276,7 @@ function Servers({ data }: { data: MCPOverview }) {
           </li>
         )}
       </ul>
-      {data.dry_run && data.servers.some((server) => server.tools.some((tool) => !tool.read_only)) && <p className="border-t border-line row text-warning">{t("mcp.servers.dryRun")}</p>}
+      {data.dry_run && data.servers.some((server) => server.tools.some((tool) => !tool.read_only)) && <p className="border-t border-line bg-warning-soft row">{t("mcp.servers.dryRun")}</p>}
       {editing && <ServerDialog server={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </Panel>
   );

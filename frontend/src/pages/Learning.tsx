@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pause, Play, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
+import { ChartMarks } from "../components/ChartMarks";
 import { ChartPanel, DailyBars, PercentLine } from "../components/charts";
 import { RunRow } from "../components/RunDialog";
 import { PageHeader } from "../components/Shell";
@@ -17,6 +18,7 @@ import { ago, languageName, region, shortDay, whole } from "../lib/format";
 import { t, tCode } from "../lib/i18n";
 import { usePlugins, useRuns } from "../lib/plugins";
 import { useCan } from "../lib/session";
+import { ruleMarks } from "../lib/marks";
 import { toast } from "../lib/toast";
 import type { EntityKind, Example, Learning as Data, PluginRun, Rule, SearchQuery } from "../lib/types";
 import { useChange } from "../lib/useChange";
@@ -168,6 +170,8 @@ function Penalties({ items }: { items: Rule[] }) {
   );
 }
 
+/** Reviews in a week. With fewer, one decision moves the percentage a lot. */
+const ENOUGH = 10;
 const TABS = ["rules", "searches", "examples", "penalties"] as const;
 
 export default function Learning() {
@@ -204,7 +208,11 @@ export default function Learning() {
           rows={trends.map((row) => [shortDay(row.day), row.precision === null ? "–" : `${row.precision}%`])}
           empty={trends.some((row) => row.precision !== null) ? undefined : t("learning.charts.noPrecision")}
         >
-          <PercentLine data={trends.map((row) => ({ day: row.day, value: row.precision }))} series={t("learning.summary.precision")} />
+          <div className="relative">
+            <PercentLine data={trends.map((row) => ({ day: row.day, value: row.precision, few: row.reviewed < ENOUGH }))} series={t("learning.summary.precision")} few={t("learning.charts.early")} />
+            <ChartMarks days={trends.map((row) => row.day)} marks={ruleMarks([...data.filters, ...data.guidance])} />
+          </div>
+          {(trends.at(-1)?.reviewed ?? ENOUGH) < ENOUGH && <p className="mt-1 text-sm text-ink-secondary">{t("learning.charts.early")}</p>}
         </ChartPanel>
         <ChartPanel
           title={t("learning.charts.punished")}

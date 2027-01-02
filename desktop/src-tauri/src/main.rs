@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod server;
+mod theme;
 mod update;
 
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ use std::sync::Mutex;
 
 use tauri::menu::{CheckMenuItem, MenuBuilder, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
@@ -34,6 +35,8 @@ pub struct Shell {
     stopping: AtomicBool,
     keep_running: AtomicBool,
     has_tray: AtomicBool,
+    /// The theme the page uses, if one was chosen.
+    look: Mutex<Option<theme::Look>>,
 }
 
 /// The same folder the server uses. See `data_dir` in backend/scoutos_sidecar.py.
@@ -63,6 +66,7 @@ pub fn go_to(app: &AppHandle, url: Url) {
 /// Show the start page with a message. `kind` is "say" or "fail".
 pub fn splash(app: &AppHandle, kind: &str, message: &str) {
     let mut url = Url::parse(SPLASH).expect("a valid address");
+    url.set_query(app.state::<Shell>().look.lock().unwrap().map(|look| format!("theme={}", look.name)).as_deref());
     url.set_fragment(Some(&format!("{kind}={}", message.replace('%', "%25"))));
     go_to(app, url);
 }
@@ -98,8 +102,12 @@ fn free_name(folder: &Path, name: &str) -> PathBuf {
 
 fn create_window(app: &AppHandle) -> tauri::Result<()> {
     let (on_go, on_open) = (app.clone(), app.clone());
-    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+    let look = *app.state::<Shell>().look.lock().unwrap();
+    let page = look.map_or("index.html".to_owned(), |look| format!("index.html?theme={}", look.name));
+    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(page.into()))
         .title("ScoutOS")
+        .visible(false) // until it has its colour
+        .theme(look.map(theme::Look::bar))
         .inner_size(1320.0, 860.0)
         .min_inner_size(380.0, 560.0)
         .center()
@@ -131,8 +139,14 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
             }
             true
         })
+        .on_page_load(|window, load| {
+            if load.event() == PageLoadEvent::Finished {
+                theme::learn(window.app_handle());
+            }
+        })
         .build()?;
-    Ok(())
+    theme::paint(&window, look);
+    window.show()
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -216,6 +230,7 @@ fn main() {
             let app = app.handle();
             let keep = keep_running_file(app).is_some_and(|file| file.exists());
             app.state::<Shell>().keep_running.store(keep, Ordering::Relaxed);
+            *app.state::<Shell>().look.lock().unwrap() = theme::saved(app);
             create_window(app)?;
             if let Err(error) = create_tray(app) {
                 eprintln!("No tray icon: {error}"); // some Linux desktops have no place for one
@@ -224,6 +239,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let WindowEvent::Focused(false) = event {
+                theme::learn(window.app_handle()); // it may have been changed in the meantime
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let (app, shell) = (window.app_handle(), window.state::<Shell>());
                 api.prevent_close();

@@ -347,13 +347,15 @@ def _rules(s: Session, workspace: Workspace, creators: list[Creator]) -> None:
         AIFeedbackRule(field=field, operator=operator, pattern=pattern, reason_code=reason, status=status, hits=0)
         for field, operator, pattern, reason, status in found
     ]
-    for rule in learned:
+    for rule, days in zip(learned, (23, 18, 1), strict=False):  # before the first clip it kept out
+        rule.created_at = utcnow() - timedelta(days=days)
         rule.workspace_id, rule.kind, rule.source = workspace.id, "filter", "learned"
         rule.description = describe(rule.field, rule.operator, rule.pattern)
         rule.evidence_count = sum(matches(rule, Facts.of(c)) for c in rejected)
     s.add_all(learned)
     words = "Prefer creators who talk on camera or over gameplay."
-    s.add(AIFeedbackRule(workspace_id=workspace.id, kind="guidance", source="manual", description=words))
+    s.add(AIFeedbackRule(workspace_id=workspace.id, kind="guidance", source="manual", description=words,
+                         created_at=utcnow() - timedelta(days=9)))  # fmt: skip
     s.flush()
     now = utcnow()
     for index in range(9):
